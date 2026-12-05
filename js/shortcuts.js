@@ -173,7 +173,6 @@ function onPageKey(e) {
 function onShortcut(e) {
   if (e.defaultPrevented || e.isComposing) return;
   if (askUI) return onAskKey(e);
-  if (themeMenuOpen()) return onThemeMenuKey(e);
   if (openChoicePick()) return onChoiceMenuKey(e);
   if (modalOpen()) return onDialogKey(e);
   if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;

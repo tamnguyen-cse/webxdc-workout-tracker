@@ -57,10 +57,36 @@ function levelCardHtml() {
     "</div>"
   );
 }
+function appearanceHtml() {
+  const cur = currentTheme();
+  const btns = THEME_CHOICES.map(
+    ([id, label, svg]) =>
+      '<button type="button" class="seg-btn' +
+      (id === cur ? " on" : "") +
+      '" data-theme-choice="' +
+      id +
+      '" aria-pressed="' +
+      (id === cur) +
+      '">' +
+      svg +
+      "<span>" +
+      label +
+      "</span></button>",
+  ).join("");
+  return (
+    '<div class="stat-t set-group">Appearance</div><div class="card set-list">' +
+    '<div class="set-row theme-row">' +
+    setIcon("theme") +
+    '<span class="set-tx"><b>Theme</b><span>Follow system, light, or dark.</span></span>' +
+    '<div class="seg" role="group" aria-label="Theme">' +
+    btns +
+    "</div></div></div>"
+  );
+}
 function syncSettingsMeta() {
   const count = $("#sec-settings .opt-count");
   if (count) count.textContent = String(state.settings.levels.length);
-  const sub = $("#sec-settings .set-list .set-row:first-child .set-tx span");
+  const sub = $("#sec-settings .data-list .set-row:first-child .set-tx span");
   if (sub) sub.innerHTML = storageLine();
 }
 function reindexLevelRows() {
@@ -73,7 +99,8 @@ function reindexLevelRows() {
   });
 }
 function renderSettings() {
-  $("#sec-settings").innerHTML = levelCardHtml() + dataListHtml() + aboutListHtml();
+  $("#sec-settings").innerHTML =
+    appearanceHtml() + levelCardHtml() + dataListHtml() + aboutListHtml();
 }
 function setLevelColour(i, colour) {
   const l = state.settings.levels[i];
@@ -155,6 +182,8 @@ const APP_KEYS = () => [LS, LS_STRAY, COLS_KEY, THEME_KEY, TIMERS_KEY];
    which is what browsers count against the quota. */
 const STORAGE_QUOTA = 5 * 1024 * 1024;
 const SET_ICONS = {
+  theme:
+    '<circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none" />',
   saved:
     '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" />',
   backup:
@@ -249,7 +278,7 @@ function storageLine() {
 }
 function dataListHtml() {
   return (
-    '<div class="stat-t set-group">Data</div><div class="card set-list">' +
+    '<div class="stat-t set-group">Data</div><div class="card set-list data-list">' +
     setRow({ icon: "saved", title: "Safely saved on this device", sub: storageLine() }) +
     setRow({
       id: "dt-backup",
@@ -383,10 +412,12 @@ function bindSettings() {
   };
   sec.addEventListener("click", (e) => {
     const el = e.target;
+    const th = el.closest("[data-theme-choice]");
     const sw = el.closest("[data-lvl-colour]");
     const del = el.closest("[data-lvl-del]");
     const row = el.closest("button.set-row");
-    if (sw) setLevelColour(+sw.dataset.lvlI, sw.dataset.lvlColour);
+    if (th) chooseTheme(th.dataset.themeChoice);
+    else if (sw) setLevelColour(+sw.dataset.lvlI, sw.dataset.lvlColour);
     else if (del) removeLevel(+del.dataset.lvlDel);
     else if (row && actions[row.id]) actions[row.id](); // inside the click: pickers need it
   });

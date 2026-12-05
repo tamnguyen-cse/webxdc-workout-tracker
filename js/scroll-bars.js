@@ -40,13 +40,38 @@ function stepBarScroll(bar, rawY, max, prevY) {
   else if (dy < -6) bar.classList.remove("bar-hide");
   return Math.abs(dy) > 6 ? y : prevY;
 }
+/* Snaptic collapses its own title bar as the page scrolls and sends how far, from 0 (full) to
+   1 (compact), as a `webxdc-title-bar` event. From the first event on, the page bar follows that
+   progress instead of guessing from the scroll, so both bars move together; a jump of more than a
+   quarter, such as the release of a drag or a tap on the compact bar, animates as the messenger's
+   bar does. Messengers that send no event keep the scroll-driven bar above. */
+let hostBarProgress = null;
+function bindHostTitleBar() {
+  window.addEventListener("webxdc-title-bar", (e) => {
+    const progress = Math.max(0, Math.min(Number(e.detail?.progress) || 0, 1));
+    const bar = $(".hdr");
+    if (!bar) return;
+    const jump = Math.abs(progress - (hostBarProgress ?? 0)) > 0.25;
+    hostBarProgress = progress;
+    document.documentElement.classList.add("host-title-bar");
+    bar.classList.remove("bar-hide");
+    bar.classList.toggle("host-bar-anim", jump);
+    bar.classList.toggle("host-bar-hidden", progress === 1);
+    bar.style.setProperty("--host-bar", String(progress));
+    $(".tabs")?.classList.toggle("bar-compact", progress >= 0.5);
+  });
+}
 function bindBarScroll() {
+  bindHostTitleBar();
   window.addEventListener(
     "scroll",
     () => {
+      if (hostBarProgress !== null) return;
       const doc = document.documentElement;
       const max = doc.scrollHeight - window.innerHeight;
-      lastWinY = stepBarScroll($(".hdr"), window.scrollY, max, lastWinY);
+      const hdr = $(".hdr");
+      lastWinY = stepBarScroll(hdr, window.scrollY, max, lastWinY);
+      $(".tabs")?.classList.toggle("bar-compact", !!hdr?.classList.contains("bar-hide"));
     },
     { passive: true },
   );

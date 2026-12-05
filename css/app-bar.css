@@ -1,58 +1,108 @@
-/* ---------- app bar: logo + tab name left, timer + sync status + icon buttons right ---------- */
+/* ---------- app bar: floating icon badge left, centred tab name, timer + glass buttons right ---------- */
 .hdr {
   position: sticky;
   top: 0;
   z-index: 100;
-  min-height: 56px;
-  display: flex;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: var(--safe-t) 10px 0 16px;
-  background: var(--bg);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  -webkit-backdrop-filter: saturate(1.6) blur(14px);
-  backdrop-filter: saturate(1.6) blur(14px);
-  border-bottom: 1px solid var(--border);
+  padding: calc(8px + var(--safe-t)) 14px 8px;
+  background: var(--hdr-fade);
+  transition:
+    transform 0.22s var(--ease),
+    opacity 0.18s ease;
 }
-.crumbs {
+.hdr.bar-hide {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.hdr-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-start;
   min-width: 0;
-  white-space: nowrap;
+}
+.hdr-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--glass-btn-bg);
+  box-shadow: var(--glass-btn-shadow);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
 }
 .hdr-logo {
   display: block;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  box-shadow: var(--acc-glow);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
 }
 /* desktop already shows the app logo at the top of the left rail */
 @media (min-width: 900px) {
-  .hdr-logo {
+  .hdr-badge {
     display: none;
   }
 }
 .crumb {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  justify-self: center;
+  text-align: center;
+  max-width: 100%;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .hdr-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-end;
+  gap: 8px;
   min-width: 0;
 }
-/* theme popover: OS mode / Light / Dark, ticked item = current choice */
-.menu-wrap {
+.iconbtn.hdr-pill {
   position: relative;
+  width: 42px;
+  height: 42px;
+  background: var(--glass-btn-bg);
+  box-shadow: var(--glass-btn-shadow);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
+  color: var(--text);
 }
+.hdr-badge::after,
+.iconbtn.hdr-pill::after,
+#hdr-timer .gtimer::after,
+.tabs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.iconbtn.hdr-pill:hover {
+  background: var(--card);
+  color: var(--text);
+}
+/* choice popover menu (used by choicePicker / colourPicker) */
 .menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -122,6 +172,7 @@
   order: 1;
 }
 .gtimer {
+  position: relative;
   display: inline-flex;
   align-items: center;
   height: 32px;
@@ -137,10 +188,23 @@
   background: var(--acc-soft);
   color: var(--acc);
 }
+#hdr-timer .gtimer {
+  height: 42px;
+  font-size: 13.5px;
+  background: var(--glass-btn-bg);
+  box-shadow: var(--glass-btn-shadow);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
+}
+#hdr-timer .gtimer.running {
+  background: color-mix(in srgb, var(--acc) 14%, var(--card) 55%);
+  color: var(--acc);
+}
 .gtimer-jump,
 .gtimer-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 100%;
   border: none;
   background: none;
@@ -150,14 +214,22 @@
   transition: background 0.15s;
 }
 .gtimer-jump {
-  gap: 5px;
-  padding: 0 10px;
+  flex: 1 1 auto;
+  gap: 6px;
+  padding: 0 11px 0 12px;
   min-width: 0;
+  overflow: hidden;
+}
+.gtimer-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
 }
 .gtimer-toggle {
-  padding: 0 10px;
+  flex: none;
+  width: 38px;
+  padding: 0;
   border-left: 1px solid var(--border-strong);
-  font-size: 11px;
 }
 .gtimer-jump:hover,
 .gtimer-toggle:hover {
@@ -169,13 +241,16 @@
   box-shadow: inset var(--ring);
 }
 .gtimer-day {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .gtimer-clock {
+  flex: none;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 680;
   white-space: nowrap;
 }

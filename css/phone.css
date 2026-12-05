@@ -35,6 +35,22 @@
     padding-top: 76px;
   }
 }
+/* ---------- Snaptic: the page bar follows the messenger's collapsing title bar ---------- */
+.host-title-bar .hdr {
+  transform: translateY(calc(-100% * var(--host-bar, 0)));
+  transition: none;
+}
+.host-title-bar .hdr.host-bar-anim {
+  transition: transform 0.25s ease;
+}
+.host-title-bar .hdr.host-bar-hidden {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-title-bar .hdr.host-bar-anim {
+    transition: none;
+  }
+}
 /* ---------- phones: no sideways scroll, 40px touch targets, bottom-sheet dialogs ---------- */
 @media (max-width: 760px) {
   .main {
@@ -163,26 +179,47 @@
     height: auto;
     aspect-ratio: 1;
   }
-  .gtimer {
+  /* on phones, an active timer takes the center column of .hdr in place of the tab crumb */
+  .hdr.has-timer {
+    grid-template-columns: 42px 1fr 42px;
+  }
+  .hdr.has-timer .crumb {
+    display: none;
+  }
+  .hdr.has-timer .hdr-right {
+    display: contents;
+  }
+  .hdr.has-timer #hdr-timer {
+    justify-self: center;
+    max-width: 100%;
+    margin-right: 0;
+  }
+  .hdr.has-timer #settings-btn {
+    justify-self: end;
+  }
+  #modal-timer .gtimer {
     height: 36px;
     font-size: 13.5px;
   }
   .gtimer-day {
-    max-width: 105px;
+    max-width: 110px;
   }
   .gtimer-toggle {
-    min-width: 34px;
-    justify-content: center;
-    font-size: 13px;
+    width: 38px;
   }
   .modal-bar .gtimer-day {
     display: none;
   }
+  .theme-row .seg {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .seg-btn {
+    height: 38px;
+    padding: 0 8px;
+  }
   .tabbar {
     margin: 14px 0;
-  }
-  .tabs {
-    padding-inline: 0;
   }
   .tab {
     padding-inline: 0;

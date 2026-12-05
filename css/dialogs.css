@@ -97,7 +97,11 @@
   .item-in {
     animation: none;
   }
-  .item-out {
+  .item-out,
+  .hdr,
+  .tabs,
+  .tab,
+  .tab-tx {
     transition: none;
   }
 }

@@ -51,58 +51,71 @@
 .tabbar {
   margin: 18px 0 16px;
 }
-/* tabs: a bottom tab bar on phones and tablets, a left rail on wide screens */
+/* tabs: floating glass pill dock on phones and tablets, left rail on wide screens */
 .tabs {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  bottom: max(6px, calc(var(--safe-b) - 18px));
+  transform: translateX(-50%);
   z-index: 110;
+  width: min(calc(100% - 28px), 440px);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  padding: 6px 4px calc(6px + var(--safe-b));
-  background: var(--pop);
-  background: color-mix(in srgb, var(--pop) 92%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
+  box-shadow: var(--glass-shadow);
+  transition:
+    width 0.22s var(--ease),
+    padding 0.22s var(--ease),
+    bottom 0.22s var(--ease);
 }
 .tab {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
   min-height: 52px;
-  padding: 4px 2px;
+  padding: 6px 4px;
   border: none;
-  border-radius: var(--r);
-  background: none;
+  border-radius: 999px;
+  background: transparent;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 620;
-  letter-spacing: 0.01em;
-  color: var(--faint);
+  letter-spacing: 0.005em;
+  color: var(--text);
+  text-shadow: var(--glass-tx-shadow);
   cursor: pointer;
-  transition: color 0.15s;
+  transition:
+    color 0.16s var(--ease),
+    background 0.2s var(--ease),
+    min-height 0.22s var(--ease),
+    padding 0.22s var(--ease),
+    gap 0.22s var(--ease);
 }
 .tab:hover {
-  color: var(--muted);
+  color: var(--text);
 }
 .tab-ic {
   display: grid;
   place-items: center;
-  width: 56px;
+  width: 24px;
   max-width: 100%;
-  height: 30px;
+  height: 24px;
   border-radius: 99px;
   transition:
     background 0.2s var(--ease),
     transform 0.12s var(--ease);
 }
 .tab:active .tab-ic {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 /* line icons (tabs, page tile): 24px grid, 1.8 stroke, round caps — patterns §11 */
 .tab-ic svg,
@@ -119,43 +132,69 @@
 }
 .tab-tx {
   max-width: 100%;
+  max-height: 16px;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition:
+    max-height 0.2s var(--ease),
+    opacity 0.16s ease;
 }
 .tab.on {
   color: var(--acc);
-}
-.tab.on .tab-ic {
-  background: var(--acc-soft);
+  background: var(--glass-active);
+  box-shadow: var(--glass-active-shadow);
 }
 .tab:focus-visible {
   outline: none;
   box-shadow: var(--ring);
 }
+/* scrolling down compacts the bottom dock (narrower pill, icons only) for more reading space */
+@media (max-width: 899px) {
+  .tabs.bar-compact {
+    width: min(calc(100% - 116px), 280px);
+    padding: 4px;
+    bottom: max(4px, calc(var(--safe-b) - 22px));
+  }
+  .tabs.bar-compact .tab {
+    min-height: 40px;
+    padding: 6px 4px;
+    gap: 0;
+  }
+  .tabs.bar-compact .tab-tx {
+    max-height: 0;
+    opacity: 0;
+  }
+}
 /* a phone on its side has little height: the bottom bar goes slim, icon beside its label */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 899px) {
   :root {
-    --tabbar: 40px;
+    --tabbar: 44px;
   }
   .tabs {
-    padding: 2px 4px calc(2px + var(--safe-b));
+    bottom: max(4px, calc(var(--safe-b) - 14px));
+    padding: 3px;
   }
   .tab {
     flex-direction: row;
     justify-content: center;
     gap: 4px;
-    min-height: 36px;
-    padding: 0 2px;
+    min-height: 38px;
+    padding: 0 6px;
   }
   .tab-ic {
-    width: 36px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
     flex: none;
   }
   .tab-ic svg {
     width: 20px;
     height: 20px;
+  }
+  .tabs.bar-compact .tab-tx {
+    max-width: 0;
+    opacity: 0;
   }
 }
 @media (min-width: 900px) {
@@ -165,15 +204,47 @@
   }
   .tabs {
     top: 0;
+    left: 0;
     right: auto;
+    bottom: 0;
+    transform: none;
     width: var(--rail);
+    border-radius: 0;
     grid-auto-flow: row;
     grid-auto-rows: 72px;
     grid-auto-columns: auto;
     align-content: start;
+    gap: 0;
     padding: 16px 8px;
+    background: var(--pop);
+    background: color-mix(in srgb, var(--pop) 92%, transparent);
+    box-shadow: none;
     border-top: none;
     border-right: 1px solid var(--border);
+  }
+  .tab {
+    gap: 3px;
+    padding: 4px 2px;
+    border-radius: var(--r);
+    color: var(--faint);
+    text-shadow: none;
+  }
+  .tab:hover {
+    color: var(--muted);
+  }
+  .tab-ic {
+    width: 56px;
+    height: 30px;
+  }
+  .tab.on {
+    background: transparent;
+    box-shadow: none;
+  }
+  .tab.on .tab-ic {
+    background: var(--acc-soft);
+  }
+  .tabs::after {
+    display: none;
   }
   .tabs::before {
     content: "";
