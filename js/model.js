@@ -128,7 +128,7 @@ const ui = {
   cal: {},
 };
 let tplUI = null; // { id, viewV, isNew, dayId, draft:{ name, days } } — isNew: Save adds a version
-let cycUI = null; // { id, name, date, dayId, draft, draftKey }
+let cycUI = null; // { id, name, dayId, days:{ [dayId]:{ date, draft, dur?, dirty, bad } } }
 let exUI = null; // { id|null, draft:{ name, reps, level, sets, notes, video } }
 let helpUI = false; // keyboard-shortcut reference dialog
 let infoUI = ""; // "about" | "help": the read-only sheets opened from Settings

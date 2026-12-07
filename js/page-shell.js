@@ -33,7 +33,10 @@ function editorDirty() {
   if (pdUI) return pdDirty();
   if (cycUI) {
     const c = cycById(cycUI.id);
-    return !!c && cycUI.name.trim() !== c.name;
+    return (
+      !!c &&
+      (cycUI.name.trim() !== c.name || Object.values(cycUI.days).some((ds) => ds.dirty))
+    );
   }
   if (!exUI) return false;
   const d = exUI.draft;

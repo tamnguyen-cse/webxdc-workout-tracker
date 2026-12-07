@@ -29,14 +29,13 @@ function blankDraft(day) {
   });
   return draft;
 }
-function cycDraft() {
-  const c = cycById(cycUI.id);
-  const key = cycUI.dayId;
-  if (cycUI.draft && cycUI.draftKey === key) return cycUI.draft;
-  const existing = daySession(c, cycUI.dayId);
-  const prev = existing ? null : lastDayLog(c, cycUI.dayId);
+function cycDayState(c, dayId) {
+  if (!cycUI || !c || !dayId) return null;
+  if (cycUI.days[dayId]) return cycUI.days[dayId];
+  const existing = daySession(c, dayId);
+  const prev = existing ? null : lastDayLog(c, dayId);
   const src = existing ? existing.entries : prev && prev.s.entries;
-  const day = c.days.find((d) => d.id === cycUI.dayId);
+  const day = c.days.find((d) => d.id === dayId);
   const draft = {};
   (day ? day.items : []).forEach((it) => {
     const x = exById(it.ex);
@@ -61,9 +60,14 @@ function cycDraft() {
           }
         : { sets: Array(planned).fill(""), note: "", skip: false, ...load, name: x ? x.name : "", ...own };
   });
-  cycUI.draft = draft;
-  cycUI.draftKey = key;
-  return draft;
+  const ds = { date: existing ? existing.date : today(), draft, dirty: false, bad: {} };
+  cycUI.days[dayId] = ds;
+  return ds;
+}
+function cycDraft() {
+  const c = cycById(cycUI.id);
+  const ds = cycDayState(c, cycUI.dayId);
+  return ds ? ds.draft : null;
 }
 function cycBannerHtml(existing, prev) {
   return (
@@ -93,14 +97,15 @@ function cycModalHtml() {
     day = c.days[0] || null;
     cycUI.dayId = day ? day.id : null;
   }
-  const draft = cycDraft();
+  const ds = cycDayState(c, cycUI.dayId);
+  const draft = ds ? ds.draft : {};
   const existing = daySession(c, cycUI.dayId);
   const prev = existing ? null : lastDayLog(c, cycUI.dayId);
   let h =
     '<div class="props">' +
     prop(
       "Date",
-      '<input id="cyc-date" type="date" aria-label="Session date" value="' + esc(cycUI.date) + '">',
+      '<input id="cyc-date" type="date" aria-label="Session date" value="' + esc(ds ? ds.date : today()) + '">',
       "◷",
     ) +
     prop("Time", timerRowHtml(c, cycUI.dayId), "⏱") +
@@ -250,77 +255,107 @@ function cycInput(e) {
     cycUI.name = titleText(el);
     return;
   }
-  const draft = cycUI.draft;
+  const ds = cycDayState(cycById(cycUI.id), cycUI.dayId);
+  const draft = ds && ds.draft;
   if (!draft) return;
-  if (el.classList.contains("set-in")) readSet(draft[el.dataset.ex], el);
+  if (el.classList.contains("set-in")) readSet(ds, draft[el.dataset.ex], el);
   else if (el.classList.contains("ex-wt")) draft[el.dataset.ex].wt = Math.max(0, +el.value || 0);
   else if (el.classList.contains("ex-note-in")) draft[el.dataset.ex].note = el.value;
+  else return;
+  ds.dirty = true;
 }
 /* Store what a set field holds: the result — reps, or seconds — (≥ 0, "" when empty) and
    its formula. Text that can't be worked out leaves the draft as it was —
    the field shows a red ring and Save refuses. */
-function readSet(en, el) {
+function readSet(ds, en, el) {
   const i = +el.dataset.i;
+  const badKey = el.dataset.ex + "." + i;
   const { n, expr } = readCalc(el);
-  if (!el.value.trim()) en.sets[i] = "";
-  else if (isNaN(n)) return;
-  else en.sets[i] = Math.max(0, n);
+  if (!el.value.trim()) {
+    en.sets[i] = "";
+    delete ds.bad[badKey];
+  } else if (isNaN(n)) {
+    ds.bad[badKey] = el.value;
+    return;
+  } else {
+    en.sets[i] = Math.max(0, n);
+    delete ds.bad[badKey];
+  }
   keepExpr(en, "sets." + i, expr);
 }
 function cycChange(e) {
   const el = e.target;
+  const ds = cycDayState(cycById(cycUI.id), cycUI.dayId);
   if (el.id === "cyc-date") {
-    cycUI.date = el.value || today();
-    if (el.value !== cycUI.date) el.value = cycUI.date;
+    if (!ds) return;
+    ds.date = el.value || today();
+    if (el.value !== ds.date) el.value = ds.date;
+    ds.dirty = true;
     return;
   }
   if (el.id === "cyc-timer") {
     timerTyped(cycById(cycUI.id), el);
     return;
   }
-  if (el.classList.contains("ex-skip")) {
-    cycUI.draft[el.dataset.ex].skip = el.checked;
+  if (el.classList.contains("ex-skip") && ds) {
+    ds.draft[el.dataset.ex].skip = el.checked;
+    ds.dirty = true;
     el.closest(".ex")?.classList.toggle("skip", el.checked);
   }
 }
-/* Save also commits a renamed cycle; Esc or ✕ drops both. A save that goes
-   through returns to the cycle's view, however the editor was opened. The session takes
-   the day's stopwatch time (see WORKOUT TIMER). */
+/* Save commits a renamed cycle and every edited day (or the active day when none was edited);
+   Esc or ✕ drops all unsaved edits. A save that goes through returns to the cycle's view,
+   however the editor was opened. Each session takes its day's stopwatch time (see WORKOUT TIMER). */
 function saveSession() {
   const c = cycById(cycUI.id);
-  if (cycUI.draft && cycUI.dayId && document.querySelector(".set-in[aria-invalid]")) {
+  const badId = Object.keys(cycUI.days).find(
+    (id) => Object.keys(cycUI.days[id].bad || {}).length > 0,
+  );
+  if (badId || document.querySelector(".set-in[aria-invalid]")) {
+    if (badId && cycUI.dayId !== badId) {
+      pickDay(c, badId);
+      renderModal();
+    }
     tell("A set can't be worked out — fix the field with the red ring (e.g. 16+2 or 3x5).");
     return;
   }
   c.name = cycUI.name.trim() || c.name;
-  if (cycUI.draft && cycUI.dayId) {
-    const entries = clone(cycUI.draft);
-    const dur = sessionDur(c);
-    const ex = daySession(c, cycUI.dayId);
+  const dirtyIds = Object.keys(cycUI.days).filter((id) => cycUI.days[id].dirty);
+  const saveIds = dirtyIds.length
+    ? dirtyIds
+    : cycUI.dayId && cycUI.days[cycUI.dayId]
+      ? [cycUI.dayId]
+      : [];
+  saveIds.forEach((dayId) => {
+    const ds = cycUI.days[dayId];
+    const entries = clone(ds.draft);
+    const dur = sessionDur(c, dayId);
+    const ex = daySession(c, dayId);
     if (ex) {
       ex.entries = entries;
-      ex.date = cycUI.date;
+      ex.date = ds.date;
       if (dur) ex.dur = dur;
       else delete ex.dur;
     } else {
-      const s = { date: cycUI.date, dayId: cycUI.dayId, entries };
+      const s = { date: ds.date, dayId, entries };
       if (dur) s.dur = dur;
       c.sessions.push(s);
     }
-  }
+  });
   ui.reveal = c.id;
   saveState();
   editFromView = { kind: "cyc", id: c.id };
   closeModal();
 }
-/* Seconds to save for the open day — a time still being typed (⌘Enter skips its change
-   event) counts. A paused global timer on this day is cleared once saved to the session. */
-function sessionDur(c) {
-  const dayId = cycUI.dayId;
-  const field = $("#cyc-timer");
-  const curFace = clockFace(timerSecs(timerOf(c, dayId)));
-  const typed = field && !field.readOnly && field.value !== curFace ? parseDur(field.value) : NaN;
-  if (!isNaN(typed)) applyTypedDur(c, dayId, typed);
+/* Seconds to save for a day — a time still being typed on the open day (⌘Enter skips its change
+   event) counts. A paused global timer on that day is cleared once saved to the session. */
+function sessionDur(c, dayId) {
+  if (dayId === cycUI.dayId) {
+    const field = $("#cyc-timer");
+    const curFace = clockFace(timerSecs(timerOf(c, dayId)));
+    const typed = field && !field.readOnly && field.value !== curFace ? parseDur(field.value) : NaN;
+    if (!isNaN(typed)) applyTypedDur(c, dayId, typed);
+  }
   const t = timerOf(c, dayId);
   const dur = timerSecs(t);
   if (isTimerDay(c, dayId) && !timer.since) clearTimer();
@@ -328,21 +363,26 @@ function sessionDur(c) {
 }
 function cycAddSet(c, btn) {
   const slot = btn.dataset.ex;
-  const en = cycUI.draft && cycUI.draft[slot];
+  const ds = cycDayState(c, cycUI.dayId);
+  const en = ds && ds.draft[slot];
   const day = c.days.find((d) => d.id === cycUI.dayId);
   const it = day && (day.items || []).find((i) => slotOf(i) === slot);
   if (!en || !it) return;
   en.sets.push("");
+  ds.dirty = true;
   const inp = htmlToEl(setInput(it, exById(it.ex), en, en.sets.length - 1));
   btn.before(inp);
   animateIn(inp);
 }
 function cycDelSet(btn) {
   const slot = btn.dataset.ex;
-  const en = cycUI.draft && cycUI.draft[slot];
+  const ds = cycDayState(cycById(cycUI.id), cycUI.dayId);
+  const en = ds && ds.draft[slot];
   if (!en || en.sets.length <= 1) return;
   en.sets.pop();
   keepExpr(en, "sets." + en.sets.length, "");
+  delete ds.bad[slot + "." + en.sets.length];
+  ds.dirty = true;
   const box = btn.closest(".sets");
   const inputs = box ? [...box.querySelectorAll("input.set-in")] : [];
   const last = inputs[inputs.length - 1];
@@ -363,6 +403,7 @@ function cycDelHistory(c, btn) {
     const chip = [...root.querySelectorAll(".chip[data-day]")].find((b) => b.dataset.day === dayId);
     chip?.querySelector('[aria-label="logged"]')?.remove();
   }
+  if (cycUI.days[dayId] && !cycUI.days[dayId].dirty) delete cycUI.days[dayId];
   if (dayId === cycUI.dayId) {
     const existing = daySession(c, cycUI.dayId);
     const prev = existing ? null : lastDayLog(c, cycUI.dayId);
@@ -399,7 +440,12 @@ function cycClick(e) {
     return;
   }
   if (el.closest("#cyc-clear")) {
-    cycUI.draft = blankDraft(c.days.find((d) => d.id === cycUI.dayId));
+    const ds = cycDayState(c, cycUI.dayId);
+    if (ds) {
+      ds.draft = blankDraft(c.days.find((d) => d.id === cycUI.dayId));
+      ds.bad = {};
+      ds.dirty = true;
+    }
     renderModal();
     return;
   }

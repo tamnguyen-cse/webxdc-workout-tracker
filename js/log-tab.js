@@ -155,11 +155,8 @@ function lastDayLog(c, dayId) {
   return best;
 }
 function pickDay(c, dayId) {
-  const s = daySession(c, dayId);
   cycUI.dayId = dayId;
-  cycUI.date = s ? s.date : today();
-  cycUI.draft = null;
-  delete cycUI.dur;
+  cycDayState(c, dayId);
 }
 function openCycle(id, dayId) {
   const c = cycById(id);
@@ -168,7 +165,7 @@ function openCycle(id, dayId) {
   const timerDay = act && act.c.id === id ? act.day : null;
   const requested = dayId ? c.days.find((d) => d.id === dayId) : null;
   const open = requested || timerDay || c.days.find((d) => !daySession(c, d.id)) || c.days[0];
-  cycUI = { id, name: c.name, date: today(), dayId: null, draft: null, draftKey: "" };
+  cycUI = { id, name: c.name, dayId: null, days: {} };
   if (open) pickDay(c, open.id);
   render();
 }
