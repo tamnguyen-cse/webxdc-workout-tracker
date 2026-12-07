@@ -1,6 +1,6 @@
 /* ============================================================
    Workout Tracker — app logic
-   Template: sync-app-style 2026-12-04 (upgrades: the skill's references/changelog.md)
+   Template: sync-app-style 2026-12-07.5 (upgrades: the skill's references/changelog.md)
    Data model (localStorage key LS in js/helpers.js; a fresh install starts from data/seed.js):
      templates: [{ id, name, isDefault, updated,
                    versions: [{ v, updated, days: [Day] }] }]
@@ -62,6 +62,7 @@ function init() {
   bindChoicePicks();
   bindKeyboardReset();
   bindBarScroll();
+  bindTitleBar();
   bindSwipe();
   bindViewSwipe();
   bindPagers();
