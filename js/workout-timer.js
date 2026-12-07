@@ -10,6 +10,86 @@
 const TIMERS_KEY = "workout-tracker-timers";
 let timer = loadTimer(); // { cycleId, dayId, secs, since } or null — since = ms epoch or null
 let timerTick = null;
+let liveTimerQueue = Promise.resolve();
+
+function liveTimerApi() {
+  const x = typeof window !== "undefined" ? window.webxdc : null;
+  if (!x || typeof x.startTimer !== "function") return null;
+  if (typeof x.updateTimer !== "function" || typeof x.endTimer !== "function") return null;
+  return x;
+}
+function liveTimerLabel(act) {
+  return act.c.name + " · " + act.day.name;
+}
+function liveTimerStartedAt(t, now) {
+  return Math.min(now, (t.since ?? now) - t.secs * 1000);
+}
+function queueLiveTimer(fn) {
+  const api = liveTimerApi();
+  if (!api) return;
+  liveTimerQueue = liveTimerQueue.then(() => fn(api)).catch(() => {});
+}
+function liveTimerSync(mode, now) {
+  const act = activeTimer();
+  if (!act) {
+    if (mode === "pause") liveTimerEnd();
+    return;
+  }
+  const label = liveTimerLabel(act);
+  const t = act.timer;
+  queueLiveTimer(async (api) => {
+    if (mode === "start") {
+      await api.startTimer({ label, startedAt: liveTimerStartedAt(t, now) });
+      return;
+    }
+    if (mode === "pause") {
+      await api.updateTimer({ label, pausedAt: now });
+      return;
+    }
+    if (mode === "resume") {
+      const startedAt = liveTimerStartedAt(t, now);
+      try {
+        await api.updateTimer({ label, startedAt });
+      } catch (err) {
+        if (err && err.name === "InvalidStateError") {
+          await api.startTimer({ label, startedAt });
+        } else {
+          throw err;
+        }
+      }
+      return;
+    }
+    if (mode === "edit" && typeof api.getTimer === "function") {
+      const cur = await api.getTimer();
+      if (cur && (cur.state === "running" || cur.state === "paused")) {
+        const latest = activeTimer();
+        if (!latest || latest.timer.since || latest.timer.secs !== t.secs) return;
+        await api.startTimer({ label, startedAt: liveTimerStartedAt(t, now) });
+        await api.updateTimer({ label, pausedAt: now });
+      }
+    }
+  });
+}
+function liveTimerEnd() {
+  queueLiveTimer((api) => api.endTimer());
+}
+function liveTimerInit() {
+  queueLiveTimer(async (api) => {
+    if (typeof api.getTimer !== "function") return;
+    const cur = await api.getTimer();
+    const act = activeTimer();
+    if (!act) {
+      if (cur && (cur.state === "running" || cur.state === "paused")) await api.endTimer();
+      return;
+    }
+    if (act.timer.since && cur && cur.state === "none") {
+      await api.startTimer({
+        label: liveTimerLabel(act),
+        startedAt: liveTimerStartedAt(act.timer, Date.now()),
+      });
+    }
+  });
+}
 function parseLegacyTimer(raw) {
   const entries = Object.entries(raw).filter(([, v]) => v && (v.since || +v.secs > 0));
   const pick = entries.find(([, v]) => v.since) || entries[0];
@@ -51,6 +131,7 @@ function saveTimer() {
 function clearTimer() {
   timer = null;
   saveTimer();
+  liveTimerEnd();
 }
 /* The active global timer and its cycle + day, or null when idle or orphaned. */
 function activeTimer() {
@@ -72,8 +153,9 @@ function isTimerDay(c, dayId) {
    clock at the editor's typed/reset value or the saved session's time. */
 function timerOf(c, dayId) {
   if (isTimerDay(c, dayId)) return timer;
-  if (cycUI && cycUI.id === c.id && cycUI.dayId === dayId && cycUI.dur !== undefined) {
-    return { secs: cycUI.dur, since: null };
+  if (cycUI && cycUI.id === c.id) {
+    const ds = cycUI.days[dayId];
+    if (ds && ds.dur !== undefined) return { secs: ds.dur, since: null };
   }
   const s = daySession(c, dayId);
   return { secs: (s && +s.dur) || 0, since: null };
@@ -93,6 +175,14 @@ function parseDur(text) {
   const n = t.includes(":") ? clockCalc(t) : calc(t) * 60;
   return isNaN(n) || n < 0 ? NaN : Math.round(n);
 }
+const GTIMER_ICONS = {
+  clock:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2h5M12 2v3"/></svg>',
+  pause:
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>',
+  play:
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.8a1 1 0 0 1 1.5-.86l11 6.7a1 1 0 0 1 0 1.72l-11 6.7A1 1 0 0 1 7 18.2V4.8Z"/></svg>',
+};
 function globalTimerHtml() {
   const act = activeTimer();
   if (!act) return "";
@@ -102,17 +192,18 @@ function globalTimerHtml() {
   return (
     '<span class="gtimer' + (run ? " running" : "") + '">' +
     '<button type="button" class="gtimer-jump" title="Open ' + esc(where) + (run ? " (C)" : "") + '">' +
-    '<span class="gtimer-ico" aria-hidden="true">⏱</span>' +
+    '<span class="gtimer-ico" aria-hidden="true">' + GTIMER_ICONS.clock + "</span>" +
     '<span class="gtimer-day">' + esc(act.day.name) + "</span>" +
     '<span class="gtimer-clock">' + clockFace(timerSecs(act.timer)) + "</span></button>" +
     '<button type="button" class="gtimer-toggle" title="' + actLabel + '" aria-label="' +
-    actLabel + '">' + (run ? "⏸" : "▶") + "</button></span>"
+    actLabel + '">' + (run ? GTIMER_ICONS.pause : GTIMER_ICONS.play) + "</button></span>"
   );
 }
 function paintTimer() {
   const html = globalTimerHtml();
   const hdr = $("#hdr-timer");
   if (hdr) hdr.innerHTML = html;
+  $(".hdr")?.classList.toggle("has-timer", !!html);
   const mod = $("#modal-timer");
   if (mod) {
     mod.innerHTML = html;
@@ -124,10 +215,12 @@ function toggleGlobalTimer() {
   const act = activeTimer();
   if (!act) return;
   const t = act.timer;
+  const now = Date.now();
   timer = t.since
     ? { cycleId: t.cycleId, dayId: t.dayId, secs: timerSecs(t), since: null }
-    : { cycleId: t.cycleId, dayId: t.dayId, secs: t.secs, since: Date.now() };
+    : { cycleId: t.cycleId, dayId: t.dayId, secs: t.secs, since: now };
   saveTimer();
+  liveTimerSync(t.since ? "pause" : "resume", now);
   paintTimer();
   if (cycUI && cycUI.id === t.cycleId && cycUI.dayId === t.dayId) renderModal();
 }
@@ -159,6 +252,7 @@ function bindTimer() {
     if (e.target.closest(".gtimer-toggle")) toggleGlobalTimer();
     else if (e.target.closest(".gtimer-jump")) jumpToTimer();
   });
+  liveTimerInit();
 }
 function timerRowHtml(c, dayId) {
   const t = timerOf(c, dayId);
@@ -198,39 +292,58 @@ async function timerClick(c, el) {
   const t = timerOf(c, dayId);
   if (el.closest("#cyc-timer-reset")) {
     if (isTimerDay(c, dayId)) clearTimer();
-    cycUI.dur = 0;
+    const ds = cycDayState(c, dayId);
+    if (ds) {
+      ds.dur = 0;
+      ds.dirty = true;
+    }
     render();
     return;
   }
   if (!el.closest("#cyc-timer-go")) return;
   if (isTimerDay(c, dayId)) {
+    const now = Date.now();
     timer = t.since
       ? { cycleId: c.id, dayId, secs: timerSecs(t), since: null }
-      : { cycleId: c.id, dayId, secs: t.secs, since: Date.now() };
+      : { cycleId: c.id, dayId, secs: t.secs, since: now };
     saveTimer();
+    liveTimerSync(t.since ? "pause" : "resume", now);
     render();
     return;
   }
   const act = activeTimer();
   const secs = act ? await resolveOtherTimer(act, t.secs) : t.secs;
   if (secs === null) return;
-  delete cycUI.dur;
-  timer = { cycleId: c.id, dayId, secs, since: Date.now() };
+  const ds = cycUI && cycUI.days[dayId];
+  if (ds) delete ds.dur;
+  const now = Date.now();
+  timer = { cycleId: c.id, dayId, secs, since: now };
   saveTimer();
+  liveTimerSync("start", now);
   render();
 }
 function applyTypedDur(c, dayId, n) {
   if (isTimerDay(c, dayId)) {
     if (n > 0) {
-      delete cycUI.dur;
+      const ds = cycUI && cycUI.days[dayId];
+      if (ds) delete ds.dur;
       timer = { cycleId: c.id, dayId, secs: n, since: null };
       saveTimer();
+      liveTimerSync("edit", Date.now());
     } else {
       clearTimer();
-      cycUI.dur = 0;
+      const ds = cycDayState(c, dayId);
+      if (ds) {
+        ds.dur = 0;
+        ds.dirty = true;
+      }
     }
   } else {
-    cycUI.dur = n;
+    const ds = cycDayState(c, dayId);
+    if (ds) {
+      ds.dur = n;
+      ds.dirty = true;
+    }
   }
 }
 /* A typed time sets a paused clock; text that can't be read puts the old time back. */
