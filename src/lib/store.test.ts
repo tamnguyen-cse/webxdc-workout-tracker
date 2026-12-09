@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  STORAGE_KEY,
+  STRAY_KEY,
+  backupName,
+  backupText,
+  loadState,
+  readBackup,
+  saveState,
+} from "@/lib/store";
+import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import type { Personal } from "@/lib/types";
+
+const memoryStorage = (items: Record<string, string> = {}) => {
+  const map = new Map(Object.entries(items));
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => void map.set(key, value),
+  };
+};
+
+const SEED = {
+  exercises: [{ id: "s", name: "Seeded", level: 0, notes: "", video: "" }],
+  templates: [],
+  cycles: [],
+};
+
+describe("loadState", () => {
+  it("starts from the seed on a fresh install", () => {
+    const s = loadState(memoryStorage(), SEED);
+    expect(s.exercises.map((x) => x.name)).toEqual(["Seeded"]);
+    expect(s.settings.levels).toHaveLength(5);
+  });
+
+  it("starts empty when the seed is missing or malformed", () => {
+    expect(loadState(memoryStorage(), undefined).cycles).toEqual([]);
+    expect(loadState(memoryStorage(), { templates: "x" }).templates).toEqual([]);
+  });
+
+  it("reads back what saveState wrote, upgraded once", () => {
+    const storage = memoryStorage();
+    const first = loadState(memoryStorage({ [STORAGE_KEY]: JSON.stringify(LEGACY_LIBRARY) }), SEED);
+    saveState(storage, first);
+    expect(loadState(storage, SEED)).toEqual(first);
+  });
+
+  it("prefers the saved copy over the stray -v6 copy and the seed", () => {
+    const saved = { templates: [], cycles: [{ id: "c", name: "Saved", days: [], sessions: [] }] };
+    const stray = { templates: [], cycles: [{ id: "c", name: "Stray", days: [], sessions: [] }] };
+    const both = memoryStorage({
+      [STORAGE_KEY]: JSON.stringify(saved),
+      [STRAY_KEY]: JSON.stringify(stray),
+    });
+    expect(loadState(both, SEED).cycles[0].name).toBe("Saved");
+    const strayOnly = memoryStorage({ [STRAY_KEY]: JSON.stringify(stray) });
+    expect(loadState(strayOnly, SEED).cycles[0].name).toBe("Stray");
+  });
+
+  it("falls back to the seed when only a damaged stray copy exists", () => {
+    const s = loadState(memoryStorage({ [STRAY_KEY]: "{" }), SEED);
+    expect(s.exercises.map((x) => x.name)).toEqual(["Seeded"]);
+  });
+
+  it("refuses a saved copy that is not JSON, so it is never overwritten", () => {
+    const storage = memoryStorage({ [STORAGE_KEY]: "{not json" });
+    expect(() => loadState(storage, SEED)).toThrow(`under "${STORAGE_KEY}" is not JSON`);
+  });
+
+  it("refuses a saved copy without plans and cycles", () => {
+    const storage = memoryStorage({ [STORAGE_KEY]: '{"templates":[]}' });
+    expect(() => loadState(storage, SEED)).toThrow("is not Workout Tracker data");
+  });
+});
+
+describe("readBackup", () => {
+  const here: Personal = { height: 170, weight: 70, gender: "f", age: 40, freq: 3 };
+
+  it("keeps this device's body data when the backup has none", () => {
+    const text = JSON.stringify({ templates: [], cycles: [] });
+    expect(readBackup(text, here).personal).toEqual(here);
+  });
+
+  it("takes the backup's body data when it has some", () => {
+    expect(readBackup(JSON.stringify(LEGACY_LIBRARY), here).personal.height).toBe(180);
+  });
+
+  it("round-trips a backup made by backupText", () => {
+    const s = readBackup(JSON.stringify(LEGACY_LIBRARY), here);
+    expect(readBackup(backupText(s), here)).toEqual(s);
+  });
+
+  it("rejects a file that is not JSON or not this app's", () => {
+    expect(() => readBackup("hello", here)).toThrow("The file is not JSON");
+    expect(() => readBackup('{"cycles":[]}', here)).toThrow("is not Workout Tracker data");
+    expect(() => readBackup("null", here)).toThrow("is not Workout Tracker data");
+  });
+
+  it("names the file by day", () => {
+    expect(backupName("2026-12-10")).toBe("workout-tracker-backup-2026-12-10.json");
+  });
+});

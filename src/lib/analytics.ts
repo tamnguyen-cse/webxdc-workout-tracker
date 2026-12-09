@@ -1,0 +1,188 @@
+/**
+ * The Analytics tab's numbers: date ranges, sessions in range, per-exercise strength per
+ * session, time by day and by cycle, and round chart gridlines. Drawing the charts is the
+ * view's job.
+ */
+import { entryEx } from "@/lib/migrations";
+import { exById, itemLoad } from "@/lib/model";
+import type { AppState, Cycle, Session } from "@/lib/types";
+import { isoDate, parseReps, parseSeconds } from "@/lib/units";
+
+export type RangeKey = "2w" | "1m" | "2m" | "3m" | "6m" | "1y";
+
+export const STAT_RANGES: readonly { key: RangeKey; label: string; months: number }[] = [
+  { key: "2w", label: "Last 2 weeks", months: 0 },
+  { key: "1m", label: "Last 1 month", months: 1 },
+  { key: "2m", label: "Last 2 months", months: 2 },
+  { key: "3m", label: "Last 3 months", months: 3 },
+  { key: "6m", label: "Last 6 months", months: 6 },
+  { key: "1y", label: "Last year", months: 12 },
+];
+
+const rangeEntry = (key: string) => STAT_RANGES.find((r) => r.key === key) ?? STAT_RANGES[0];
+
+/** A known range key, else the first ("2w"). */
+export const validRange = (key: string): RangeKey => rangeEntry(key).key;
+
+export const rangeLabel = (key: string): string => rangeEntry(key).label;
+
+/** `months` calendar months before `base`, the day clamped (May 31 − 1 month → Apr 30). */
+export function subtractMonths(base: Date, months: number): Date {
+  const out = new Date(base.getFullYear(), base.getMonth() - months, 1);
+  const last = new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate();
+  out.setDate(Math.min(base.getDate(), last));
+  return out;
+}
+
+/** The first day of the range as YYYY-MM-DD; "2w" is 14 calendar days including today. */
+export function rangeStart(key: string, now: Date = new Date()): string {
+  const { months } = rangeEntry(key);
+  if (months > 0) return isoDate(subtractMonths(now, months));
+  const from = new Date(now);
+  from.setDate(from.getDate() - 13);
+  return isoDate(from);
+}
+
+export type Dated = { c: Cycle; s: Session };
+
+/** Every session with its cycle, oldest first. */
+export function flatSessions(state: AppState): Dated[] {
+  const out: Dated[] = [];
+  for (const c of state.cycles) for (const s of c.sessions) out.push({ c, s });
+  return out.sort((a, b) => a.s.date.localeCompare(b.s.date));
+}
+
+export function rangeSessions(state: AppState, key: string, now: Date = new Date()): Dated[] {
+  const start = rangeStart(key, now);
+  return flatSessions(state).filter(({ s }) => s.date >= start);
+}
+
+/** Library names plus names logged before an exercise left the library, sorted. */
+export function exerciseNames(state: AppState): string[] {
+  const names = new Set<string>();
+  for (const x of state.exercises) names.add(x.name);
+  for (const c of state.cycles)
+    for (const s of c.sessions)
+      for (const en of Object.values(s.entries || {})) if (en.name) names.add(en.name);
+  return [...names].sort();
+}
+
+export type ExSessionStats = {
+  /** Sets logged. */
+  n: number;
+  sum: number;
+  avg: number;
+  /** Set-weighted average added (or lifted) weight, kg. */
+  wt: number;
+  /** Set-weighted average weight including body weight for a bodyweight exercise, kg. */
+  effWt: number;
+  strength: number;
+  bw: boolean;
+};
+
+/** One exercise's sets in a session, by name, or null when none were logged. */
+export function exSessionStats(
+  state: AppState,
+  sess: Session,
+  name: string,
+  byTime: boolean,
+  bodyWeight: number | null,
+): ExSessionStats | null {
+  let n = 0;
+  let sum = 0;
+  let wtSum = 0;
+  let effWtSum = 0;
+  let bw = false;
+  const bwKg = bodyWeight || 0;
+  for (const [slot, en] of Object.entries(sess.entries || {})) {
+    const x = exById(state, entryEx(slot, en));
+    if ((x ? x.name : en.name || "") !== name || en.skip) continue;
+    const vals = (en.sets || [])
+      .filter((v) => String(v).trim())
+      .map((v) => (byTime ? parseSeconds(v) : parseReps(v)));
+    if (!vals.length) continue;
+    const load = itemLoad(en, x);
+    n += vals.length;
+    sum += vals.reduce((a, b) => a + b, 0);
+    wtSum += load.wt * vals.length;
+    effWtSum += ((load.bw ? bwKg : 0) + load.wt) * vals.length;
+    bw = bw || load.bw;
+  }
+  if (!n) return null;
+  const avg = sum / n;
+  const effWt = effWtSum / n;
+  return { n, sum, avg, wt: wtSum / n, effWt, strength: avg * effWt, bw };
+}
+
+export type DayTime = { date: string; dur: number; count: number; days: string[] };
+
+/** Timed workout seconds summed per calendar day, oldest first. */
+export function timeByDay(flat: readonly Dated[]): DayTime[] {
+  const byDate = new Map<string, DayTime>();
+  for (const { c, s } of flat) {
+    const dur = Number(s.dur) || 0;
+    if (!dur) continue;
+    const d = byDate.get(s.date) ?? { date: s.date, dur: 0, count: 0, days: [] };
+    d.dur += dur;
+    d.count += 1;
+    d.days.push(c.days.find((x) => x.id === s.dayId)?.name ?? "?");
+    byDate.set(s.date, d);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export type CycleTime = {
+  c: Cycle;
+  total: number;
+  avg: number;
+  count: number;
+  first: string;
+  last: string;
+};
+
+/** Average timed session length per cycle with a timed session on or after `start`. */
+export function avgTimeByCycle(state: AppState, start: string): CycleTime[] {
+  const rows: CycleTime[] = [];
+  for (const c of state.cycles) {
+    const timed = (c.sessions || []).filter((s) => Number(s.dur) > 0);
+    if (!timed.length || !timed.some((s) => s.date >= start)) continue;
+    const total = timed.reduce((sum, s) => sum + (Number(s.dur) || 0), 0);
+    const dates = timed.map((s) => s.date).sort();
+    rows.push({
+      c,
+      total,
+      avg: Math.round(total / timed.length),
+      count: timed.length,
+      first: dates[0],
+      last: dates[dates.length - 1],
+    });
+  }
+  return rows.sort(
+    (a, b) =>
+      a.first.localeCompare(b.first) || a.last.localeCompare(b.last) || (a.c.n || 0) - (b.c.n || 0),
+  );
+}
+
+const TIME_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
+
+export const round1 = (v: number): number => Math.round(v * 10) / 10;
+
+/** 1234 → "1.2k", 12.34 → "12.3". */
+export const fmtCompact = (v: number): string =>
+  v >= 1000 ? `${round1(v / 1000)}k` : String(round1(v));
+
+/**
+ * Round gridline values from 0 up past `max`: about four steps of 1, 2, 2.5 or 5 × 10ⁿ, or
+ * whole clock units (15s, 1:00, 5:00 …) for seconds.
+ */
+export function niceTicks(max: number, byTime = false): number[] {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = byTime
+    ? (TIME_STEPS.find((v) => v >= raw) ?? Math.ceil(raw / 3600) * 3600)
+    : ([1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= raw) ?? 10 * mag);
+  const out: number[] = [];
+  for (let v = 0; v < max + step - 1e-9; v += step) out.push(round1(v));
+  return out;
+}

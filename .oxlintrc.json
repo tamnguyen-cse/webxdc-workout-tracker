@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "react"],
+  "categories": {
+    "correctness": "error",
+    "perf": "warn",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
+  "rules": {
+    "import/no-cycle": "error",
+    "import/no-relative-parent-imports": "error",
+    "unicorn/filename-case": [
+      "error",
+      {
+        "cases": {
+          "kebabCase": true
+        }
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "eslint/no-underscore-dangle": [
+      "warn",
+      {
+        "allow": ["_lvlV", "_repsV", "_setsV", "_planDoseV", "_settingsV", "_synced"]
+      }
+    ],
+    "unicorn/no-array-sort": "off"
+  },
+  "ignorePatterns": ["dist/", "node_modules/", "prism/", "src/components/liquid-glass/"]
+}

@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Light and dark follow the OS. The kit's glass reads its colours from CSS, so it needs no
+   theme switch of its own. */
+:root {
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-neutral-100 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* iOS zooms into any field under 16px */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}

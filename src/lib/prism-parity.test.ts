@@ -1,0 +1,163 @@
+/* Runs the Prism build's own code (prism/js/) beside the TypeScript port on the same data and
+   expects the same results, so the move to liquid glass changes no stored data and no number.
+   Delete this file with prism/ once the React app replaces it.
+
+   Real data stays out of this public repo: point WT_PARITY_DATA at a seed.js or a backup
+   .json to check it too, e.g.
+     WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { exSessionStats, exerciseNames, niceTicks } from "@/lib/analytics";
+import { calc, clockCalc } from "@/lib/formula";
+import { entryEx, isTime, upgrade } from "@/lib/migrations";
+import { durTag, exById, setText, volText } from "@/lib/model";
+import { pdNum, personalResults } from "@/lib/personal";
+import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import type { AppState, Personal } from "@/lib/types";
+
+const PRISM_FILES = [
+  "helpers",
+  "formula-input",
+  "state",
+  "model",
+  "workout-tab",
+  "choice-menus",
+  "personal-tab",
+  "analytics",
+];
+
+// oxlint-disable-next-line typescript/no-explicit-any -- the Prism code is untyped JavaScript
+type Prism = Record<string, (...args: any[]) => any>;
+
+function loadPrism(): Prism {
+  const dir = fileURLToPath(new URL("../../prism/js/", import.meta.url));
+  const code = PRISM_FILES.map((f) => readFileSync(`${dir}${f}.js`, "utf8")).join("\n");
+  const exposed =
+    "globalThis.__p = { upgrade, sessionTotals, volText, durTag, setText, calc, clockCalc," +
+    " personalResults, exSessionStats, niceTicks, exerciseNames, pdNum, isTime, entryEx," +
+    " exById, setState: (s) => { state = s; } };";
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: false }) },
+    document: { querySelector: () => null, addEventListener: () => undefined },
+    matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: () => null, setItem: () => undefined },
+  });
+  vm.runInContext(`${code}\n${exposed}`, context);
+  return context["__p"] as Prism;
+}
+
+const prism = loadPrism();
+
+/* Same JSON on both sides: vm objects come from another realm, so compare their JSON. */
+const json = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+
+function readRealData(path: string): unknown {
+  const text = readFileSync(path, "utf8");
+  if (path.endsWith(".json")) return JSON.parse(text);
+  const box = vm.createContext({ window: {} as Record<string, unknown> });
+  vm.runInContext(text, box);
+  return (box["window"] as Record<string, unknown>)["WT_SEED"];
+}
+
+const sources: [string, unknown][] = [
+  ["embedded-exercise data", LEGACY_EMBEDDED],
+  ["library data", LEGACY_LIBRARY],
+];
+const realPath = process.env["WT_PARITY_DATA"];
+if (realPath) sources.push([`real data (${realPath})`, readRealData(realPath)]);
+
+const NAMES_OF = (s: AppState) => exerciseNames(s);
+
+describe.each(sources)("Prism parity on %s", (_label, raw) => {
+  const ours = upgrade(raw);
+  const theirs = prism["upgrade"](json(raw));
+  beforeEach(() => prism["setState"](theirs));
+
+  it("upgrades to the same stored JSON", () => {
+    expect(json(ours)).toEqual(json(theirs));
+  });
+
+  it("totals every session the same", () => {
+    for (const c of ours.cycles)
+      for (const sess of c.sessions) {
+        expect(volText(ours, sess)).toBe(prism["volText"](json(sess)));
+        expect(durTag(sess)).toBe(prism["durTag"](json(sess)));
+      }
+  });
+
+  it("shows every logged set the same", () => {
+    for (const c of ours.cycles)
+      for (const sess of c.sessions)
+        for (const [slot, en] of Object.entries(sess.entries)) {
+          const byTime = isTime(exById(ours, entryEx(slot, en)));
+          en.sets.forEach((_v, i) => {
+            expect(setText(en, i, byTime)).toBe(prism["setText"](json(en), i, byTime));
+          });
+        }
+  });
+
+  it("gives the same strength numbers per exercise and session", () => {
+    const bodyWeight = pdNum(ours.personal, "weight");
+    expect(NAMES_OF(ours)).toEqual(json(prism["exerciseNames"]()));
+    for (const name of NAMES_OF(ours)) {
+      const x = ours.exercises.find((e) => e.name === name);
+      for (const c of ours.cycles)
+        for (const sess of c.sessions) {
+          const mine = exSessionStats(ours, sess, name, isTime(x), bodyWeight);
+          const old = prism["exSessionStats"](json(sess), name, isTime(x), bodyWeight);
+          expect(json(mine)).toEqual(json(old));
+        }
+    }
+  });
+});
+
+describe("Prism parity on formulas, calculators and gridlines", () => {
+  const formulas = [
+    "8+2",
+    "7*3",
+    "2*(3+4)",
+    "-5",
+    "1/0",
+    "8+",
+    "()",
+    "0.1+0.2",
+    "3,5*2",
+    "2**3",
+    "",
+  ];
+  it.each(formulas)("calc(%j)", (f) => {
+    expect(Object.is(calc(f), prism["calc"](f))).toBe(true);
+  });
+
+  const clocks = ["1:30", "1:02:03", "45", "1:30+30", "2*1:00", "1:3"];
+  it.each(clocks)("clockCalc(%j)", (f) => {
+    expect(Object.is(clockCalc(f), prism["clockCalc"](f))).toBe(true);
+  });
+
+  const people: Personal[] = [
+    { height: 180, weight: 75, gender: "m", age: 31, freq: 4 },
+    { height: "165", weight: "52.5", gender: "f", age: "45", freq: "0" },
+    { height: "", weight: 90, gender: "m", age: "", freq: 20 },
+    { height: 99, weight: 400, gender: "f", age: 14, freq: "" },
+  ];
+  it.each(people)("personalResults(%j)", (p) => {
+    const mine = personalResults(p);
+    const old = prism["personalResults"](p);
+    expect(mine.bmi).toBe(old.bmi);
+    expect(mine.range).toEqual(old.range && [...old.range]);
+    expect(mine.bmr).toBe(old.bmr);
+    expect(mine.tdee).toBe(old.tdee);
+    expect(mine.protein).toEqual(old.protein && [...old.protein]);
+    expect(mine.act?.factor).toBe(old.act?.[1]);
+  });
+
+  const maxima = [0, 0.4, 1, 7, 12, 99, 101, 1234, 59, 61, 3599, 7300, 50000];
+  it.each(maxima)("niceTicks(%d)", (m) => {
+    expect(niceTicks(m)).toEqual(json(prism["niceTicks"](m, false)));
+    expect(niceTicks(m, true)).toEqual(json(prism["niceTicks"](m, true)));
+  });
+});

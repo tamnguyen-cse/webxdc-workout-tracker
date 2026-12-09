@@ -1,0 +1,111 @@
+# Workout Tracker
+
+A webxdc mini app for planning workouts, logging every set and tracking progress, built with
+React 19, Vite 8 and Tailwind CSS v4, wearing
+[Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) components. It runs offline
+inside the messenger and keeps its data on the device.
+
+**Moving from Prism to liquid glass, in phases.** The released app is still the Prism build in
+`prism/` (plain HTML/CSS/JS, `prism/build.sh`). The React app at the root replaces it one
+phase at a time: 1 data model, migrations and calculations (done); 2 shell, tab dock, Settings
+(backup, restore, erase, archive); 3 Workout and Plan tabs; 4 Log tab, cycles, timer;
+5 Personal and Analytics, shortcuts, swipes; 6 verify on devices, then delete `prism/` and
+`src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
+
+Template: sync-app-style liquid-glass 2026-12-10 (the `sync-app-style` skill's liquid-glass
+look; `references/liquid-glass.md` in that skill lists what the template holds).
+
+Global standards live in `~/.claude/CLAUDE.md`; under another harness, adopt the shared tier in
+`~/Workspace/ai-harness` with its `init-harness` skill. This file overrides only where needed.
+The vault's rules are `../../CLAUDE.md`; mini app platform docs are `../_docs/platform/`.
+Before writing UI with the kit, read the `liquid-glass` skill (its `SKILL.md`,
+`references/layout.md` and `references/components.md`), or https://liquidglass.onemorethink.dev/llms-full.txt
+where that skill is not installed.
+
+## Stack
+
+React 19, Vite 8 (Rolldown), Tailwind CSS v4 (`@tailwindcss/vite`), TypeScript 7, Vitest,
+oxlint, oxfmt, pnpm 11 on Node 22. The kit takes behaviour from UI SDK
+(`@ui-sdk/core`, `@ui-sdk/react`), pinned at `0.1.0-beta.13`, the version the kit was built on.
+
+## Commands
+
+```bash
+pnpm install     # after cloning; then `prek install`
+pnpm dev         # local dev server; `pnpm dev --host` to open it on a phone on the same Wi-Fi
+pnpm check       # typecheck, lint, format:check, test: the pre-commit gate
+pnpm build       # production build into dist/
+pnpm xdc         # build, then pack dist/ with manifest.toml, icon.png, LICENSE (build.sh)
+prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/app.tsx` | Shell: header, both views, glass tab dock, toaster |
+| `src/components/*.tsx` | The app's own views and dialogs |
+| `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at `f938e12` |
+| `src/lib/types.ts` | The stored data model (the Prism app's JSON shape) |
+| `src/lib/migrations.ts` | One-time upgrades chained in `upgrade()`, slot keys |
+| `src/lib/store.ts` | Load (saved copy, stray `-v6` copy, seed), save, backup parse |
+| `src/lib/model.ts` | Lookups, totals, archive / restore / Done as pure changes |
+| `src/lib/formula.ts` | The formula input's parser (`8+2`, `1:30`), `expr` bookkeeping |
+| `src/lib/levels.ts`, `personal.ts`, `analytics.ts`, `units.ts` | Levels, calculators, chart data, formatting |
+| `src/lib/prism-parity.test.ts` | Runs `prism/js/` beside the port on the same data; must agree |
+| `src/lib/use-app-data.ts` | React state over localStorage, saving on every change |
+| `public/data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script |
+| `prism/` | The Prism build, released until phase 6 |
+| `manifest.toml`, `icon.png` | The `.xdc`'s name and icon; `build.sh` puts them at its root |
+
+## Domain invariants — do not violate
+
+- **Never edit `src/components/liquid-glass/`.** Customise the glass only through props,
+  `className` and `--glass-tint`, as the kit's skill requires. To update it, copy the kit's
+  folder again whole and record the new commit above. An edit is lost on the next copy and
+  breaks the kit's promise that a copy matches its demo.
+- **The kit is why three TypeScript flags are off** (`noUncheckedIndexedAccess`,
+  `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`): its source does not
+  compile with them. Turn them back on only if the kit does. oxlint, oxfmt and prek skip the
+  kit's folder for the same reason.
+- **Every view stays mounted; switching tabs only hides the others.** Mounting a view builds
+  its glass again (WebGL views, and a context of their own for the switch, checkbox and slider)
+  while the tab lens is still travelling, which stutters on a phone.
+- **A toast waits for the dialog it follows to close** (`AFTER_DIALOG_MS`), and the toast's
+  page lean is warmed while idle (`useWarmToasts`). Two glass motions in the same frames, or a
+  first toast that builds its WebGL context mid-motion, stutter on a phone.
+- **`base: "./"` in `vite.config.ts` stays.** The messenger serves the `.xdc` from its own root;
+  absolute `/assets/…` paths load nothing there.
+- **The app is offline.** webxdc blocks the network: no CDN, no web fonts, no remote images.
+- **The stored JSON keeps the Prism app's shape under `workout-tracker-v5`.** Data already on a
+  device and every backup file must load, in this app and in the Prism build. A data model
+  change is a migration in `upgrade()` marked by its own flag (`_setsV`, `_planDoseV`, …);
+  never change `STORAGE_KEY` to reset: the 2026-10-31 bump to `-v6` hid all saved data.
+- **Stored data that fails to parse is never overwritten.** `useAppData` shows the error and
+  keeps changes in memory, so a newer or damaged copy survives until it is handled.
+- **`data/seed.js` stays a classic script that sets `window.WT_SEED`.** Snaptic and a release
+  swap it for real data without a rebuild (`../_docs/platform/snaptic-runtime.md`); the
+  `seed-script` plugin in `vite.config.ts` injects its tag. The seed here is synthetic; the
+  author's real seed is `../_data/workout-tracker/seed.js`.
+- **The Prism parity test must pass until `prism/` is deleted.** Check real data too, without
+  committing it: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
+- **Clear glass needs something to bend.** Over a flat panel use `material="tinted"` with a
+  `bg-*` class. `GlassCard` is a small card over colour, never a layout box.
+
+## Conventions
+
+- Files are kebab-case. Imports use the `@/` alias, never `../`.
+- The kit's layout rules hold: rows of 40 or 48 px set by `size`, 8 px or more between glass
+  buttons, icons (with `aria-label`) for actions and words for choices, one
+  `GlassActionButton` per screen, `GlassSlideToConfirm` and `GlassActionButton` handed the
+  promise of the real work, dialog copy written the way Apple writes an alert (Cancel first,
+  verbs on the buttons, `alert` for a question that must be answered).
+- No `window.confirm` / `alert` / `prompt`: they show nothing in Delta Chat on iOS. Ask with
+  `GlassDialog alert` and `createConfirm()`.
+- Dependencies are pinned exactly; `.npmrc` holds a 24-hour minimum release age and blocks
+  install scripts.
+- The app's research (`README.local.md`, `notes.md`, `sources.md`) is gitignored; real data
+  lives in `../_data/<app>/`, never in this public repo.
+- Never `rm -rf`; use `trash`. Never `git push --force`.
+- oxlint allows the stored migration flags (`_lvlV` …) past `no-underscore-dangle`, and
+  `unicorn/no-array-sort` is off: `toSorted()` needs Safari 16, and the build targets ES2022.
