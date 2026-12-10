@@ -4,7 +4,7 @@
  * from before Settings existed) starts with. Exercises store a level by integer id, so removing
  * a level never shifts the ids of higher ones.
  */
-import type { Colour, Level } from "@/lib/types";
+import type { AppState, Colour, Level } from "@/lib/types";
 
 export const COLOURS: readonly Colour[] = [
   "gray",
@@ -44,4 +44,38 @@ export function levelOf(levels: readonly Level[], id: unknown): Level {
     levels.find((l) => l.id === n) ??
     DEFAULT_LEVELS.find((l) => l.id === n) ?? { id: n, name: `level ${n}`, color: "gray" }
   );
+}
+
+/* ---- changes made on the Settings page; each returns a new state ---- */
+
+/** How many exercises carry the level. */
+export const levelUse = (s: AppState, id: number): number =>
+  s.exercises.filter((x) => (x.level || 0) === id).length;
+
+/**
+ * Adds a level after every id in use (on a level or an exercise), in the first colour no level
+ * wears yet, so a new one stands apart.
+ *
+ * @throws Error when the name is blank or already in the list.
+ */
+export function addLevel(s: AppState, raw: string): AppState {
+  const name = raw.trim();
+  const levels = s.settings.levels;
+  if (!name) throw new Error("A level needs a name.");
+  if (levels.some((l) => l.name.toLowerCase() === name.toLowerCase()))
+    throw new Error(`“${name}” is already in the list.`);
+  const maxId = Math.max(-1, ...levels.map((l) => l.id), ...s.exercises.map((x) => x.level || 0));
+  const color = COLOURS.find((c) => c !== "gray" && !levels.some((l) => l.color === c)) ?? "gray";
+  return { ...s, settings: { ...s.settings, levels: [...levels, { id: maxId + 1, name, color }] } };
+}
+
+/** Removes a level from the list; exercises that carry it keep it. */
+export function removeLevel(s: AppState, id: number): AppState {
+  const levels = s.settings.levels.filter((l) => l.id !== id);
+  return { ...s, settings: { ...s.settings, levels } };
+}
+
+export function setLevelColour(s: AppState, id: number, color: Colour): AppState {
+  const levels = s.settings.levels.map((l) => (l.id === id ? { ...l, color } : l));
+  return { ...s, settings: { ...s.settings, levels } };
 }

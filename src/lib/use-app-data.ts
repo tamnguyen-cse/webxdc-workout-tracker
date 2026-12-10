@@ -44,5 +44,14 @@ export function useAppData() {
     [setLoaded],
   );
 
-  return { data, error, change };
+  /** Replaces everything (a restored backup) and saves it, even over data that failed to load. */
+  const replace = useCallback(
+    (next: AppState) => {
+      saveState(localStorage, next);
+      setLoaded({ data: next, error: null });
+    },
+    [setLoaded],
+  );
+
+  return { data, error, change, replace };
 }
