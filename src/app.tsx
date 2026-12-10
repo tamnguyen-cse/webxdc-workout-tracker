@@ -15,7 +15,9 @@ import { InfoSheets, type Sheet } from "@/components/info-sheets";
 import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 import { warmLean } from "@/components/liquid-glass/glass-gather";
 import { GlassToaster } from "@/components/liquid-glass/glass-toast";
+import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
+import { WorkoutTab } from "@/components/workout-tab";
 import { requestGlassTitleBar, useBackScreen } from "@/lib/back";
 import { pageSummary, type Page } from "@/lib/summary";
 import type { Colour } from "@/lib/types";
@@ -204,7 +206,13 @@ export function App() {
       <main>
         {TABS.map((t) => (
           <section key={t.value} hidden={settings || tab !== t.value}>
-            <PendingView />
+            {t.value === "workout" ? (
+              <WorkoutTab data={data} change={change} />
+            ) : t.value === "plan" ? (
+              <PlanTab data={data} change={change} />
+            ) : (
+              <PendingView />
+            )}
           </section>
         ))}
         <section hidden={!settings}>

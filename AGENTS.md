@@ -9,7 +9,7 @@ inside the messenger and keeps its data on the device.
 `prism/` (plain HTML/CSS/JS, `prism/build.sh`). The React app at the root replaces it one
 phase at a time: 1 data model, migrations and calculations (done); 2 shell, tab dock, title bar,
 Settings with backup, restore and erase (done); 3 Workout and Plan tabs, with the archive
-shelf; 4 Log tab, cycles, timer;
+shelf (done); 4 Log tab, cycles, timer;
 5 Personal and Analytics, shortcuts, swipes; 6 verify on devices, then delete `prism/` and
 `src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
 
@@ -47,6 +47,10 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/app.tsx` | Shell: top bar, page heading, every view (kept mounted), glass tab dock, toaster |
 | `src/components/settings-view.tsx`, `level-list.tsx` | Settings: levels, backup, restore, erase |
 | `src/components/info-sheets.tsx` | About and Help panes |
+| `src/components/workout-tab.tsx`, `exercise-page.tsx`, `exercise-editor.tsx` | Workout: list, exercise page, editor |
+| `src/components/plan-tab.tsx`, `plan-page.tsx`, `plan-editor.tsx` | Plan: list, plan page, editor |
+| `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
+| `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Shelf, layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
 | `src/components/icons.tsx`, `colours.ts` | Line icons; the ten value-list colours as classes |
 | `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at `f938e12` |
@@ -60,6 +64,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/use-app-data.ts` | React state over localStorage, saving on every change |
 | `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar and Back button; the messenger API used |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
+| `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
 | `public/data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script |
 | `prism/` | The Prism build, released until phase 6 |
 | `manifest.toml`, `icon.png` | The `.xdc`'s name and icon; `build.sh` puts them at its root |
@@ -95,6 +100,10 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   author's real seed is `../_data/workout-tracker/seed.js`.
 - **The Prism parity test must pass until `prism/` is deleted.** Check real data too, without
   committing it: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
+- **`change()` updaters stay pure and never throw.** React may run them later, twice in
+  development, or not before the next line: validate before calling `change`, and make ids
+  (`uid()`) outside it and pass them in. An id read back out of an updater is empty, and an
+  error thrown inside one takes the whole app down.
 - **Every screen a user can leave registers with `useBackScreen`** (Settings, each dialog).
   Snaptic's Back button replaces Close only while one is open and leaves the one opened last;
   a screen that skips it makes Back close the whole app mid-task.
@@ -117,4 +126,5 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   lives in `../_data/<app>/`, never in this public repo.
 - Never `rm -rf`; use `trash`. Never `git push --force`.
 - oxlint allows the stored migration flags (`_lvlV` …) past `no-underscore-dangle`, and
-  `unicorn/no-array-sort` is off: `toSorted()` needs Safari 16, and the build targets ES2022.
+  `unicorn/no-array-sort` and `no-array-reverse` are off: `toSorted()` and `toReversed()` need
+  Safari 16, and the build targets ES2022.

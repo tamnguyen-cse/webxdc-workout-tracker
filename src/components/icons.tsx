@@ -118,3 +118,40 @@ export const HelpIcon = () => (
     <path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5" />
   </Line>
 );
+
+export const PlusIcon = () => (
+  <Line>
+    <path d="M12 5v14M5 12h14" />
+  </Line>
+);
+
+export const DotsIcon = () => (
+  <Line>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />
+  </Line>
+);
+
+export const SearchIcon = () => (
+  <Line>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.2-4.2" />
+  </Line>
+);
+
+export const StarIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Line fill={filled ? "currentColor" : "none"}>
+    <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+  </Line>
+);
+
+export const UpIcon = () => (
+  <Line>
+    <path d="M6 15l6-6 6 6" />
+  </Line>
+);
+
+export const DownIcon = () => (
+  <Line>
+    <path d="M6 9l6 6 6-6" />
+  </Line>
+);

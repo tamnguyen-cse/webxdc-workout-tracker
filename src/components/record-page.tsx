@@ -1,0 +1,121 @@
+import { useEffect, useRef, type ReactNode } from "react";
+
+import { BackIcon } from "@/components/icons";
+import { GlassButton } from "@/components/liquid-glass";
+import { useBackScreen } from "@/lib/back";
+
+type Props = {
+  /** Where the page sits: "Workout", "Plan / Edit v2". */
+  crumb: string;
+  /** The big title, or (in an editor) the name field. */
+  title: ReactNode;
+  /** The page's actions, at the bar's end. */
+  actions?: ReactNode;
+  /** Back, ✕, Esc and the messenger's Back all come here: an editor asks before dropping edits. */
+  onClose: () => void;
+  /** An editor's Save, also on ⌘Enter. */
+  onSave?: () => void;
+  children: ReactNode;
+};
+
+/**
+ * A record's own page over the tab: its view or its editor. A plain panel (the glass is on
+ * its controls), the bar at the top and the page scrolling under it. Phones see it full
+ * screen; wider screens a centred column.
+ */
+export function RecordPage({ crumb, title, actions, onClose, onSave, children }: Props) {
+  useBackScreen(true, onClose);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const handlers = useRef({ onClose, onSave });
+  useEffect(() => {
+    handlers.current = { onClose, onSave };
+  }, [onClose, onSave]);
+
+  useEffect(() => {
+    scroller.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      const { onClose: close, onSave: save } = handlers.current;
+      if (save && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        save();
+        return;
+      }
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // An alert or popover over the page handles its own Escape first.
+      if (document.querySelector("[role=alertdialog], [role=dialog]:not([data-record-page])"))
+        return;
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      data-record-page=""
+      aria-label={crumb}
+      className="fixed inset-0 z-30 flex flex-col bg-neutral-100 motion-safe:animate-[record-in_200ms_ease-out] dark:bg-neutral-950"
+    >
+      <header className="shrink-0 pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+          <GlassButton
+            aria-label="Back"
+            title="Back (Esc)"
+            icon={<BackIcon />}
+            className="w-10 shrink-0 !px-0"
+            onClick={onClose}
+          />
+          <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        </div>
+      </header>
+      <div
+        ref={scroller}
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
+      >
+        <div className="mx-auto max-w-3xl px-4 pt-2 pb-[calc(32px+env(safe-area-inset-bottom))]">
+          <div className="mb-4">{title}</div>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A property row: grey label on the left, value on the right, "Empty" when blank. */
+export function Prop({ label, children }: { label: string; children?: ReactNode }) {
+  const empty =
+    children === undefined ||
+    children === null ||
+    children === "" ||
+    children === 0 ||
+    children === false;
+  return (
+    <div className="flex min-h-10 items-center gap-3 border-b border-black/5 py-1.5 last:border-0 dark:border-white/10">
+      <span className="w-28 shrink-0 text-sm text-neutral-500">{label}</span>
+      <span className="min-w-0 flex-1 text-[15px]">
+        {empty ? <span className="text-neutral-400">Empty</span> : children}
+      </span>
+    </div>
+  );
+}
+
+/** A small uppercase heading over a block of the page. */
+export const BlockHeading = ({ children }: { children: ReactNode }) => (
+  <h3 className="mt-6 mb-2 flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+    {children}
+  </h3>
+);
+
+/** A plain panel on the page. */
+export const Panel = ({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) => <div className={`rounded-2xl bg-white p-4 dark:bg-neutral-900 ${className}`}>{children}</div>;

@@ -13,6 +13,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { exSessionStats, exerciseNames, niceTicks } from "@/lib/analytics";
 import { calc, clockCalc } from "@/lib/formula";
+import { bestKpi, cycleGroups, exHistory } from "@/lib/history";
+import { copyName } from "@/lib/library";
 import { entryEx, isTime, upgrade } from "@/lib/migrations";
 import { durTag, exById, setText, volText } from "@/lib/model";
 import { pdNum, personalResults } from "@/lib/personal";
@@ -28,6 +30,8 @@ const PRISM_FILES = [
   "choice-menus",
   "personal-tab",
   "analytics",
+  "view-dialog",
+  "plan-tab",
 ];
 
 // oxlint-disable-next-line typescript/no-explicit-any -- the Prism code is untyped JavaScript
@@ -39,7 +43,8 @@ function loadPrism(): Prism {
   const exposed =
     "globalThis.__p = { upgrade, sessionTotals, volText, durTag, setText, calc, clockCalc," +
     " personalResults, exSessionStats, niceTicks, exerciseNames, pdNum, isTime, entryEx," +
-    " exById, setState: (s) => { state = s; } };";
+    " exById, exHistory, exBestKpi, exCycleGroups, copyName," +
+    " setState: (s) => { state = s; } };";
   const context = vm.createContext({
     window: { matchMedia: () => ({ matches: false }) },
     document: { querySelector: () => null, addEventListener: () => undefined },
@@ -71,6 +76,24 @@ const realPath = process.env["WT_PARITY_DATA"];
 if (realPath) sources.push([`real data (${realPath})`, readRealData(realPath)]);
 
 const NAMES_OF = (s: AppState) => exerciseNames(s);
+
+/* The history fields both sides share (the port adds a set's place, `at`). */
+const pick = (r: Record<string, unknown>) => ({
+  date: r["date"],
+  cycleId: r["cycleId"],
+  day: r["day"],
+  dayColor: r["dayColor"],
+  skip: r["skip"],
+  chips: (r["chips"] as { text: string; val: number; expr: string }[]).map((c) => ({
+    text: c.text,
+    val: c.val,
+    expr: c.expr,
+  })),
+  total: r["total"],
+  maxSet: r["maxSet"],
+  load: r["load"],
+  delta: r["delta"],
+});
 
 describe.each(sources)("Prism parity on %s", (_label, raw) => {
   const ours = upgrade(raw);
@@ -113,6 +136,31 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
         }
     }
   });
+  it("gives every exercise the same logged history, best set and cycle groups", () => {
+    const ids = new Set(ours.exercises.map((x) => x.id));
+    for (const c of ours.cycles)
+      for (const sess of c.sessions)
+        for (const [slot, en] of Object.entries(sess.entries)) ids.add(entryEx(slot, en));
+    for (const id of ids) {
+      const mine = exHistory(ours, id);
+      const old = json(prism["exHistory"](id)) as Record<string, unknown>[];
+      expect(json(mine.map((r) => pick(r)))).toEqual(old.map(pick));
+      const byTime = isTime(exById(ours, id));
+      const active = mine.filter((r) => !r.skip && r.chips.length);
+      const oldActive = prism["exHistory"](id).filter(
+        (r: { skip: boolean; chips: unknown[] }) => !r.skip && r.chips.length,
+      );
+      expect(bestKpi(active, byTime)).toEqual(json(prism["exBestKpi"](oldActive, byTime)));
+      const groups = cycleGroups(mine, byTime).map((g) => [g.id, g.summary]);
+      const oldGroups = (
+        json(prism["exCycleGroups"](prism["exHistory"](id), byTime)) as {
+          id: string;
+          summary: string;
+        }[]
+      ).map((g) => [g.id, g.summary]);
+      expect(groups).toEqual(oldGroups);
+    }
+  });
 });
 
 describe("Prism parity on formulas, calculators and gridlines", () => {
@@ -153,6 +201,13 @@ describe("Prism parity on formulas, calculators and gridlines", () => {
     expect(mine.tdee).toBe(old.tdee);
     expect(mine.protein).toEqual(old.protein && [...old.protein]);
     expect(mine.act?.factor).toBe(old.act?.[1]);
+  });
+
+  it("names copies the same way", () => {
+    const taken = new Set(["Pull (copy)", "Pull (copy 2)"]);
+    expect(copyName("Pull", (n) => taken.has(n))).toBe(
+      prism["copyName"]("Pull", (n: string) => taken.has(n)),
+    );
   });
 
   const maxima = [0, 0.4, 1, 7, 12, 99, 101, 1234, 59, 61, 3599, 7300, 50000];

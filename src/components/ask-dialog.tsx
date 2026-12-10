@@ -7,22 +7,30 @@ import {
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
-  createConfirm,
+  createAlertDialogController,
 } from "@/components/liquid-glass/glass-dialog";
 import { useBackScreen } from "@/lib/back";
 
+/** One answer besides Cancel: a verb or two ("Delete", "Archive"). */
+export type Answer = { value: string; label: string; main?: boolean };
+
 /** A question before something that cannot be taken back, written as Apple writes an alert. */
-export type Question = {
+export type Choice = {
   /** What will happen, as a question: "Erase everything?". */
   title: string;
   /** Only what the title cannot say. */
   description?: string;
-  /** The verb on the main action: "Remove", "Replace". */
+  /** At most two besides Cancel, which always comes first; the `main` one is the solid one. */
+  answers: Answer[];
+};
+
+export type Question = Omit<Choice, "answers"> & {
+  /** The verb on the one main action: "Remove", "Replace". */
   confirm: string;
 };
 
-const confirm = createConfirm();
-let current: Question | null = null;
+const controller = createAlertDialogController();
+let current: Choice | null = null;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -31,33 +39,46 @@ const subscribe = (listener: () => void) => {
 };
 
 /**
- * Asks the question in the app's one alert and resolves true when the main action answers it.
- * Every confirm in the app goes through here: `window.confirm` shows nothing in Delta Chat on iOS.
+ * Asks in the app's one alert and resolves the value of the answer picked, or null for
+ * Cancel, Escape or Back. Every confirm in the app goes through here: `window.confirm` shows
+ * nothing in Delta Chat on iOS.
  */
-export function ask(question: Question): Promise<boolean> {
-  current = question;
+export async function choose(choice: Choice): Promise<string | null> {
+  current = choice;
   for (const listener of listeners) listener();
-  return confirm();
+  const { returnValue } = await controller.open();
+  return choice.answers.some((a) => a.value === returnValue) ? String(returnValue) : null;
 }
 
-/** The alert `ask()` opens. Render it once, near the root. */
+/** A yes-or-Cancel question: true when its one main action answers it. */
+export async function ask(question: Question): Promise<boolean> {
+  const { confirm, ...rest } = question;
+  return (
+    (await choose({ ...rest, answers: [{ value: "confirm", label: confirm, main: true }] })) ===
+    "confirm"
+  );
+}
+
+/** The alert `choose()` and `ask()` open. Render it once, near the root. */
 export function AskDialog() {
-  const question = useSyncExternalStore(subscribe, () => current);
+  const choice = useSyncExternalStore(subscribe, () => current);
   const [open, setOpen] = useState(false);
-  useBackScreen(open, () => confirm.controller.close());
+  useBackScreen(open, () => controller.close());
 
   return (
-    <GlassDialog alert controller={confirm.controller} onOpenChange={setOpen}>
+    <GlassDialog alert controller={controller} onOpenChange={setOpen}>
       <GlassDialogContent>
-        <GlassDialogTitle>{question?.title}</GlassDialogTitle>
-        {question?.description && (
-          <GlassDialogDescription>{question.description}</GlassDialogDescription>
+        <GlassDialogTitle>{choice?.title}</GlassDialogTitle>
+        {choice?.description && (
+          <GlassDialogDescription>{choice.description}</GlassDialogDescription>
         )}
         <GlassDialogFooter>
           <GlassDialogClose>Cancel</GlassDialogClose>
-          <GlassDialogClose variant="solid" value="confirm">
-            {question?.confirm}
-          </GlassDialogClose>
+          {choice?.answers.map((a) => (
+            <GlassDialogClose key={a.value} value={a.value} variant={a.main ? "solid" : "quiet"}>
+              {a.label}
+            </GlassDialogClose>
+          ))}
         </GlassDialogFooter>
       </GlassDialogContent>
     </GlassDialog>

@@ -1,0 +1,414 @@
+import { useCallback, useState } from "react";
+
+import { ask } from "@/components/ask-dialog";
+import { confirmDelete } from "@/components/confirm-delete";
+import { TitleField } from "@/components/exercise-editor";
+import { DotsIcon, PlusIcon, StarIcon } from "@/components/icons";
+import { GlassButton } from "@/components/liquid-glass";
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from "@/components/liquid-glass/glass-dropdown-menu";
+import { toast } from "@/components/liquid-glass/glass-toast";
+import {
+  CardGrid,
+  Pager,
+  RowCard,
+  ShelfTabs,
+  ViewSelect,
+  focusRow,
+  useView,
+} from "@/components/list-tools";
+import { PlanEditorBody, type QuickDraft } from "@/components/plan-editor";
+import { PlanBody } from "@/components/plan-page";
+import { Pill } from "@/components/pills";
+import { RecordPage } from "@/components/record-page";
+import { archiveRecord, curV, exCount, live, restoreRecord, tplById } from "@/lib/model";
+import { PAGE_ROWS, paginate } from "@/lib/paging";
+import {
+  badDay,
+  cyclesFrom,
+  deletePlan,
+  deleteVersion,
+  duplicatePlan,
+  newPlan,
+  openPlanDraft,
+  planDirty,
+  planList,
+  quickCreate,
+  savePlan,
+  setDefault,
+  type PlanDraft,
+} from "@/lib/plans";
+import type { AppState, Template } from "@/lib/types";
+import { plural, uid } from "@/lib/units";
+
+type Change = (next: (current: AppState) => AppState) => void;
+
+type Screen =
+  | { mode: "view"; id: string; ver: number }
+  | {
+      mode: "edit";
+      draft: PlanDraft;
+      dayId: string | null;
+      quick: QuickDraft | null;
+      /** The page to go back to, with the version to show there. */
+      fromView: boolean;
+    };
+
+function PlanCard({ t }: { t: Template }) {
+  const v = curV(t);
+  return (
+    <>
+      <span className="truncate font-semibold">{t.name}</span>
+      {t.isDefault && (
+        <div>
+          <Pill color="blue">default</Pill>
+        </div>
+      )}
+      <p className="text-sm text-neutral-500">
+        {plural(v.days.length, "day")} · {plural(exCount(v.days), "exercise")} · version {v.v} of{" "}
+        {t.versions.length}
+        {t.updated ? ` · updated ${t.updated}` : ""}
+        {t.archived ? ` · archived ${t.archived}` : ""}
+      </p>
+    </>
+  );
+}
+
+/** The Plan tab: plans, their pages and the plan editor. */
+export function PlanTab({ data, change }: { data: AppState; change: Change }) {
+  const [archived, setArchived] = useState(false);
+  const [first, setFirst] = useState(0);
+  const [reveal, setReveal] = useState("");
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const [view, setView] = useView();
+
+  const list = planList(data.templates.filter((t) => !!t.archived === archived));
+  const activeCount = live(data.templates).length;
+
+  const closeTo = useCallback((id: string | null) => {
+    setScreen(null);
+    if (id) focusRow(id);
+  }, []);
+
+  const openView = (id: string, ver?: number) => {
+    const t = tplById(data, id);
+    if (t) setScreen({ mode: "view", id, ver: ver ?? curV(t).v });
+  };
+
+  const openEditor = (t: Template, ver: number | undefined, isNew: boolean, fromView: boolean) => {
+    const draft = openPlanDraft(t, ver, isNew);
+    setScreen({ mode: "edit", draft, dayId: draft.days[0]?.id ?? null, quick: null, fromView });
+  };
+
+  const create = () => {
+    const ids = { plan: uid(), day: uid() };
+    const made = newPlan(data, undefined, ids);
+    change((s) => newPlan(s, undefined, ids).state);
+    setReveal(made.id);
+    const t = tplById(made.state, made.id);
+    if (t) openEditor(t, undefined, false, false);
+  };
+
+  const duplicate = (id: string, ver: number) => {
+    const copyId = uid();
+    const made = duplicatePlan(data, id, ver, undefined, copyId);
+    change((s) => duplicatePlan(s, id, ver, undefined, copyId).state);
+    setReveal(copyId);
+    const t = tplById(made.state, copyId);
+    if (t) openEditor(t, undefined, false, false);
+  };
+
+  const remove = async (id: string, ver: number | null) => {
+    const t = tplById(data, id);
+    if (!t) return;
+    const version = ver === null ? undefined : t.versions.find((x) => x.v === ver);
+    if (version && t.versions.length > 1 && !t.archived) {
+      const agreed = await ask({
+        title: `Delete version v${version.v} of “${t.name}”?`,
+        description: "Cycles created from it keep their own copy.",
+        confirm: "Delete Version",
+      });
+      if (!agreed) return;
+      change((s) => deleteVersion(s, id, version.v));
+      const left = t.versions.filter((x) => x.v !== version.v);
+      setScreen({ mode: "view", id, ver: left[left.length - 1].v });
+      return;
+    }
+    const cyc = cyclesFrom(data, id);
+    const picked = await confirmDelete(
+      t.name,
+      !!t.archived,
+      cyc ? plural(cyc, "cycle") : "",
+      "Cycles already created from it keep their own copy.",
+    );
+    if (!picked) return;
+    change((s) => (picked === "archive" ? archiveRecord(s, "tpl", id) : deletePlan(s, id)));
+    setScreen(null);
+  };
+
+  const save = () => {
+    if (screen?.mode !== "edit") return;
+    const { draft } = screen;
+    const bad = badDay(draft);
+    if (bad) {
+      setScreen({ ...screen, dayId: bad.id, quick: null });
+      try {
+        savePlan(data, draft);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+    const t = tplById(data, draft.id);
+    const shownV = draft.isNew && t ? curV(t).v + 1 : draft.viewV;
+    change((s) => savePlan(s, draft).state);
+    setReveal(draft.id);
+    if (screen.fromView) setScreen({ mode: "view", id: draft.id, ver: shownV });
+    else closeTo(draft.id);
+  };
+
+  const cancelEdit = async () => {
+    if (screen?.mode !== "edit") return;
+    const { draft } = screen;
+    const dirty = planDirty(data, draft);
+    if (dirty && !(await ask({ title: "Discard unsaved changes?", confirm: "Discard" }))) return;
+    if (screen.fromView) setScreen({ mode: "view", id: draft.id, ver: draft.viewV });
+    else closeTo(draft.id);
+  };
+
+  const quickAdd = () => {
+    if (screen?.mode !== "edit" || !screen.quick || !screen.dayId) return;
+    if (!screen.quick.name.trim()) {
+      toast.error("Give the exercise a name first.");
+      return;
+    }
+    const exId = uid();
+    const { quick, dayId, draft } = screen;
+    const made = quickCreate(data, draft, dayId, quick, exId);
+    change((s) => quickCreate(s, draft, dayId, quick, exId).state);
+    setScreen({ ...screen, draft: made.draft, quick: null });
+  };
+
+  const viewed = screen?.mode === "view" ? tplById(data, screen.id) : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <ShelfTabs
+          archived={archived}
+          onChange={(a) => {
+            setArchived(a);
+            setFirst(0);
+          }}
+          active={activeCount}
+          shelved={data.templates.length - activeCount}
+        />
+        {!archived && (
+          <GlassButton
+            size="lg"
+            material="tinted"
+            className="ml-auto bg-blue-600 text-white"
+            icon={<PlusIcon />}
+            iconPosition="start"
+            onClick={create}
+          >
+            New
+          </GlassButton>
+        )}
+        <ViewSelect view={view} onChange={setView} />
+      </div>
+      <p className="text-sm text-neutral-500">
+        Plans are reusable sets of days and exercises, apart from cycles. New cycles start from the
+        default plan, in the Log tab.
+      </p>
+
+      {!list.length && (
+        <p className="rounded-2xl bg-white p-4 text-sm text-neutral-500 dark:bg-neutral-900">
+          {archived ? "No archived plans." : "No plans yet: create one to get started."}
+        </p>
+      )}
+      <CardGrid view={view}>
+        {(cols) => {
+          const pg = paginate(list, cols, first, reveal);
+          return (
+            <>
+              {pg.rows.map((t) => (
+                <RowCard
+                  key={t.id}
+                  id={t.id}
+                  onOpen={() => openView(t.id)}
+                  onDelete={() => void remove(t.id, null)}
+                  deleteLabel={t.archived ? "Delete forever" : "Delete plan"}
+                  corner={
+                    !t.archived && (
+                      <button
+                        type="button"
+                        aria-label={t.isDefault ? "Default plan" : "Set as default"}
+                        aria-pressed={!!t.isDefault}
+                        title={t.isDefault ? "Default plan" : "Set as default"}
+                        onClick={() => change((s) => setDefault(s, t.id))}
+                        className={`grid size-8 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:size-4 ${
+                          t.isDefault ? "text-amber-500" : "text-neutral-400"
+                        }`}
+                      >
+                        <StarIcon filled={!!t.isDefault} />
+                      </button>
+                    )
+                  }
+                >
+                  <PlanCard t={t} />
+                </RowCard>
+              ))}
+              <div className="col-span-full">
+                <Pager
+                  label="Plan pages"
+                  page={pg.page}
+                  pages={pg.pages}
+                  onPage={(p) => {
+                    setReveal("");
+                    setFirst(p * PAGE_ROWS * cols);
+                  }}
+                />
+              </div>
+            </>
+          );
+        }}
+      </CardGrid>
+
+      {viewed && screen?.mode === "view" && (
+        <RecordPage
+          key={viewed.id}
+          crumb={viewed.archived ? "Plan / Archive" : "Plan"}
+          title={
+            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight">
+              {viewed.name}
+            </h2>
+          }
+          onClose={() => closeTo(viewed.id)}
+          actions={
+            viewed.archived ? (
+              <>
+                <GlassButton onClick={() => void remove(viewed.id, null)}>
+                  Delete Forever
+                </GlassButton>
+                <GlassButton
+                  material="tinted"
+                  className="bg-blue-600 text-white"
+                  onClick={() => {
+                    change((s) => restoreRecord(s, "tpl", viewed.id));
+                    setReveal(viewed.id);
+                    closeTo(viewed.id);
+                  }}
+                >
+                  Restore
+                </GlassButton>
+              </>
+            ) : (
+              <>
+                <GlassButton onClick={() => openEditor(viewed, screen.ver, false, true)}>
+                  Edit
+                </GlassButton>
+                <GlassDropdownMenu over="center">
+                  <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
+                    <DotsIcon />
+                  </GlassDropdownMenuTrigger>
+                  <GlassDropdownMenuContent align="end">
+                    <GlassDropdownMenuItem
+                      onSelect={() => openEditor(viewed, screen.ver, true, true)}
+                    >
+                      New Version
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem onSelect={() => duplicate(viewed.id, screen.ver)}>
+                      Duplicate
+                    </GlassDropdownMenuItem>
+                    {!viewed.isDefault && (
+                      <GlassDropdownMenuItem
+                        onSelect={() => change((s) => setDefault(s, viewed.id))}
+                      >
+                        Set as Default
+                      </GlassDropdownMenuItem>
+                    )}
+                    <GlassDropdownMenuSeparator />
+                    <GlassDropdownMenuItem
+                      destructive
+                      onSelect={() => void remove(viewed.id, screen.ver)}
+                    >
+                      {viewed.versions.length > 1 ? `Delete v${screen.ver}` : "Delete"}
+                    </GlassDropdownMenuItem>
+                  </GlassDropdownMenuContent>
+                </GlassDropdownMenu>
+              </>
+            )
+          }
+        >
+          {viewed.archived && (
+            <p className="mb-3 rounded-2xl bg-white p-3 text-sm text-neutral-500 dark:bg-neutral-900">
+              Archived {viewed.archived}. Hidden from lists and new use. Restore it to edit or use
+              it again.
+            </p>
+          )}
+          <PlanBody
+            data={data}
+            t={viewed}
+            ver={screen.ver}
+            onVersion={(ver) => setScreen({ ...screen, ver })}
+          />
+        </RecordPage>
+      )}
+
+      {screen?.mode === "edit" && (
+        <RecordPage
+          key={`edit-${screen.draft.id}`}
+          crumb={
+            screen.draft.isNew
+              ? `Plan / New version from v${screen.draft.viewV}`
+              : `Plan / Edit v${screen.draft.viewV}`
+          }
+          title={
+            <TitleField
+              label="Plan name"
+              placeholder="Plan name"
+              value={screen.draft.name}
+              onChange={(name) => setScreen({ ...screen, draft: { ...screen.draft, name } })}
+            />
+          }
+          onClose={() => void cancelEdit()}
+          onSave={save}
+          actions={
+            <GlassButton
+              material="tinted"
+              className="bg-blue-600 text-white"
+              title="Save (⌘Enter)"
+              onClick={save}
+            >
+              Save
+            </GlassButton>
+          }
+        >
+          <PlanEditorBody
+            data={data}
+            draft={screen.draft}
+            dayId={screen.dayId}
+            quick={screen.quick}
+            onDraft={(draft, dayId) =>
+              setScreen({ ...screen, draft, dayId: dayId === undefined ? screen.dayId : dayId })
+            }
+            onDay={(dayId) => setScreen({ ...screen, dayId })}
+            onQuick={(quick) => setScreen({ ...screen, quick })}
+            onQuickCreate={quickAdd}
+            saveNote={
+              screen.draft.isNew
+                ? `Save adds these days as a new version, starting from v${screen.draft.viewV}.`
+                : `Save writes your changes to v${screen.draft.viewV}.`
+            }
+          />
+        </RecordPage>
+      )}
+    </div>
+  );
+}

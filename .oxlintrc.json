@@ -28,7 +28,8 @@
         "allow": ["_lvlV", "_repsV", "_setsV", "_planDoseV", "_settingsV", "_synced"]
       }
     ],
-    "unicorn/no-array-sort": "off"
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off"
   },
   "ignorePatterns": ["dist/", "node_modules/", "prism/", "src/components/liquid-glass/"]
 }
