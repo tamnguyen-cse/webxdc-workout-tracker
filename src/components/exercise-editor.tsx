@@ -95,7 +95,8 @@ export function ExerciseEditorBody({
   data: AppState;
   id: string | null;
   draft: ExerciseDraft;
-  onDraft: (d: ExerciseDraft) => void;
+  /** Changes the draft from its latest value. */
+  onDraft: (change: (d: ExerciseDraft) => ExerciseDraft) => void;
 }) {
   const levels = data.settings.levels;
   // a level removed in Settings stays selectable on an exercise that still carries it
@@ -114,14 +115,14 @@ export function ExerciseEditorBody({
               value: String(l),
               label: <LevelPill levels={levels} level={l} />,
             }))}
-            onChange={(v) => onDraft({ ...draft, level: Number(v) })}
+            onChange={(v) => onDraft((d) => ({ ...d, level: Number(v) }))}
           />
         </Prop>
         <Prop label="Counted by">
           <GlassTabs
             aria-label="Counted by"
             value={draft.by}
-            onValueChange={(by) => onDraft({ ...draft, by })}
+            onValueChange={(by) => onDraft((d) => ({ ...d, by }))}
             options={[
               { value: "reps", label: "Reps" },
               { value: "time", label: "Time (s)" },
@@ -132,7 +133,7 @@ export function ExerciseEditorBody({
           <GlassTabs
             aria-label="Type"
             value={draft.bw ? "bw" : "wt"}
-            onValueChange={(v) => onDraft({ ...draft, bw: v === "bw" })}
+            onValueChange={(v) => onDraft((d) => ({ ...d, bw: v === "bw" }))}
             options={[
               { value: "bw", label: "🧍 Bodyweight" },
               { value: "wt", label: "🏋️ Weights" },
@@ -140,7 +141,7 @@ export function ExerciseEditorBody({
           />
         </Prop>
         <Prop label="Video">
-          <VideoField value={draft.video} onChange={(video) => onDraft({ ...draft, video })} />
+          <VideoField value={draft.video} onChange={(video) => onDraft((d) => ({ ...d, video }))} />
         </Prop>
       </Panel>
       <BlockHeading>Notes</BlockHeading>
@@ -149,7 +150,7 @@ export function ExerciseEditorBody({
         rows={4}
         placeholder="Ring height, cues…"
         value={draft.notes}
-        onChange={(e) => onDraft({ ...draft, notes: e.target.value })}
+        onChange={(e) => onDraft((d) => ({ ...d, notes: e.target.value }))}
         className="w-full rounded-2xl bg-white p-4 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 dark:bg-neutral-900"
       />
       <p className="mt-3 text-sm text-neutral-500">

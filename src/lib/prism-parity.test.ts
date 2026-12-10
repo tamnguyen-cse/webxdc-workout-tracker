@@ -13,11 +13,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { exSessionStats, exerciseNames, niceTicks } from "@/lib/analytics";
 import { calc, clockCalc } from "@/lib/formula";
+import { openDay, orderedSessions } from "@/lib/cycles";
 import { bestKpi, cycleGroups, exHistory } from "@/lib/history";
 import { copyName } from "@/lib/library";
 import { entryEx, isTime, upgrade } from "@/lib/migrations";
 import { durTag, exById, setText, volText } from "@/lib/model";
 import { pdNum, personalResults } from "@/lib/personal";
+import { clockFace, parseDur } from "@/lib/timer";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { AppState, Personal } from "@/lib/types";
 
@@ -32,6 +34,9 @@ const PRISM_FILES = [
   "analytics",
   "view-dialog",
   "plan-tab",
+  "log-tab",
+  "cycle-modal",
+  "workout-timer",
 ];
 
 // oxlint-disable-next-line typescript/no-explicit-any -- the Prism code is untyped JavaScript
@@ -43,7 +48,8 @@ function loadPrism(): Prism {
   const exposed =
     "globalThis.__p = { upgrade, sessionTotals, volText, durTag, setText, calc, clockCalc," +
     " personalResults, exSessionStats, niceTicks, exerciseNames, pdNum, isTime, entryEx," +
-    " exById, exHistory, exBestKpi, exCycleGroups, copyName," +
+    " exById, exHistory, exBestKpi, exCycleGroups, copyName, cycDayState, orderedCycleSessions," +
+    " parseDur, clockFace, setCycUI: (v) => { cycUI = v; }," +
     " setState: (s) => { state = s; } };";
   const context = vm.createContext({
     window: { matchMedia: () => ({ matches: false }) },
@@ -161,6 +167,27 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
       expect(groups).toEqual(oldGroups);
     }
   });
+  it("opens every cycle day's session draft the same, and orders sessions the same", () => {
+    const day = "2030-01-01";
+    for (const c of ours.cycles) {
+      expect(json(orderedSessions(c))).toEqual(json(prism["orderedCycleSessions"](json(c))));
+      for (const d of c.days) {
+        prism["setCycUI"]({ id: c.id, days: {} });
+        const old = json(
+          prism["cycDayState"](
+            theirs.cycles.find((x: { id: string }) => x.id === c.id),
+            d.id,
+          ),
+        ) as {
+          date: string;
+          draft: unknown;
+        };
+        const mine = openDay(ours, c, d.id, day);
+        expect(json(mine.entries)).toEqual(old.draft);
+        if (mine.date !== day) expect(mine.date).toBe(old.date);
+      }
+    }
+  });
 });
 
 describe("Prism parity on formulas, calculators and gridlines", () => {
@@ -208,6 +235,15 @@ describe("Prism parity on formulas, calculators and gridlines", () => {
     expect(copyName("Pull", (n) => taken.has(n))).toBe(
       prism["copyName"]("Pull", (n: string) => taken.has(n)),
     );
+  });
+
+  const durations = ["", "45", "1:30", "1:02:03", "2+3", "1:00+30", "-5", "abc", "0.5"];
+  it.each(durations)("parseDur(%j)", (t) => {
+    expect(Object.is(parseDur(t), prism["parseDur"](t))).toBe(true);
+  });
+
+  it.each([0, 5, 59, 60, 3120, 4500])("clockFace(%d)", (n) => {
+    expect(clockFace(n)).toBe(prism["clockFace"](n));
   });
 
   const maxima = [0, 0.4, 1, 7, 12, 99, 101, 1234, 59, 61, 3599, 7300, 50000];

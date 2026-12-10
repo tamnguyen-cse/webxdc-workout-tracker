@@ -155,3 +155,29 @@ export const DownIcon = () => (
     <path d="M6 9l6 6 6-6" />
   </Line>
 );
+
+export const ClockIcon = () => (
+  <Line>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 1.5M9.5 2h5M12 2v3" />
+  </Line>
+);
+
+export const PauseIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6" y="4" width="4" height="16" rx="1.2" />
+    <rect x="14" y="4" width="4" height="16" rx="1.2" />
+  </svg>
+);
+
+export const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M7 4.8a1 1 0 0 1 1.5-.86l11 6.7a1 1 0 0 1 0 1.72l-11 6.7A1 1 0 0 1 7 18.2V4.8Z" />
+  </svg>
+);
+
+export const ResetIcon = () => (
+  <Line>
+    <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
+  </Line>
+);

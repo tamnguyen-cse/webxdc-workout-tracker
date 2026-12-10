@@ -24,6 +24,7 @@ import {
   focusRow,
   useView,
 } from "@/components/list-tools";
+import { useNav } from "@/components/nav";
 import { BwPill, LevelPill, VideoLink } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
 import {
@@ -82,6 +83,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
   const [reveal, setReveal] = useState("");
   const [screen, setScreen] = useState<Screen | null>(null);
   const [view, setView] = useView();
+  const nav = useNav();
 
   const shelf = data.exercises.filter((x) => !!x.archived === archived);
   const list = libraryList(shelf, query);
@@ -293,7 +295,14 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
               it again.
             </p>
           )}
-          <ExerciseBody data={data} x={viewed} />
+          <ExerciseBody
+            data={data}
+            x={viewed}
+            onOpenCycle={(id) => {
+              setScreen(null);
+              nav.openCycle(id);
+            }}
+          />
         </RecordPage>
       )}
 
@@ -326,7 +335,9 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             data={data}
             id={screen.id}
             draft={screen.draft}
-            onDraft={(draft) => setScreen({ ...screen, draft })}
+            onDraft={(alter) =>
+              setScreen((cur) => (cur?.mode === "edit" ? { ...cur, draft: alter(cur.draft) } : cur))
+            }
           />
         </RecordPage>
       )}

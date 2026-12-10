@@ -39,6 +39,8 @@ type Props = {
   dayId: string | null;
   quick: QuickDraft | null;
   onDraft: (d: PlanDraft, dayId?: string | null) => void;
+  /** Changes the draft from its latest value, so quick edits never overwrite each other. */
+  edit: (change: (d: PlanDraft) => PlanDraft) => void;
   onDay: (dayId: string) => void;
   onQuick: (q: QuickDraft | null) => void;
   /** Creates the quick exercise in the library and adds it to the day. */
@@ -243,6 +245,7 @@ export function PlanEditorBody({
   dayId,
   quick,
   onDraft,
+  edit,
   onDay,
   onQuick,
   onQuickCreate,
@@ -317,7 +320,7 @@ export function PlanEditorBody({
               aria-label="Day name"
               placeholder="Day name"
               value={day.name}
-              onChange={(e) => onDraft(renameDay(draft, day.id, e.target.value))}
+              onChange={(e) => edit((d) => renameDay(d, day.id, e.target.value))}
               className={`${FIELD} flex-1 bg-white font-semibold dark:bg-neutral-900`}
             />
             <ChoicePopover
@@ -332,7 +335,7 @@ export function PlanEditorBody({
                   </span>
                 ),
               }))}
-              onChange={(c) => onDraft(colourDay(draft, day.id, c as Colour))}
+              onChange={(c) => edit((d) => colourDay(d, day.id, c as Colour))}
             />
             <button
               type="button"
@@ -385,10 +388,10 @@ export function PlanEditorBody({
                 it={it}
                 at={i}
                 count={day.items.length}
-                onPick={(ex) => onDraft(pickItem(draft, day.id, i, ex))}
-                onField={(field, raw) => onDraft(setItemField(draft, day.id, i, field, raw))}
-                onMove={(to) => onDraft(moveItem(draft, day.id, i, to))}
-                onRemove={() => onDraft(removeItem(draft, day.id, i))}
+                onPick={(ex) => edit((d) => pickItem(d, day.id, i, ex))}
+                onField={(field, raw) => edit((d) => setItemField(d, day.id, i, field, raw))}
+                onMove={(to) => edit((d) => moveItem(d, day.id, i, to))}
+                onRemove={() => edit((d) => removeItem(d, day.id, i))}
               />
             ));
           })()}
@@ -400,7 +403,7 @@ export function PlanEditorBody({
               <GlassButton
                 icon={<PlusIcon />}
                 iconPosition="start"
-                onClick={() => onDraft(addItem(draft, day.id, firstEx))}
+                onClick={() => edit((d) => addItem(d, day.id, firstEx))}
               >
                 Add exercise
               </GlassButton>

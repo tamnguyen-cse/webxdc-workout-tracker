@@ -1,0 +1,466 @@
+import { useState } from "react";
+
+import { choose } from "@/components/ask-dialog";
+import { SWATCH } from "@/components/colours";
+import { CloseIcon, DownIcon, PlayIcon, PauseIcon, ResetIcon, UpIcon } from "@/components/icons";
+import { GlassButton } from "@/components/liquid-glass";
+import { Pill, LevelPill, VideoLink } from "@/components/pills";
+import { BlockHeading, Panel, Prop } from "@/components/record-page";
+import { useWorkoutTimer } from "@/components/workout-timer";
+import {
+  addSet,
+  daySession,
+  lastDayLog,
+  orderedSessions,
+  planLine,
+  removeSet,
+  setNote,
+  setSkip,
+  setWeight,
+  typeSet,
+  type CycleDraft,
+  type DayDraft,
+} from "@/lib/cycles";
+import { calcClean, clockText } from "@/lib/formula";
+import { colourOf } from "@/lib/levels";
+import { isTime, slotOf } from "@/lib/migrations";
+import { dayName, durTag, exById, tplById, volText } from "@/lib/model";
+import { clockFace, isTimerDay, parseDur, timerSecs, type Clock } from "@/lib/timer";
+import type { AppState, Cycle, Entry } from "@/lib/types";
+
+const FIELD =
+  "h-10 min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 dark:bg-neutral-800";
+
+const ICON_BTN =
+  "grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
+
+/** The clock of a day: the running timer when it is this day's, else a typed time, else the saved one. */
+export function dayClock(
+  c: Cycle,
+  dayId: string,
+  day: DayDraft | undefined,
+  timer: ReturnType<typeof useWorkoutTimer>["timer"],
+): Clock {
+  if (timer && isTimerDay(timer, c.id, dayId)) return timer;
+  if (day?.dur !== undefined) return { secs: day.dur, since: null };
+  return { secs: Number(daySession(c, dayId)?.dur) || 0, since: null };
+}
+
+/* The day's stopwatch: a time field (typed as m:ss, h:mm:ss or minutes while paused), Start /
+   Pause and reset. Only one timer runs in the app; starting another day asks first. */
+function TimerRow({
+  c,
+  dayId,
+  day,
+  onDay,
+}: {
+  c: Cycle;
+  dayId: string;
+  day: DayDraft;
+  /** Changes the day's draft from its latest value. */
+  onDay: (change: (d: DayDraft) => DayDraft) => void;
+}) {
+  const t = useWorkoutTimer();
+  const mine = isTimerDay(t.timer, c.id, dayId);
+  const clock = dayClock(c, dayId, day, t.timer);
+  const run = !!clock.since;
+  const secs = timerSecs(clock, t.now);
+  const face = clockFace(secs);
+  // What is being typed, else the clock's face.
+  const [typing, setTyping] = useState<string | null>(null);
+  const text = typing ?? face;
+
+  const typed = () => {
+    setTyping(null);
+    const n = parseDur(text);
+    if (Number.isNaN(n)) return;
+    if (mine) {
+      t.setPaused(c.id, dayId, n);
+      if (n <= 0) onDay((d) => ({ ...d, dur: 0, dirty: true }));
+    } else onDay((d) => ({ ...d, dur: n, dirty: true }));
+  };
+
+  const go = async () => {
+    if (mine) return t.toggle();
+    let from = clock.secs;
+    if (t.act) {
+      const where = `${t.act.c.name} · ${t.act.day.name} (${clockFace(timerSecs(t.act.timer, Date.now()))})`;
+      const pick = await choose({
+        title: "Move the running time here?",
+        description: `The timer is on ${where}. Only one workout timer runs at a time.`,
+        answers: [
+          { value: "fresh", label: `Start at ${clockFace(from)}` },
+          { value: "move", label: "Move Time Here", main: true },
+        ],
+      });
+      if (!pick) return;
+      if (pick === "move") from = timerSecs(t.act.timer, Date.now());
+    }
+    onDay(({ dur: _typed, ...rest }) => rest);
+    t.start(c.id, dayId, from);
+  };
+
+  const other =
+    t.act && !mine ? `${t.act.c.id === c.id ? "" : `${t.act.c.name} · `}${t.act.day.name}` : "";
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <input
+        aria-label="Workout time"
+        inputMode="tel"
+        autoComplete="off"
+        spellCheck={false}
+        readOnly={run}
+        title={run ? undefined : "Type m:ss, h:mm:ss or minutes"}
+        value={text}
+        onChange={(e) => setTyping(e.target.value)}
+        onBlur={() => typing !== null && typed()}
+        onKeyDown={(e) => e.key === "Enter" && typed()}
+        className={`${FIELD} w-28 tabular-nums`}
+      />
+      <GlassButton
+        material="tinted"
+        className={
+          run
+            ? "bg-white text-neutral-900 dark:bg-neutral-700 dark:text-white"
+            : "bg-blue-600 text-white"
+        }
+        icon={run ? <PauseIcon /> : <PlayIcon />}
+        iconPosition="start"
+        onClick={() => void go()}
+      >
+        {run ? "Pause" : secs ? "Resume" : "Start"}
+      </GlassButton>
+      <button
+        type="button"
+        aria-label="Reset the timer to 0:00"
+        title="Reset the timer to 0:00"
+        disabled={!secs && !run}
+        className={ICON_BTN}
+        onClick={() => {
+          if (mine) t.clear();
+          onDay((d) => ({ ...d, dur: 0, dirty: true }));
+        }}
+      >
+        <ResetIcon />
+      </button>
+      {other && <span className="text-sm text-neutral-500">Active on {other}</span>}
+    </span>
+  );
+}
+
+/* Every set is a formula field: reps (16+2, 3x5) or seconds (45, 60+30, 1:30 from a keyboard).
+   The phone pad ("tel") has digits, + and *, and no letters. */
+function SetField({
+  en,
+  i,
+  clock,
+  bad,
+  onType,
+}: {
+  en: Entry;
+  i: number;
+  clock: boolean;
+  bad: string | undefined;
+  onType: (text: string) => void;
+}) {
+  const v = en.sets[i];
+  const shown =
+    en.expr?.[`sets.${i}`] ||
+    (v === "" ? "" : clock && typeof v === "number" ? clockText(v) : String(v));
+  return (
+    <input
+      type="text"
+      inputMode="tel"
+      autoComplete="off"
+      spellCheck={false}
+      enterKeyHint="done"
+      aria-label={`Set ${i + 1} ${clock ? "seconds" : "reps"}`}
+      aria-invalid={bad !== undefined}
+      placeholder={`set ${i + 1}${clock ? " (s)" : ""}`}
+      defaultValue={bad ?? shown}
+      onInput={(e) => {
+        const el = e.currentTarget;
+        const clean = calcClean(el.value, clock);
+        if (clean !== el.value) {
+          const pos = (el.selectionStart ?? 0) - (el.value.length - clean.length);
+          el.value = clean;
+          el.setSelectionRange(Math.max(0, pos), Math.max(0, pos));
+        }
+        onType(el.value);
+      }}
+      className={`${FIELD} w-[4.5rem] text-center tabular-nums`}
+    />
+  );
+}
+
+type BodyProps = {
+  data: AppState;
+  c: Cycle;
+  draft: CycleDraft;
+  /** Changes the draft from its latest value, so quick edits never overwrite each other. */
+  update: (change: (d: CycleDraft) => CycleDraft) => void;
+  onPickDay: (dayId: string) => void;
+  onClear: () => void;
+  onMoveDay: (to: number) => void;
+  onMoveItem: (from: number, to: number) => void;
+  onDeleteSession: (date: string, dayId: string) => void;
+};
+
+/** The session editor's body: date, time, the day's exercises with their sets, the cycle's log. */
+export function SessionEditorBody({
+  data,
+  c,
+  draft,
+  update,
+  onPickDay,
+  onClear,
+  onMoveDay,
+  onMoveItem,
+  onDeleteSession,
+}: BodyProps) {
+  const { timer } = useWorkoutTimer();
+  const t = tplById(data, c.templateId ?? "");
+  const day = c.days.find((d) => d.id === draft.dayId) ?? null;
+  const ds = draft.dayId ? draft.days[draft.dayId] : undefined;
+  const at = c.days.findIndex((d) => d.id === draft.dayId);
+  const existing = day ? daySession(c, day.id) : undefined;
+  const prev = day && !existing ? lastDayLog(data, c, day.id) : null;
+  const dayId = draft.dayId;
+  const setDay = (change: (d: DayDraft) => DayDraft) =>
+    update((d) =>
+      dayId && d.days[dayId] ? { ...d, days: { ...d.days, [dayId]: change(d.days[dayId]) } } : d,
+    );
+  const editDay = (change: (d: DayDraft) => DayDraft) =>
+    setDay((d) => ({ ...change(d), dirty: true }));
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel>
+        <Prop label="Date">
+          <input
+            type="date"
+            aria-label="Session date"
+            value={ds?.date ?? ""}
+            onChange={(e) => editDay((d) => ({ ...d, date: e.target.value || d.date }))}
+            className={FIELD}
+          />
+        </Prop>
+        <Prop label="Time">
+          {day && ds && <TimerRow c={c} dayId={day.id} day={ds} onDay={setDay} />}
+        </Prop>
+        <Prop label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Prop>
+        <Prop label="Created">{c.created}</Prop>
+      </Panel>
+
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+        {c.days.map((d) => {
+          const on = d.id === draft.dayId;
+          return (
+            <button
+              key={d.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPickDay(d.id)}
+              className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
+                on
+                  ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                  : "bg-white dark:bg-neutral-900"
+              }`}
+            >
+              <span aria-hidden className={`size-2.5 rounded-full ${SWATCH[colourOf(d.color)]}`} />
+              {d.name}
+              {daySession(c, d.id) && <span aria-label="logged">✓</span>}
+              {isTimerDay(timer, c.id, d.id) && <span aria-label="active timer">⏱</span>}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-label="Move this day left"
+          className={ICON_BTN}
+          disabled={at <= 0}
+          onClick={() => onMoveDay(at - 1)}
+        >
+          <span className="-rotate-90">
+            <UpIcon />
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label="Move this day right"
+          className={ICON_BTN}
+          disabled={at < 0 || at >= c.days.length - 1}
+          onClick={() => onMoveDay(at + 1)}
+        >
+          <span className="-rotate-90">
+            <DownIcon />
+          </span>
+        </button>
+      </div>
+
+      {day && ds && (
+        <Panel className="flex flex-wrap items-center gap-2 !py-3">
+          <Pill color={existing ? "blue" : "green"}>
+            {existing ? `Logged ${existing.date}` : "New session"}
+          </Pill>
+          <span className="min-w-0 flex-1 text-sm text-neutral-500">
+            {existing
+              ? "This day is logged once per cycle: Save overwrites it."
+              : prev
+                ? `Weights from ${prev.c.name} · ${prev.s.date}.`
+                : "Nothing logged for this day before."}
+          </span>
+          <GlassButton onClick={onClear}>Clear</GlassButton>
+        </Panel>
+      )}
+
+      {day &&
+        ds &&
+        day.items.map((it, idx) => {
+          const slot = slotOf(it);
+          const en = ds.entries[slot];
+          if (!en) return null;
+          const x = exById(data, it.ex);
+          const clock = isTime(x);
+          const line = planLine(it, x);
+          return (
+            <Panel
+              key={`${day.id}-${slot}`}
+              className={`flex flex-col gap-2 ${en.skip ? "opacity-60" : ""}`}
+            >
+              <div className="flex items-center gap-1.5">
+                <LevelPill levels={data.settings.levels} level={x?.level} />
+                <span aria-hidden>{en.bw ? "🧍" : "🏋️"}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {x ? x.name : en.name || "(removed from library)"}
+                  {!x && (
+                    <span className="font-normal text-neutral-500"> (not in the library)</span>
+                  )}
+                </span>
+                <VideoLink url={x?.video} label="▶" />
+                <button
+                  type="button"
+                  aria-label="Move up"
+                  className={ICON_BTN}
+                  disabled={idx === 0}
+                  onClick={() => onMoveItem(idx, idx - 1)}
+                >
+                  <UpIcon />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Move down"
+                  className={ICON_BTN}
+                  disabled={idx === day.items.length - 1}
+                  onClick={() => onMoveItem(idx, idx + 1)}
+                >
+                  <DownIcon />
+                </button>
+              </div>
+              {line && <p className="text-sm text-neutral-500">{line}</p>}
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <label className="flex items-center gap-2 text-neutral-500">
+                  {en.bw ? "🧍 bodyweight +" : "🏋️ weight"}
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.5}
+                    inputMode="decimal"
+                    aria-label={`${en.bw ? "Added weight" : "Weight"} (kg)`}
+                    placeholder="0"
+                    defaultValue={en.wt ? String(en.wt) : ""}
+                    key={`wt-${ds.version}`}
+                    onChange={(e) => editDay((d) => setWeight(d, slot, e.target.value))}
+                    className={`${FIELD} w-20`}
+                  />
+                  kg
+                </label>
+                <label className="ml-auto flex h-10 items-center gap-2 text-neutral-500">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-blue-600"
+                    checked={!!en.skip}
+                    onChange={(e) => editDay((d) => setSkip(d, slot, e.target.checked))}
+                  />
+                  skip
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {en.sets.map((_v, i) => (
+                  <SetField
+                    // oxlint-disable-next-line react/no-array-index-key -- a set is its place: set 1, set 2, …
+                    key={`${ds.version}-${i}`}
+                    en={en}
+                    i={i}
+                    clock={clock}
+                    bad={ds.bad[`${slot}.${i}`]}
+                    onType={(text) => editDay((d) => typeSet(d, slot, i, text, clock))}
+                  />
+                ))}
+                <button
+                  type="button"
+                  aria-label="Add set"
+                  title="Add set"
+                  className={ICON_BTN}
+                  onClick={() => editDay((d) => addSet(d, slot))}
+                >
+                  ＋
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remove set"
+                  title="Remove set"
+                  className={ICON_BTN}
+                  disabled={en.sets.length <= 1}
+                  onClick={() => editDay((d) => removeSet(d, slot))}
+                >
+                  －
+                </button>
+              </div>
+              <input
+                aria-label="Note"
+                placeholder="note…"
+                defaultValue={en.note ?? ""}
+                key={`note-${ds.version}`}
+                onChange={(e) => editDay((d) => setNote(d, slot, e.target.value))}
+                className={`${FIELD} w-full`}
+              />
+            </Panel>
+          );
+        })}
+
+      {c.sessions.length > 0 && (
+        <>
+          <BlockHeading>Sessions in this cycle</BlockHeading>
+          <Panel className="!py-1">
+            {orderedSessions(c).map((s) => (
+              <div
+                key={`${s.dayId}-${s.date}`}
+                className="flex items-center gap-2 border-b border-black/5 py-1.5 text-sm last:border-0 dark:border-white/10"
+              >
+                <span className="min-w-0 flex-1">
+                  {s.date} · {dayName(c, s.dayId)}: {volText(data, s)}
+                  {durTag(s)}
+                  {daySession(c, s.dayId) !== s && (
+                    <span className="text-neutral-500">
+                      {" "}
+                      · earlier log of this day, kept from before
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Delete the ${dayName(c, s.dayId)} session of ${s.date}`}
+                  className={ICON_BTN}
+                  onClick={() => onDeleteSession(s.date, s.dayId)}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            ))}
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}

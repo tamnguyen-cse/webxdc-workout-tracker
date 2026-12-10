@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 
 import { BackIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
+import { VisibleContext, useNav } from "@/components/nav";
+import { TimerPill } from "@/components/workout-timer";
 import { useBackScreen } from "@/lib/back";
 
 type Props = {
@@ -24,7 +26,9 @@ type Props = {
  * screen; wider screens a centred column.
  */
 export function RecordPage({ crumb, title, actions, onClose, onSave, children }: Props) {
-  useBackScreen(true, onClose);
+  const visible = useContext(VisibleContext);
+  const nav = useNav();
+  useBackScreen(visible, onClose);
   const scroller = useRef<HTMLDivElement>(null);
 
   const handlers = useRef({ onClose, onSave });
@@ -34,6 +38,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, children }:
 
   useEffect(() => {
     scroller.current?.focus({ preventScroll: true });
+    if (!visible) return;
     const onKey = (event: KeyboardEvent) => {
       const { onClose: close, onSave: save } = handlers.current;
       if (save && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -49,7 +54,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, children }:
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [visible]);
 
   return (
     <div
@@ -69,6 +74,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, children }:
             onClick={onClose}
           />
           <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
+          <TimerPill onJump={nav.jumpToTimer} />
           <div className="flex shrink-0 items-center gap-2">{actions}</div>
         </div>
       </header>

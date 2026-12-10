@@ -19,11 +19,14 @@ import { fmtSecs, plural } from "@/lib/units";
 
 const CYCLES_PER_PAGE = 5;
 
-function LogRow({ r, byTime }: { r: HistoryRow; byTime: boolean }) {
+function LogRow({ r, byTime, onOpen }: { r: HistoryRow; byTime: boolean; onOpen: () => void }) {
   const load = compactLoadBadge(r.load);
   return (
-    <div
-      className={`border-t border-black/5 py-2 dark:border-white/10 ${r.skip ? "opacity-60" : ""}`}
+    <button
+      type="button"
+      title={`Open ${r.cycle}`}
+      onClick={onOpen}
+      className={`block w-full border-t border-black/5 py-2 text-left hover:bg-black/[0.02] dark:border-white/10 dark:hover:bg-white/[0.03] ${r.skip ? "opacity-60" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5 text-sm">
@@ -60,13 +63,21 @@ function LogRow({ r, byTime }: { r: HistoryRow; byTime: boolean }) {
         </span>
       </div>
       {r.en.note && <p className="mt-1 text-sm text-neutral-500">{r.en.note}</p>}
-    </div>
+    </button>
   );
 }
 
 /* Logged: Best / Latest / Sessions, then the sessions by cycle, five cycles a page, the latest
    cycle open. */
-function Logged({ data, x }: { data: AppState; x: Exercise }) {
+function Logged({
+  data,
+  x,
+  onOpenCycle,
+}: {
+  data: AppState;
+  x: Exercise;
+  onOpenCycle: (id: string) => void;
+}) {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const hist = exHistory(data, x.id);
@@ -126,7 +137,12 @@ function Logged({ data, x }: { data: AppState; x: Exercise }) {
               {isOpen && (
                 <div className="px-4 pb-2">
                   {g.rows.map((r) => (
-                    <LogRow key={`${r.date}-${r.dayId}-${r.slotIdx}`} r={r} byTime={byTime} />
+                    <LogRow
+                      key={`${r.date}-${r.dayId}-${r.slotIdx}`}
+                      r={r}
+                      byTime={byTime}
+                      onOpen={() => onOpenCycle(r.cycleId)}
+                    />
                   ))}
                 </div>
               )}
@@ -153,7 +169,15 @@ function Logged({ data, x }: { data: AppState; x: Exercise }) {
 }
 
 /** The read-only page of an exercise. */
-export function ExerciseBody({ data, x }: { data: AppState; x: Exercise }) {
+export function ExerciseBody({
+  data,
+  x,
+  onOpenCycle,
+}: {
+  data: AppState;
+  x: Exercise;
+  onOpenCycle: (id: string) => void;
+}) {
   const days = usedIn(data, x.id);
   const cycles = cyclesUsing(data, x.id);
   return (
@@ -176,7 +200,7 @@ export function ExerciseBody({ data, x }: { data: AppState; x: Exercise }) {
           <p className="text-[15px] whitespace-pre-line">{x.notes}</p>
         </>
       )}
-      <Logged data={data} x={x} />
+      <Logged data={data} x={x} onOpenCycle={onOpenCycle} />
     </>
   );
 }

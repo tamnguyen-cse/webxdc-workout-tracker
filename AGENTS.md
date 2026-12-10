@@ -9,7 +9,7 @@ inside the messenger and keeps its data on the device.
 `prism/` (plain HTML/CSS/JS, `prism/build.sh`). The React app at the root replaces it one
 phase at a time: 1 data model, migrations and calculations (done); 2 shell, tab dock, title bar,
 Settings with backup, restore and erase (done); 3 Workout and Plan tabs, with the archive
-shelf (done); 4 Log tab, cycles, timer;
+shelf (done); 4 Log tab, cycles, the workout timer (done);
 5 Personal and Analytics, shortcuts, swipes; 6 verify on devices, then delete `prism/` and
 `src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
 
@@ -49,6 +49,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/info-sheets.tsx` | About and Help panes |
 | `src/components/workout-tab.tsx`, `exercise-page.tsx`, `exercise-editor.tsx` | Workout: list, exercise page, editor |
 | `src/components/plan-tab.tsx`, `plan-page.tsx`, `plan-editor.tsx` | Plan: list, plan page, editor |
+| `src/components/log-tab.tsx`, `cycle-page.tsx`, `session-editor.tsx` | Log: list, cycle page, session editor with its stopwatch |
+| `src/components/workout-timer.tsx` | The one workout timer's provider and its pill in every bar |
+| `src/components/nav.tsx` | Open a cycle from another tab; which tab is on screen |
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
 | `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Shelf, layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
@@ -65,6 +68,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar and Back button; the messenger API used |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
+| `src/lib/cycles.ts`, `timer.ts` | Cycles, the session draft and Save; the timer and the messenger's live timer |
 | `public/data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script |
 | `prism/` | The Prism build, released until phase 6 |
 | `manifest.toml`, `icon.png` | The `.xdc`'s name and icon; `build.sh` puts them at its root |
@@ -104,6 +108,14 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   development, or not before the next line: validate before calling `change`, and make ids
   (`uid()`) outside it and pass them in. An id read back out of an updater is empty, and an
   error thrown inside one takes the whole app down.
+- **An editor's draft changes through a function of its latest value** (`setScreen((cur) => …)`).
+  A change built from the draft a component last rendered loses edits that land in the same
+  frame: three set fields filled at once kept only the last.
+- **The workout timer lives in `workout-tracker-timers`, never in the data.** It survives
+  reloads and a locked phone and stays out of backups; Save copies its time into the session's
+  `dur`. A timer whose cycle is gone, done or archived is cleared (`orphaned`).
+- **A page in a hidden tab answers no Back or Esc** (`VisibleContext`). Every tab stays
+  mounted, so a page left open in another tab would otherwise close first.
 - **Every screen a user can leave registers with `useBackScreen`** (Settings, each dialog).
   Snaptic's Back button replaces Close only while one is open and leaves the one opened last;
   a screen that skips it makes Back close the whole app mid-task.

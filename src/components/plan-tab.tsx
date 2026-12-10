@@ -398,6 +398,9 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
             onDraft={(draft, dayId) =>
               setScreen({ ...screen, draft, dayId: dayId === undefined ? screen.dayId : dayId })
             }
+            edit={(alter) =>
+              setScreen((cur) => (cur?.mode === "edit" ? { ...cur, draft: alter(cur.draft) } : cur))
+            }
             onDay={(dayId) => setScreen({ ...screen, dayId })}
             onQuick={(quick) => setScreen({ ...screen, quick })}
             onQuickCreate={quickAdd}
