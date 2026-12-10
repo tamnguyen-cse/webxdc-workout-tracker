@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/components/icons";
 import type { Sheet } from "@/components/info-sheets";
 import { LevelList } from "@/components/level-list";
-import { GlassSlideToConfirm } from "@/components/liquid-glass";
+import { GlassSlideToConfirm, GlassTabs } from "@/components/liquid-glass";
 import { toast } from "@/components/liquid-glass/glass-toast";
 import { APP_VERSION } from "@/lib/about";
 import { sessionCount } from "@/lib/model";
@@ -19,7 +19,17 @@ import { backupName, backupText, readBackup } from "@/lib/store";
 import { eraseAll, fmtSize, storageUse } from "@/lib/storage-use";
 import type { AppState } from "@/lib/types";
 import { plural, today } from "@/lib/units";
+import { chooseTheme, currentTheme, type Theme } from "@/lib/theme";
 import { webxdc } from "@/lib/webxdc";
+
+const THEMES: readonly { value: Theme; label: string }[] = [
+  { value: "os", label: "OS" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+/** Cancel on the erase alert: the slide springs back, with no error toast. */
+class EraseCancelled extends Error {}
 
 type Props = {
   data: AppState;
@@ -127,6 +137,7 @@ async function makeBackup(data: AppState): Promise<void> {
 /* Settings is a page, not a tab. Changes apply at once, with no Save. */
 export function SettingsView({ data, change, replace, openSheet, afterDialog }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const [theme, setTheme] = useState<Theme>(currentTheme);
 
   const restoreFrom = async (text: string) => {
     let next: AppState;
@@ -162,6 +173,21 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
 
   return (
     <div className="flex flex-col gap-6">
+      <Group title="Appearance">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="text-[15px] font-semibold">Theme</span>
+          <GlassTabs
+            aria-label="Theme"
+            value={theme}
+            onValueChange={(v) => {
+              chooseTheme(v);
+              setTheme(v);
+            }}
+            options={THEMES}
+          />
+        </div>
+      </Group>
+
       <LevelList data={data} change={change} />
 
       <Group title="Data">
@@ -200,12 +226,25 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
           <GlassSlideToConfirm
             size="md"
             fillClassName="bg-red-600 text-white"
-            pendingLabel="Erasing"
+            pendingLabel="Confirm to erase"
             successLabel="Erased"
             onConfirm={async () => {
+              // The slide alone is one gesture from gone: an alert asks once more. A Cancel
+              // rejects, so the thumb springs back to the start.
+              const agreed = await ask({
+                title: "Erase everything?",
+                description: "Everything on this device goes. It can’t be undone.",
+                confirm: "Erase",
+              });
+              if (!agreed) throw new EraseCancelled();
               eraseAll(localStorage);
               // Start clean, as a fresh install: data/seed.js and the default layout.
               setTimeout(() => location.reload(), 600);
+            }}
+            onConfirmError={(error) => {
+              if (!(error instanceof EraseCancelled)) {
+                toast.error("Erase failed", { description: message(error) });
+              }
             }}
           >
             Slide to erase everything

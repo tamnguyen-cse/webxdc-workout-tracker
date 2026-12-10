@@ -1,10 +1,28 @@
 @import "tailwindcss";
 
-/* Light and dark follow the OS. The kit's glass reads its colours from CSS, so it needs no
-   theme switch of its own. */
+/* Dark follows the OS unless Settings → Appearance picked one: index.html sets
+   data-theme="light" or "dark" on <html> before first paint. The kit's glass reads the same
+   classes, so it needs no theme switch of its own. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   color-scheme: light dark;
   -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {

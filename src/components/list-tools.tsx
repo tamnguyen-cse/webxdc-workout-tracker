@@ -5,36 +5,8 @@ import {
   GlassButtonGroup,
   GlassButtonGroupItem,
   GlassButtonGroupText,
-  GlassTabs,
 } from "@/components/liquid-glass";
-import { GlassSelect } from "@/components/liquid-glass/glass-select";
-import { VIEWS, loadView, pageNumbers, saveView, type View } from "@/lib/paging";
-
-/** Active or Archive: which records a tab lists. */
-export function ShelfTabs({
-  archived,
-  onChange,
-  active,
-  shelved,
-}: {
-  archived: boolean;
-  onChange: (archived: boolean) => void;
-  active: number;
-  shelved: number;
-}) {
-  return (
-    <GlassTabs
-      aria-label="Active or archived records"
-      size="lg"
-      value={archived ? "archive" : "active"}
-      onValueChange={(v) => onChange(v === "archive")}
-      options={[
-        { value: "active", label: `Active (${active})` },
-        { value: "archive", label: `Archive (${shelved})` },
-      ]}
-    />
-  );
-}
+import { loadView, pageNumbers, saveView, type View } from "@/lib/paging";
 
 /** The gallery layout, per browser and shared by every list (Auto / List / Cards / Gallery). */
 export function useView(): [View, (v: View) => void] {
@@ -46,18 +18,6 @@ export function useView(): [View, (v: View) => void] {
       setView(v);
     },
   ];
-}
-
-export function ViewSelect({ view, onChange }: { view: View; onChange: (v: View) => void }) {
-  return (
-    <GlassSelect
-      label={<span className="sr-only">Layout</span>}
-      className="w-40"
-      value={view || "auto"}
-      onValueChange={(v) => onChange((v === "auto" ? "" : (v ?? "")) as View)}
-      options={VIEWS.map((v) => ({ value: v.value || "auto", label: `View: ${v.label}` }))}
-    />
-  );
 }
 
 const GRID: Record<View, string> = {

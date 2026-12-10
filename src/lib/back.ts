@@ -4,7 +4,7 @@
  * leaves the screen opened last, as Esc would. A tap meant for the app then never closes the
  * whole app. Other messengers answer `applied: false` and keep Close.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { webxdc } from "@/lib/webxdc";
 
@@ -52,11 +52,11 @@ export function useBackScreen(open: boolean, leave: () => void): void {
 }
 
 /**
- * Asks Snaptic's minimal bar to hide its title and draw nothing behind it, so the app's own
- * title and Settings share its row. Resolves whether the bar changed (`html.glass-bar` then
- * lays the header out in that row).
+ * Asks Snaptic's minimal bar to hide its title and draw nothing behind it: the app draws its
+ * own soft fade there (`TitleBar`), so its own buttons in that row stay sharp. Resolves
+ * whether the bar changed.
  */
-export async function requestGlassTitleBar(): Promise<boolean> {
+async function requestGlassTitleBar(): Promise<boolean> {
   const x = webxdc();
   if (!x?.setTitleBar) return false;
   try {
@@ -66,4 +66,28 @@ export async function requestGlassTitleBar(): Promise<boolean> {
     console.error("setTitleBar({ title: 'hidden', edge: 'none' }) failed:", error);
     return false;
   }
+}
+
+let glassBar = false;
+const barListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  void requestGlassTitleBar().then((applied) => {
+    glassBar = applied;
+    document.documentElement.classList.toggle("glass-bar", applied);
+    for (const listener of barListeners) listener();
+  });
+}
+
+/**
+ * True under Snaptic's minimal bar: Back and Close float in the row above the page, so the
+ * app puts its own title and actions in that row and draws no Back button of its own.
+ */
+export function useGlassBar(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      barListeners.add(listener);
+      return () => void barListeners.delete(listener);
+    },
+    () => glassBar,
+  );
 }

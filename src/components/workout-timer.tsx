@@ -136,14 +136,13 @@ export function WorkoutTimerProvider({ data, children }: { data: AppState; child
  * The active timer, shown wherever the app's bars are: its day and clock (a press opens that
  * day's session) and Pause / Resume.
  */
-export function TimerPill({ onJump, size = "md" }: { onJump: () => void; size?: "sm" | "md" }) {
+export function TimerPill({ onJump }: { onJump: () => void }) {
   const { act, now, toggle } = useWorkoutTimer();
   if (!act) return null;
   const run = !!act.timer.since;
   return (
     <GlassButtonGroup
       aria-label="Workout timer"
-      size={size}
       material="tinted"
       className={
         run

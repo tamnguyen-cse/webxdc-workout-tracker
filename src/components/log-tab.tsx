@@ -1,31 +1,24 @@
+import { BackDropdownMenu } from "@/components/back-popups";
 import { useCallback, useEffect, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
 import { CycleBody, StatusPill } from "@/components/cycle-page";
 import { TitleField } from "@/components/exercise-editor";
-import { DotsIcon, PlusIcon } from "@/components/icons";
+import { DotsIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
 import {
-  GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from "@/components/liquid-glass/glass-dropdown-menu";
 import { toast } from "@/components/liquid-glass/glass-toast";
-import {
-  CardGrid,
-  Pager,
-  RowCard,
-  ShelfTabs,
-  ViewSelect,
-  focusRow,
-  useView,
-} from "@/components/list-tools";
+import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import type { CycleRequest } from "@/components/nav";
 import { Pill } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
+import { ListTools, TabHero } from "@/components/tab-hero";
 import { SessionEditorBody, dayClock } from "@/components/session-editor";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
@@ -52,6 +45,7 @@ import {
   durTag,
   live,
   restoreRecord,
+  sessionCount,
   setCycleDone,
   tplById,
   volText,
@@ -240,33 +234,33 @@ export function LogTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <ShelfTabs
+      <TabHero
+        tone="blue"
+        kicker={archived ? "Cycles · Archive" : "Cycles"}
+        stats={[
+          archived
+            ? { value: String(data.cycles.length - activeCount), label: "archived" }
+            : { value: String(activeCount), label: activeCount === 1 ? "cycle" : "cycles" },
+          {
+            value: String(sessionCount({ cycles: live(data.cycles) })),
+            label: "sessions logged",
+          },
+        ]}
+      >
+        <ListTools
           archived={archived}
-          onChange={(a) => {
+          onArchived={(a) => {
             setArchived(a);
             setFirst(0);
           }}
-          active={activeCount}
-          shelved={data.cycles.length - activeCount}
+          counts={{ active: activeCount, archived: data.cycles.length - activeCount }}
+          view={view}
+          onView={setView}
+          newLabel="New cycle"
+          newTitle={plan ? `New cycle from “${plan.name}” (N)` : "Create a plan first"}
+          onNew={archived ? null : plan ? create : undefined}
         />
-        {!archived && (
-          <GlassButton
-            size="lg"
-            material="tinted"
-            className="ml-auto bg-blue-600 text-white"
-            icon={<PlusIcon />}
-            iconPosition="start"
-            disabled={!plan}
-            title={plan ? `New cycle from “${plan.name}” (N)` : undefined}
-            data-key="new"
-            onClick={create}
-          >
-            New
-          </GlassButton>
-        )}
-        <ViewSelect view={view} onChange={setView} />
-      </div>
+      </TabHero>
       {!archived && (
         <p className="text-sm text-neutral-500">
           {plan
@@ -375,7 +369,7 @@ export function LogTab({
                 {!viewed.done && (
                   <GlassButton onClick={() => openEditor(viewed.id)}>Edit</GlassButton>
                 )}
-                <GlassDropdownMenu over="center">
+                <BackDropdownMenu over="center">
                   <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>
@@ -393,7 +387,7 @@ export function LogTab({
                       Delete
                     </GlassDropdownMenuItem>
                   </GlassDropdownMenuContent>
-                </GlassDropdownMenu>
+                </BackDropdownMenu>
               </>
             )
           }

@@ -13,8 +13,8 @@ type Webxdc = {
   }) => Promise<void>;
   importFiles?: (filter: { extensions?: string[]; mimeTypes?: string[] }) => Promise<File[]>;
   setTitleBar?: (options: {
-    title: "shown" | "hidden";
-    edge: "none" | "soft";
+    title: "app" | "hidden";
+    edge: "none" | "soft" | "hard";
   }) => Promise<BarResult>;
   setBackButton?: (visible: boolean) => Promise<BarResult>;
 };

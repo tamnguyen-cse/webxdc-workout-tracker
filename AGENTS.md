@@ -56,7 +56,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/workout-timer.tsx` | The one workout timer's provider and its pill in every bar |
 | `src/components/nav.tsx` | Open a cycle or Analytics from another tab; which tab is on screen |
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
-| `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Shelf, layout, pager, cards; a popover choice; pills; Delete or Archive |
+| `src/components/tab-hero.tsx` | The top of a list tab: flat-colour band, glass summary card, tools row (search, Show and layout menu, +) |
+| `src/components/back-popups.tsx` | `BackPopover`, `BackDropdownMenu`, `BackMenu`: the kit's popups registered with Back |
+| `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
 | `src/components/icons.tsx`, `colours.ts` | Line icons; the ten value-list colours as classes |
 | `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at `f938e12` |
@@ -68,7 +70,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/levels.ts`, `personal.ts`, `analytics.ts`, `units.ts` | Levels, calculators, chart data, formatting |
 | `src/lib/prism-parity.test.ts` | Runs `prism/js/` beside the port on the same data; must agree |
 | `src/lib/use-app-data.ts` | React state over localStorage, saving on every change |
-| `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar and Back button; the messenger API used |
+| `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar (`useGlassBar`) and Back button; the messenger API used |
+| `src/components/title-bar.tsx` | The app's row inside Snaptic's minimal bar, over a soft fade |
+| `src/lib/theme.ts` | OS / Light / Dark, per device under `workout-tracker-theme` |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
 | `src/lib/calendar.ts`, `shortcuts.ts`, `swipe.ts` | The calendar's month grid; which action a key asks for and the Help list; swipe thresholds |
@@ -120,9 +124,23 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   `dur`. A timer whose cycle is gone, done or archived is cleared (`orphaned`).
 - **A page in a hidden tab answers no Back or Esc** (`VisibleContext`). Every tab stays
   mounted, so a page left open in another tab would otherwise close first.
-- **Every screen a user can leave registers with `useBackScreen`** (Settings, each dialog).
-  Snaptic's Back button replaces Close only while one is open and leaves the one opened last;
-  a screen that skips it makes Back close the whole app mid-task.
+- **Every screen a user can leave registers with `useBackScreen`** (Settings, each dialog,
+  record page, popover and menu). Snaptic's Back button replaces Close only while one is open
+  and leaves the one opened last; a screen that skips it makes Back close the whole app
+  mid-task. Popovers and menus come from `back-popups.tsx`, never straight from the kit.
+  `GlassSelect` has no `open` prop, so its list is the one exception.
+- **Under Snaptic's minimal bar the app draws no Back and no band** (`useGlassBar()`).
+  Snaptic's own Back leaves Settings and record pages; the title, the timer, Settings and a
+  page's actions sit in the bar's row through `TitleBar`, 64 px clear of each end, over a
+  soft fade the app draws. The bar is asked for `edge: "none"`: Snaptic's own `soft` edge
+  would fade the app's buttons in that row too.
+- **Theme is a per-device choice outside the data** (`workout-tracker-theme`, the Prism
+  build's key, so a choice made there carries over). `src/index.html` applies it before first
+  paint; `dark:` follows `data-theme` through the `@custom-variant` in `styles.css`.
+- **Lists open at the quick tempo** (`setGlassTempo("quick")` in `main.tsx`). The default
+  stretch takes about half a second and drags on a long list such as Analytics' exercises.
+- **Erasing everything takes the slide and then an alert.** The slide's `onConfirm` asks
+  with `ask()` and throws on Cancel, so the thumb springs back and nothing is erased.
 - **Clear glass needs something to bend.** Over a flat panel use `material="tinted"` with a
   `bg-*` class. `GlassCard` is a small card over colour, never a layout box.
 

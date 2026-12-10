@@ -1,32 +1,24 @@
+import { BackDropdownMenu } from "@/components/back-popups";
 import { useCallback, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
 import { ExerciseEditorBody, TitleField } from "@/components/exercise-editor";
 import { ExerciseBody } from "@/components/exercise-page";
-import { DotsIcon, PlusIcon, SearchIcon } from "@/components/icons";
+import { DotsIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
 import {
-  GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from "@/components/liquid-glass/glass-dropdown-menu";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { toast } from "@/components/liquid-glass/glass-toast";
-import {
-  CardGrid,
-  Pager,
-  RowCard,
-  ShelfTabs,
-  ViewSelect,
-  focusRow,
-  useView,
-} from "@/components/list-tools";
+import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import { useNav } from "@/components/nav";
 import { BwPill, LevelPill, VideoLink } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
+import { ListTools, TabHero } from "@/components/tab-hero";
 import {
   blankDraft,
   deleteExercise,
@@ -155,49 +147,40 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <GlassInput
-          size="lg"
-          type="search"
-          aria-label="Search exercises"
-          data-key="search"
-          placeholder="Search…"
-          material="tinted"
-          className="min-w-0 flex-1 bg-white dark:bg-neutral-900"
-          start={<SearchIcon />}
-          value={query}
-          onValueChange={(q) => {
-            setQuery(q);
-            setFirst(0);
+      <TabHero
+        tone="orange"
+        kicker={archived ? "Exercise library · Archive" : "Exercise library"}
+        stats={[
+          archived
+            ? { value: String(data.exercises.length - activeCount), label: "archived" }
+            : { value: String(activeCount), label: activeCount === 1 ? "exercise" : "exercises" },
+          {
+            value: String(data.settings.levels.length),
+            label: data.settings.levels.length === 1 ? "level" : "levels",
+          },
+        ]}
+      >
+        <ListTools
+          search={{
+            label: "Search exercises",
+            query,
+            onQuery: (q) => {
+              setQuery(q);
+              setFirst(0);
+            },
           }}
-        />
-        {!archived && (
-          <GlassButton
-            size="lg"
-            material="tinted"
-            className="bg-blue-600 text-white"
-            icon={<PlusIcon />}
-            iconPosition="start"
-            data-key="new"
-            title="New (N)"
-            onClick={() => openEditor(null, false)}
-          >
-            New
-          </GlassButton>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <ShelfTabs
           archived={archived}
-          onChange={(a) => {
+          onArchived={(a) => {
             setArchived(a);
             setFirst(0);
           }}
-          active={activeCount}
-          shelved={data.exercises.length - activeCount}
+          counts={{ active: activeCount, archived: data.exercises.length - activeCount }}
+          view={view}
+          onView={setView}
+          newLabel="New exercise"
+          onNew={archived ? null : () => openEditor(null, false)}
         />
-        <ViewSelect view={view} onChange={setView} />
-      </div>
+      </TabHero>
       <p className="text-sm text-neutral-500">
         The exercise library, by level then name. Plan days and logs only reference these, so a
         name, level or note edited here changes everywhere at once; sets, targets and weight are set
@@ -290,7 +273,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             ) : (
               <>
                 <GlassButton onClick={() => openEditor(viewed.id, true)}>Edit</GlassButton>
-                <GlassDropdownMenu over="center">
+                <BackDropdownMenu over="center">
                   <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>
@@ -303,7 +286,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
                       Delete
                     </GlassDropdownMenuItem>
                   </GlassDropdownMenuContent>
-                </GlassDropdownMenu>
+                </BackDropdownMenu>
               </>
             )
           }

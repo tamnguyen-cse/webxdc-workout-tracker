@@ -3,9 +3,10 @@ import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { BackIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
 import { VisibleContext, useNav } from "@/components/nav";
+import { TitleBar } from "@/components/title-bar";
 import { useSheetSwipe } from "@/components/use-sheet-swipe";
 import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
-import { useBackScreen } from "@/lib/back";
+import { useBackScreen, useGlassBar } from "@/lib/back";
 import { isTyping, viewAction, type ViewAction } from "@/lib/shortcuts";
 
 type Props = {
@@ -38,6 +39,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
   const nav = useNav();
   const timer = useWorkoutTimer();
   const playing = !!timer.act?.timer.since;
+  const glassBar = useGlassBar();
   useBackScreen(visible, onClose);
   const scroller = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -92,26 +94,39 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
       aria-label={crumb}
       className="fixed inset-0 z-30 flex flex-col bg-neutral-100 motion-safe:animate-[record-in_200ms_ease-out] dark:bg-neutral-950"
     >
-      <header className="shrink-0 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
-          <GlassButton
-            aria-label="Back"
-            title="Back (Esc)"
-            icon={<BackIcon />}
-            className="w-10 shrink-0 !px-0"
-            onClick={onClose}
-          />
+      {glassBar ? (
+        // Snaptic's own Back leaves the page; the crumb and actions join its row.
+        <TitleBar>
           <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
           <TimerPill onJump={nav.jumpToTimer} />
           <div className="flex shrink-0 items-center gap-2">{actions}</div>
-        </div>
-      </header>
+        </TitleBar>
+      ) : (
+        <header className="shrink-0 pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+            <GlassButton
+              aria-label="Back"
+              title="Back (Esc)"
+              icon={<BackIcon />}
+              className="w-10 shrink-0 !px-0"
+              onClick={onClose}
+            />
+            <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
+            <TimerPill onJump={nav.jumpToTimer} />
+            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          </div>
+        </header>
+      )}
       <div
         ref={scroller}
         tabIndex={-1}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
       >
-        <div className="mx-auto max-w-3xl px-4 pt-2 pb-[calc(32px+env(safe-area-inset-bottom))]">
+        <div
+          className={`mx-auto max-w-3xl px-4 pb-[calc(32px+env(safe-area-inset-bottom))] ${
+            glassBar ? "pt-[calc(env(safe-area-inset-top)+12px)]" : "pt-2"
+          }`}
+        >
           <div className="mb-4">{title}</div>
           {children}
         </div>

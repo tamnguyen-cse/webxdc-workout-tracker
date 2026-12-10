@@ -1,5 +1,5 @@
 import { ChoicePopover } from "@/components/choice-popover";
-import { SWATCH } from "@/components/colours";
+import { PILL, SWATCH } from "@/components/colours";
 import { CloseIcon, DownIcon, PlusIcon, UpIcon } from "@/components/icons";
 import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 import { BwPill, LevelPill } from "@/components/pills";
@@ -328,10 +328,13 @@ export function PlanEditorBody({
               value={colourOf(day.color)}
               options={COLOURS.map((c) => ({
                 value: c,
+                // The colour marks the day, so each choice shows the day's own pill in it.
                 label: (
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden className={`size-3 rounded-full ${SWATCH[c]}`} />
-                    {c}
+                  <span
+                    aria-label={c}
+                    className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[c]}`}
+                  >
+                    {dayLabel(day)}
                   </span>
                 ),
               }))}

@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
 
 import { ask } from "@/components/ask-dialog";
-import { SWATCH } from "@/components/colours";
+import { PILL } from "@/components/colours";
+import { BackPopover } from "@/components/back-popups";
 import { CloseIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import {
-  GlassPopover,
   GlassPopoverClose,
   GlassPopoverContent,
   GlassPopoverTitle,
@@ -61,44 +61,43 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
       <ul className="mt-3 flex flex-col divide-y divide-black/5 dark:divide-white/10">
         {levels.map((level) => (
           <li key={level.id} className="flex items-center gap-3 py-2">
-            <GlassPopover>
+            <BackPopover>
               <GlassPopoverTrigger
                 aria-label={`${level.name}: ${level.color}. Change colour`}
                 className="h-10 min-w-0 px-4 text-sm"
               >
                 <span
-                  aria-hidden
-                  className={`size-3.5 shrink-0 rounded-full ${SWATCH[level.color]}`}
-                />
-                <span className="truncate">
+                  className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[level.color]}`}
+                >
                   {level.id} · {level.name}
                 </span>
               </GlassPopoverTrigger>
               <GlassPopoverContent>
                 <GlassPopoverTitle>Colour of “{level.name}”</GlassPopoverTitle>
-                <div role="group" className="mt-3 grid grid-cols-5 gap-2">
+                {/* Each colour shows as the pill it makes, with this level's name in it: the
+                    colour is for a label, so the choice is seen as that label. */}
+                <div role="group" className="mt-3 grid grid-cols-2 gap-2">
                   {COLOURS.map((colour) => (
                     <GlassPopoverClose
                       key={colour}
-                      aria-label={colour}
+                      aria-label={`${colour}${colour === level.color ? " (current)" : ""}`}
                       aria-pressed={colour === level.color}
                       title={colour}
                       onClick={() => change((current) => setLevelColour(current, level.id, colour))}
-                      className="size-10 !px-0"
+                      className="min-w-0 !justify-start !px-2"
                     >
                       <span
-                        aria-hidden
-                        className={`size-6 rounded-full ${SWATCH[colour]} ${
-                          colour === level.color
-                            ? "ring-2 ring-current ring-offset-2 ring-offset-transparent"
-                            : ""
+                        className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[colour]} ${
+                          colour === level.color ? "ring-2 ring-current" : ""
                         }`}
-                      />
+                      >
+                        {level.name}
+                      </span>
                     </GlassPopoverClose>
                   ))}
                 </div>
               </GlassPopoverContent>
-            </GlassPopover>
+            </BackPopover>
             <button
               type="button"
               aria-label={`Remove ${level.name}`}

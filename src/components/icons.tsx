@@ -131,6 +131,12 @@ export const DotsIcon = () => (
   </Line>
 );
 
+export const FilterIcon = () => (
+  <Line>
+    <path d="M4 6h16M7 12h10M10 18h4" />
+  </Line>
+);
+
 export const SearchIcon = () => (
   <Line>
     <circle cx="11" cy="11" r="6.5" />

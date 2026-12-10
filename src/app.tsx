@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
@@ -29,11 +21,12 @@ import { GlassToaster } from "@/components/liquid-glass/glass-toast";
 import { PersonalTab } from "@/components/personal-tab";
 import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
+import { TitleBar } from "@/components/title-bar";
 import { WorkoutTab } from "@/components/workout-tab";
 import { useShortcuts } from "@/components/use-shortcuts";
 import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
-import { requestGlassTitleBar, useBackScreen } from "@/lib/back";
+import { useBackScreen, useGlassBar } from "@/lib/back";
 import { pageSummary, type Page } from "@/lib/summary";
 import type { Colour } from "@/lib/types";
 import { useAppData } from "@/lib/use-app-data";
@@ -77,34 +70,6 @@ function useWarmToasts() {
   }, []);
 }
 
-/* Snaptic's minimal bar: the app's title and Settings share its row (`html.glass-bar`). */
-function useGlassBar(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    void requestGlassTitleBar().then((applied) => {
-      document.documentElement.classList.toggle("glass-bar", applied);
-      setOn(applied);
-    });
-  }, []);
-  return on;
-}
-
-/* The dock: wider screens get icons and words at 48 px, phones the words alone at 40 px, and
-   phones under 390 px (iPhone mini, SE) the small size, so all five fit. */
-type DockSize = "sm" | "md" | "lg";
-const WIDE = "(min-width: 640px)";
-const NARROW = "(max-width: 389px)";
-const watchWidth = (change: () => void) => {
-  const queries = [matchMedia(WIDE), matchMedia(NARROW)];
-  for (const q of queries) q.addEventListener("change", change);
-  return () => {
-    for (const q of queries) q.removeEventListener("change", change);
-  };
-};
-const dockSize = (): DockSize =>
-  matchMedia(WIDE).matches ? "lg" : matchMedia(NARROW).matches ? "sm" : "md";
-const useDockSize = () => useSyncExternalStore(watchWidth, dockSize);
-
 function TopBar({
   glassBar,
   onSettings,
@@ -122,26 +87,24 @@ function TopBar({
   );
   const gear = (
     <GlassButton
-      size={glassBar ? "sm" : "md"}
       aria-label="Settings"
       title="Settings"
       icon={<GearIcon />}
-      className={glassBar ? "w-8 !px-0" : "w-10 !px-0"}
+      className="w-10 !px-0"
       onClick={onSettings}
     />
   );
   if (glassBar)
-    // The messenger floats Close and its menu at the row's ends: 64 px stays clear each side.
+    // Brand in the middle of the bar's row, the timer and Settings before the messenger's ⋯.
     return (
-      <header className="fixed inset-x-0 top-0 z-20 flex h-[env(safe-area-inset-top)] items-end bg-neutral-100/85 px-16 backdrop-blur-md dark:bg-neutral-950/85">
-        <div className="flex h-11 w-full items-center justify-between gap-2">
-          {brand}
-          <span className="flex items-center gap-2">
-            <TimerPill size="sm" onJump={onTimer} />
-            {gear}
-          </span>
-        </div>
-      </header>
+      <TitleBar>
+        <span className="flex-1" />
+        {brand}
+        <span className="flex flex-1 items-center justify-end gap-2">
+          <TimerPill onJump={onTimer} />
+          {gear}
+        </span>
+      </TitleBar>
     );
   return (
     <header className="flex h-14 items-center justify-between gap-2">
@@ -201,7 +164,6 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
   const [settings, setSettings] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const glassBar = useGlassBar();
-  const dock = useDockSize();
   useWarmToasts();
 
   const closeSettings = useCallback(() => setSettings(false), []);
@@ -268,7 +230,8 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
         <PageHeading
           page={page}
           summary={pageSummary(data, page, statFilter.range)}
-          onBack={settings ? closeSettings : undefined}
+          // Under Snaptic's bar its own Back leaves Settings; the page draws none.
+          onBack={settings && !glassBar ? closeSettings : undefined}
         />
 
         {error && (
@@ -311,19 +274,30 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
           </section>
         </main>
 
+        {/* The dock is one wide frosted pill floating over the page, as Instagram's: icons
+            spread evenly, the selected one on a soft grey pill. Its own frost keeps the icons
+            readable over whatever scrolls under it. Icons alone keep all five tabs on the
+            smallest phone; each says its name to a screen reader. */}
         <nav
           aria-label="Tabs"
           className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
         >
           <GlassTabs
             aria-label="Tabs"
-            size={dock}
+            size="lg"
+            className="w-full max-w-md justify-between border border-white/70 !bg-white/75 p-1.5 shadow-lg shadow-black/10 backdrop-blur-xl dark:border-white/10 dark:!bg-neutral-900/75 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
+            highlightClassName="bg-black/[0.07] dark:bg-white/[0.12]"
             value={settings ? null : tab}
             onValueChange={(next) => {
               setSettings(false);
               setTab(next);
             }}
-            options={TABS.map((t) => (dock === "lg" ? t : { value: t.value, label: t.label }))}
+            options={TABS.map((t) => ({
+              value: t.value,
+              label: "",
+              icon: t.icon,
+              "aria-label": t.label,
+            }))}
           />
         </nav>
 

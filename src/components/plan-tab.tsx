@@ -1,32 +1,33 @@
+import { BackDropdownMenu } from "@/components/back-popups";
 import { useCallback, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
 import { TitleField } from "@/components/exercise-editor";
-import { DotsIcon, PlusIcon, StarIcon } from "@/components/icons";
+import { DotsIcon, StarIcon } from "@/components/icons";
 import { GlassButton } from "@/components/liquid-glass";
 import {
-  GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from "@/components/liquid-glass/glass-dropdown-menu";
 import { toast } from "@/components/liquid-glass/glass-toast";
-import {
-  CardGrid,
-  Pager,
-  RowCard,
-  ShelfTabs,
-  ViewSelect,
-  focusRow,
-  useView,
-} from "@/components/list-tools";
+import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import { PlanEditorBody, type QuickDraft } from "@/components/plan-editor";
 import { PlanBody } from "@/components/plan-page";
 import { Pill } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
-import { archiveRecord, curV, exCount, live, restoreRecord, tplById } from "@/lib/model";
+import { ListTools, TabHero } from "@/components/tab-hero";
+import {
+  archiveRecord,
+  curV,
+  defaultTpl,
+  exCount,
+  live,
+  restoreRecord,
+  tplById,
+} from "@/lib/model";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import {
   badDay,
@@ -198,32 +199,29 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <ShelfTabs
+      <TabHero
+        tone="green"
+        kicker={archived ? "Plans · Archive" : "Plans"}
+        stats={[
+          archived
+            ? { value: String(data.templates.length - activeCount), label: "archived" }
+            : { value: String(activeCount), label: activeCount === 1 ? "plan" : "plans" },
+          { value: defaultTpl(data)?.name ?? "None", label: "default plan" },
+        ]}
+      >
+        <ListTools
           archived={archived}
-          onChange={(a) => {
+          onArchived={(a) => {
             setArchived(a);
             setFirst(0);
           }}
-          active={activeCount}
-          shelved={data.templates.length - activeCount}
+          counts={{ active: activeCount, archived: data.templates.length - activeCount }}
+          view={view}
+          onView={setView}
+          newLabel="New plan"
+          onNew={archived ? null : create}
         />
-        {!archived && (
-          <GlassButton
-            size="lg"
-            material="tinted"
-            className="ml-auto bg-blue-600 text-white"
-            icon={<PlusIcon />}
-            iconPosition="start"
-            data-key="new"
-            title="New (N)"
-            onClick={create}
-          >
-            New
-          </GlassButton>
-        )}
-        <ViewSelect view={view} onChange={setView} />
-      </div>
+      </TabHero>
       <p className="text-sm text-neutral-500">
         Plans are reusable sets of days and exercises, apart from cycles. New cycles start from the
         default plan, in the Log tab.
@@ -331,7 +329,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                 <GlassButton onClick={() => openEditor(viewed, screen.ver, false, true)}>
                   Edit
                 </GlassButton>
-                <GlassDropdownMenu over="center">
+                <BackDropdownMenu over="center">
                   <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>
@@ -359,7 +357,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                       {viewed.versions.length > 1 ? `Delete v${screen.ver}` : "Delete"}
                     </GlassDropdownMenuItem>
                   </GlassDropdownMenuContent>
-                </GlassDropdownMenu>
+                </BackDropdownMenu>
               </>
             )
           }

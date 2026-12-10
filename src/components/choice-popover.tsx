@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
+import { BackPopover } from "@/components/back-popups";
 import {
-  GlassPopover,
   GlassPopoverClose,
   GlassPopoverContent,
   GlassPopoverTitle,
@@ -29,7 +29,7 @@ export function ChoicePopover({
 }) {
   const current = options.find((o) => o.value === value) ?? options[0];
   return (
-    <GlassPopover>
+    <BackPopover>
       <GlassPopoverTrigger aria-label={`${title}: change`} className="h-10 min-w-0 px-3 text-sm">
         {current?.label}
       </GlassPopoverTrigger>
@@ -48,6 +48,6 @@ export function ChoicePopover({
           ))}
         </div>
       </GlassPopoverContent>
-    </GlassPopover>
+    </BackPopover>
   );
 }
