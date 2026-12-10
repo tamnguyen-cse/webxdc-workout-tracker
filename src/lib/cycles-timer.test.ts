@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   addSet,
@@ -127,6 +127,10 @@ describe("cycles", () => {
   });
 
   it("logs a new day as a new session, weights carried from another cycle", () => {
+    // openCycleDraft dates its drafts today; pin the clock so the test passes on any day
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${DAY}T12:00:00`));
+    onTestFinished(() => void vi.useRealTimers());
     const two = duplicateCycle(state, "c1", "c2", DAY).state;
     const d = pickDay(two, openCycleDraft(two, "c2")!, "d1", DAY);
     expect(d.days["d1"].entries["p"]).toMatchObject({ sets: ["", "", ""], wt: 5 });
