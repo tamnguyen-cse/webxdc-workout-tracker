@@ -8,5 +8,14 @@
   "trailingComma": "all",
   "arrowParens": "always",
   "endOfLine": "lf",
-  "ignorePatterns": ["dist/", "node_modules/", "prism/", "src/components/liquid-glass/", "**/*.md"]
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    "prism/",
+    "src/components/liquid-glass/",
+    "/index.html",
+    "/script.js",
+    "/style.css",
+    "**/*.md"
+  ]
 }

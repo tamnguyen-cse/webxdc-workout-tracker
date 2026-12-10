@@ -31,5 +31,13 @@
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off"
   },
-  "ignorePatterns": ["dist/", "node_modules/", "prism/", "src/components/liquid-glass/"]
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    "prism/",
+    "src/components/liquid-glass/",
+    "/index.html",
+    "/script.js",
+    "/style.css"
+  ]
 }
