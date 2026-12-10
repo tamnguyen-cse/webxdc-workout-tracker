@@ -160,6 +160,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
           size="lg"
           type="search"
           aria-label="Search exercises"
+          data-key="search"
           placeholder="Search…"
           material="tinted"
           className="min-w-0 flex-1 bg-white dark:bg-neutral-900"
@@ -177,6 +178,8 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             className="bg-blue-600 text-white"
             icon={<PlusIcon />}
             iconPosition="start"
+            data-key="new"
+            title="New (N)"
             onClick={() => openEditor(null, false)}
           >
             New
@@ -252,6 +255,22 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             </h2>
           }
           onClose={() => closeTo(viewed.id)}
+          keys={
+            viewed.archived
+              ? {
+                  restore: () => {
+                    change((s) => restoreRecord(s, "ex", viewed.id));
+                    setReveal(viewed.id);
+                    closeTo(viewed.id);
+                  },
+                  delete: () => void remove(viewed.id),
+                }
+              : {
+                  edit: () => openEditor(viewed.id, true),
+                  duplicate: () => duplicate(viewed.id),
+                  delete: () => void remove(viewed.id),
+                }
+          }
           actions={
             viewed.archived ? (
               <>
@@ -301,6 +320,10 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             onOpenCycle={(id) => {
               setScreen(null);
               nav.openCycle(id);
+            }}
+            onAnalytics={() => {
+              setScreen(null);
+              nav.openAnalytics(viewed.name);
             }}
           />
         </RecordPage>

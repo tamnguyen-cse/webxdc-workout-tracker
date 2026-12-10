@@ -8,7 +8,7 @@ import { isoDate } from "@/lib/units";
 
 export type NumericField = "height" | "weight" | "age" | "freq";
 
-type FieldSpec = {
+export type FieldSpec = {
   key: NumericField;
   label: string;
   icon: string;
@@ -101,3 +101,43 @@ export function loggedPerWeek(s: AppState, now: Date = new Date()): number {
   for (const c of s.cycles) for (const sess of c.sessions) if (sess.date >= start) n += 1;
   return Math.round((n / 4) * 10) / 10;
 }
+
+/** The body data editor's draft: every field as typed. */
+export type PersonalDraft = {
+  height: string;
+  weight: string;
+  gender: Personal["gender"];
+  age: string;
+  freq: string;
+};
+
+const DRAFT_KEYS = ["height", "weight", "gender", "age", "freq"] as const;
+
+const text = (v: number | string | undefined) => (v === undefined || v === null ? "" : String(v));
+
+export function personalDraft(p: Personal): PersonalDraft {
+  return {
+    height: text(p.height),
+    weight: text(p.weight),
+    gender: p.gender === "f" ? "f" : "m",
+    age: text(p.age),
+    freq: text(p.freq),
+  };
+}
+
+/** Whether the draft differs from the saved body data, compared as text like Prism. */
+export const personalDirty = (d: PersonalDraft, p: Personal): boolean =>
+  DRAFT_KEYS.some((k) => String(d[k] ?? "") !== String(p[k] ?? ""));
+
+/** Filled-in fields whose value falls outside their plausible range. */
+export const outOfRange = (d: PersonalDraft): FieldSpec[] =>
+  PD_FIELDS.filter((f) => d[f.key].trim() !== "" && pdNum(d, f.key) === null);
+
+/** The draft as stored: trimmed text, as the Prism editor saved it. */
+export const savePersonal = (d: PersonalDraft): Personal => ({
+  height: d.height.trim(),
+  weight: d.weight.trim(),
+  gender: d.gender,
+  age: d.age.trim(),
+  freq: d.freq.trim(),
+});

@@ -6,6 +6,8 @@ export type Nav = {
   openCycle: (id: string, edit?: { dayId?: string }) => void;
   /** Opens the session editor on the active timer's day. */
   jumpToTimer: () => void;
+  /** Shows the Analytics tab with an exercise picked. */
+  openAnalytics: (exercise: string) => void;
 };
 
 export const NavContext = createContext<Nav | null>(null);

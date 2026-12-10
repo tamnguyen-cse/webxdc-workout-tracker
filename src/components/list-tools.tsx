@@ -118,7 +118,12 @@ export function Pager({
   return (
     <nav aria-label={label} className="mt-4 flex justify-center">
       <GlassButtonGroup aria-label={label}>
-        <GlassButtonGroupItem disabled={page === 0} onClick={() => onPage(page - 1)}>
+        <GlassButtonGroupItem
+          data-key="prev"
+          title="Previous page (←)"
+          disabled={page === 0}
+          onClick={() => onPage(page - 1)}
+        >
           ‹ Prev
         </GlassButtonGroupItem>
         {pageNumbers(page, pages).map((n, i, all) =>
@@ -138,7 +143,12 @@ export function Pager({
         <GlassButtonGroupText className="sm:hidden">
           {page + 1} of {pages}
         </GlassButtonGroupText>
-        <GlassButtonGroupItem disabled={page === pages - 1} onClick={() => onPage(page + 1)}>
+        <GlassButtonGroupItem
+          data-key="next"
+          title="Next page (→)"
+          disabled={page === pages - 1}
+          onClick={() => onPage(page + 1)}
+        >
           Next ›
         </GlassButtonGroupItem>
       </GlassButtonGroup>
@@ -189,7 +199,8 @@ export function RowCard({
         <button
           type="button"
           aria-label={deleteLabel}
-          title={deleteLabel}
+          title={`${deleteLabel} (Delete)`}
+          data-key="delete-row"
           onClick={onDelete}
           className="grid size-8 place-items-center rounded-full text-neutral-400 opacity-100 hover:bg-black/5 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:hover:bg-white/10 [@media(hover:none)]:opacity-100 [&_svg]:size-4"
         >

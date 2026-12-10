@@ -1,7 +1,7 @@
 # Refactor notes: Prism → liquid glass
 
 Handoff notes for the rewrite of workout-tracker from the Prism build (plain HTML/CSS/JS) to
-React + Vite + Tailwind with the Liquid Glass UI kit. Written 2026-12-10, at the end of phase 4.
+React + Vite + Tailwind with the Liquid Glass UI kit. Written 2026-12-10, at the end of phase 4; updated at the end of phase 5.
 Read this, then `AGENTS.md` (the contract: invariants, layout, conventions), then start work.
 
 ## Where things stand
@@ -13,7 +13,11 @@ Read this, then `AGENTS.md` (the contract: invariants, layout, conventions), the
   - `0a494c0 feat: start the liquid-glass app with the data layer in TypeScript` (phase 1)
   - `6ba1a9f feat: add the liquid-glass shell and Settings page` (phase 2)
   - `d5c36b0 feat: port the Workout and Plan tabs to liquid glass` (phase 3)
-- **Phase 4 is done but not committed.** Uncommitted: new `src/lib/cycles.ts`, `timer.ts`,
+- Phase 4 was committed as `cfcb874 feat: port the Log tab, cycles and workout timer`.
+- **Phase 5 is done but not committed** (Personal, Analytics, View in Analytics, shortcuts,
+  swipes; see `notes.md` 2026-12-10 phase 5 for what changed and what was checked). Proposed
+  subject: `feat: port Personal and Analytics, shortcuts and swipes`.
+- Phase 4 at the time: Uncommitted: new `src/lib/cycles.ts`, `timer.ts`,
   `cycles-timer.test.ts`, `src/components/log-tab.tsx`, `cycle-page.tsx`,
   `session-editor.tsx`, `workout-timer.tsx`, `nav.tsx`, plus edits to `app.tsx`, `AGENTS.md`,
   `exercise-editor.tsx`, `exercise-page.tsx`, `icons.tsx`, `plan-editor.tsx`, `plan-tab.tsx`,
@@ -35,7 +39,8 @@ Read this, then `AGENTS.md` (the contract: invariants, layout, conventions), the
    record pages (view and editor) for exercises and plans.
 4. **Log tab, cycles, timer** (done, uncommitted): cycle list, cycle page, session editor with
    formula set fields, the one workout timer with its pill in every bar.
-5. **Personal and Analytics, shortcuts, swipes** (next). See "Phase 5" below.
+5. **Personal and Analytics, shortcuts, swipes** (done, uncommitted). "Phase 5" below is the
+   brief it was built from.
 6. **Verify on devices, then remove Prism**: test in Snaptic (iOS) and Delta Chat, then delete
    `prism/` and `src/lib/prism-parity.test.ts`, update docs. See "Phase 6" below.
 

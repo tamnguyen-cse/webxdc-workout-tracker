@@ -2,11 +2,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 
+import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
 import {
@@ -24,9 +26,12 @@ import { NavContext, VisibleContext, type CycleRequest, type Nav } from "@/compo
 import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 import { warmLean } from "@/components/liquid-glass/glass-gather";
 import { GlassToaster } from "@/components/liquid-glass/glass-toast";
+import { PersonalTab } from "@/components/personal-tab";
 import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
 import { WorkoutTab } from "@/components/workout-tab";
+import { useShortcuts } from "@/components/use-shortcuts";
+import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
 import { requestGlassTitleBar, useBackScreen } from "@/lib/back";
 import { pageSummary, type Page } from "@/lib/summary";
@@ -182,16 +187,6 @@ function PageHeading({
   );
 }
 
-/* A tab still in the Prism build (prism/) until its phase of the move ports it. */
-function PendingView() {
-  return (
-    <p className="rounded-2xl bg-white p-4 text-sm text-neutral-500 dark:bg-neutral-900">
-      This tab moves to the new look in a later step. The Prism build in <code>prism/</code> has it
-      meanwhile.
-    </p>
-  );
-}
-
 export function App() {
   const appData = useAppData();
   return (
@@ -216,6 +211,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
 
   const timer = useWorkoutTimer();
   const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null);
+  const [statFilter, setStatFilter] = useState<StatFilter>({ range: "2w", ex: "" });
   const nav = useMemo<Nav>(() => {
     const openCycle = (id: string, edit?: { dayId?: string }) => {
       setSettings(false);
@@ -227,8 +223,38 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
       jumpToTimer: () => {
         if (timer.act) openCycle(timer.act.c.id, { dayId: timer.act.day.id });
       },
+      openAnalytics: (ex) => {
+        setSettings(false);
+        setTab("stats");
+        setStatFilter((f) => ({ ...f, ex }));
+      },
     };
   }, [timer.act]);
+
+  const toTab = useCallback((i: number) => {
+    setSettings(false);
+    setTab(TABS[i].value);
+  }, []);
+  const main = useRef<HTMLElement>(null);
+  useTabSwipe(
+    main,
+    TABS.findIndex((t) => t.value === tab),
+    TABS.length,
+    !settings,
+    toTab,
+  );
+
+  useShortcuts({
+    tabs: TABS.length,
+    onTab: toTab,
+    onSettings: () => setSettings(true),
+    onHelp: () => setSheet("help"),
+    onContinue: () => {
+      if (!timer.act?.timer.since) return false;
+      nav.jumpToTimer();
+      return true;
+    },
+  });
 
   return (
     <NavContext.Provider value={nav}>
@@ -241,7 +267,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
 
         <PageHeading
           page={page}
-          summary={pageSummary(data, page)}
+          summary={pageSummary(data, page, statFilter.range)}
           onBack={settings ? closeSettings : undefined}
         />
 
@@ -256,7 +282,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
 
         {/* Every view stays mounted and the others are hidden: mounting a view on each switch
           builds its glass again while the tab lens is still travelling. */}
-        <main>
+        <main ref={main}>
           {TABS.map((t) => (
             <section key={t.value} hidden={settings || tab !== t.value}>
               <VisibleContext.Provider value={!settings && tab === t.value}>
@@ -266,8 +292,10 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
                   <WorkoutTab data={data} change={change} />
                 ) : t.value === "plan" ? (
                   <PlanTab data={data} change={change} />
+                ) : t.value === "personal" ? (
+                  <PersonalTab data={data} change={change} />
                 ) : (
-                  <PendingView />
+                  <AnalyticsTab data={data} filter={statFilter} onFilter={setStatFilter} />
                 )}
               </VisibleContext.Provider>
             </section>

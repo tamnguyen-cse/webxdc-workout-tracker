@@ -10,6 +10,7 @@ import {
 } from "@/components/liquid-glass/glass-dialog";
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { useBackScreen } from "@/lib/back";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { sessionCount } from "@/lib/model";
 import { STORAGE_KEY } from "@/lib/store";
 import { fmtSize, storageUse } from "@/lib/storage-use";
@@ -100,6 +101,25 @@ function HelpBody() {
           </li>
         ))}
       </ol>
+      {SHORTCUTS.map(([group, rows]) => (
+        <div key={group}>
+          <Heading>Keyboard · {group}</Heading>
+          <table className="w-full text-sm">
+            <tbody>
+              {rows.map(([keys, what]) => (
+                <tr key={keys} className="align-top">
+                  <td className="py-1 pr-3 whitespace-nowrap">
+                    <kbd className="rounded-md bg-black/5 px-1.5 py-0.5 font-mono text-xs dark:bg-white/10">
+                      {keys}
+                    </kbd>
+                  </td>
+                  <td className="py-1 opacity-80">{what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
     </>
   );
 }

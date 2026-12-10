@@ -11,7 +11,8 @@ import vm from "node:vm";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { exSessionStats, exerciseNames, niceTicks } from "@/lib/analytics";
+import { exSessionStats, exerciseNames, niceTicks, strengthFormulaDesc } from "@/lib/analytics";
+import { lastDayIn, sessionDays, shiftMonth } from "@/lib/calendar";
 import { calc, clockCalc } from "@/lib/formula";
 import { openDay, orderedSessions } from "@/lib/cycles";
 import { bestKpi, cycleGroups, exHistory } from "@/lib/history";
@@ -32,6 +33,7 @@ const PRISM_FILES = [
   "choice-menus",
   "personal-tab",
   "analytics",
+  "history-calendar",
   "view-dialog",
   "plan-tab",
   "log-tab",
@@ -49,7 +51,8 @@ function loadPrism(): Prism {
     "globalThis.__p = { upgrade, sessionTotals, volText, durTag, setText, calc, clockCalc," +
     " personalResults, exSessionStats, niceTicks, exerciseNames, pdNum, isTime, entryEx," +
     " exById, exHistory, exBestKpi, exCycleGroups, copyName, cycDayState, orderedCycleSessions," +
-    " parseDur, clockFace, setCycUI: (v) => { cycUI = v; }," +
+    " parseDur, clockFace, strengthFormulaDesc, sessionHistoryDays, shiftMonth, lastDayIn," +
+    " setCycUI: (v) => { cycUI = v; }," +
     " setState: (s) => { state = s; } };";
   const context = vm.createContext({
     window: { matchMedia: () => ({ matches: false }) },
@@ -127,6 +130,20 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
             expect(setText(en, i, byTime)).toBe(prism["setText"](json(en), i, byTime));
           });
         }
+  });
+
+  it("lists the calendar's sessions by date the same", () => {
+    const mine = sessionDays(ours);
+    const old = json(prism["sessionHistoryDays"]()) as Record<
+      string,
+      { label: string; right: string }[]
+    >;
+    expect(Object.keys(mine).sort()).toEqual(Object.keys(old).sort());
+    for (const [date, rows] of Object.entries(mine)) {
+      expect(rows.map((r) => [r.label, r.right])).toEqual(old[date].map((r) => [r.label, r.right]));
+      const month = date.slice(0, 7);
+      expect(lastDayIn(mine, month)).toBe(prism["lastDayIn"](old, month));
+    }
   });
 
   it("gives the same strength numbers per exercise and session", () => {
@@ -228,6 +245,25 @@ describe("Prism parity on formulas, calculators and gridlines", () => {
     expect(mine.tdee).toBe(old.tdee);
     expect(mine.protein).toEqual(old.protein && [...old.protein]);
     expect(mine.act?.factor).toBe(old.act?.[1]);
+  });
+
+  it.each([
+    [false, false, null],
+    [true, false, 75],
+    [true, true, null],
+    [false, true, 80],
+  ])("strengthFormulaDesc(bw %s, time %s, weight %s)", (bw, time, weight) => {
+    expect(strengthFormulaDesc(bw, time, weight)).toBe(
+      prism["strengthFormulaDesc"](bw, time, weight),
+    );
+  });
+
+  it.each([
+    ["2026-01", -1],
+    ["2026-12", 1],
+    ["2026-06", -18],
+  ] as const)("shiftMonth(%s, %i)", (ym, n) => {
+    expect(shiftMonth(ym, n)).toBe(prism["shiftMonth"](ym, n));
   });
 
   it("names copies the same way", () => {

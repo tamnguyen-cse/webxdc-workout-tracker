@@ -10,7 +10,7 @@ inside the messenger and keeps its data on the device.
 phase at a time: 1 data model, migrations and calculations (done); 2 shell, tab dock, title bar,
 Settings with backup, restore and erase (done); 3 Workout and Plan tabs, with the archive
 shelf (done); 4 Log tab, cycles, the workout timer (done);
-5 Personal and Analytics, shortcuts, swipes; 6 verify on devices, then delete `prism/` and
+5 Personal and Analytics, shortcuts, swipes (done); 6 verify on devices, then delete `prism/` and
 `src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
 
 Template: sync-app-style liquid-glass 2026-12-10 (the `sync-app-style` skill's liquid-glass
@@ -50,8 +50,11 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/workout-tab.tsx`, `exercise-page.tsx`, `exercise-editor.tsx` | Workout: list, exercise page, editor |
 | `src/components/plan-tab.tsx`, `plan-page.tsx`, `plan-editor.tsx` | Plan: list, plan page, editor |
 | `src/components/log-tab.tsx`, `cycle-page.tsx`, `session-editor.tsx` | Log: list, cycle page, session editor with its stopwatch |
+| `src/components/personal-tab.tsx` | Personal: body data, calculators, body data editor |
+| `src/components/analytics-tab.tsx`, `line-chart.tsx`, `history-calendar.tsx` | Analytics: filters, SVG line charts with a readout line, the session calendar |
+| `src/components/use-shortcuts.ts`, `use-tab-swipe.ts`, `use-sheet-swipe.ts` | Page keys (they press the `data-key` buttons of the tab on screen); phone tab swipe; swipe down to close a view |
 | `src/components/workout-timer.tsx` | The one workout timer's provider and its pill in every bar |
-| `src/components/nav.tsx` | Open a cycle from another tab; which tab is on screen |
+| `src/components/nav.tsx` | Open a cycle or Analytics from another tab; which tab is on screen |
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
 | `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Shelf, layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
@@ -68,6 +71,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar and Back button; the messenger API used |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
+| `src/lib/calendar.ts`, `shortcuts.ts`, `swipe.ts` | The calendar's month grid; which action a key asks for and the Help list; swipe thresholds |
 | `src/lib/cycles.ts`, `timer.ts` | Cycles, the session draft and Save; the timer and the messenger's live timer |
 | `public/data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script |
 | `prism/` | The Prism build, released until phase 6 |
@@ -125,6 +129,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 ## Conventions
 
 - Files are kebab-case. Imports use the `@/` alias, never `../`.
+- A page key presses the same button a mouse would: that button carries `data-key` (`new`,
+  `edit`, `search`, `prev`, `next`, `delete-row`), so its confirm stays in one place. A record
+  page's keys go through `RecordPage`'s `keys` prop, because its actions sit in a closed menu.
 - The kit's layout rules hold: rows of 40 or 48 px set by `size`, 8 px or more between glass
   buttons, icons (with `aria-label`) for actions and words for choices, one
   `GlassActionButton` per screen, `GlassSlideToConfirm` and `GlassActionButton` handed the

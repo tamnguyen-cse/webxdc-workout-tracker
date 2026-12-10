@@ -24,8 +24,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     assetsInlineLimit: 0,
-    // The .xdc loads from the device, never over a network, so one ~600 kB bundle (React, UI SDK
+    // The .xdc loads from the device, never over a network, so one ~800 kB bundle (React, UI SDK
     // and the kit's WebGL engine) costs nothing that splitting it would save.
-    chunkSizeWarningLimit: 800,
+    chunkSizeWarningLimit: 1000,
   },
 });

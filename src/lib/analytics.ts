@@ -3,10 +3,10 @@
  * session, time by day and by cycle, and round chart gridlines. Drawing the charts is the
  * view's job.
  */
-import { entryEx } from "@/lib/migrations";
-import { exById, itemLoad } from "@/lib/model";
-import type { AppState, Cycle, Session } from "@/lib/types";
-import { isoDate, parseReps, parseSeconds } from "@/lib/units";
+import { entryEx, isTime } from "@/lib/migrations";
+import { dayName, exById, itemLoad, loadText } from "@/lib/model";
+import type { AppState, Cycle, Exercise, Session } from "@/lib/types";
+import { durText, fmtSecs, isoDate, parseReps, parseSeconds, plural } from "@/lib/units";
 
 export type RangeKey = "2w" | "1m" | "2m" | "3m" | "6m" | "1y";
 
@@ -186,3 +186,94 @@ export function niceTicks(max: number, byTime = false): number[] {
   for (let v = 0; v < max + step - 1e-9; v += step) out.push(round1(v));
   return out;
 }
+
+/** One point on a line chart: its x label, its value, and the readout line it shows. */
+export type ChartPoint = { label: string; y: number; tip: string };
+
+export function strengthFormulaDesc(isBw: boolean, byTime: boolean, bodyWeight: number | null) {
+  const avgLabel = byTime ? "avg time (s)" : "avg reps";
+  if (!isBw) return `Strength = ${avgLabel} × avg weight.`;
+  if (bodyWeight !== null)
+    return `Strength = ${avgLabel} × avg (bodyweight ${bodyWeight} kg + added weight).`;
+  return (
+    `Strength = ${avgLabel} × avg (bodyweight + added weight). ` +
+    "Set your weight in Personal to include bodyweight (currently 0 kg)."
+  );
+}
+
+const prefix = (c: Cycle, s: Session) => `${s.date} · ${c.name} · ${dayName(c, s.dayId)} · `;
+const label = (s: Session) => s.date.slice(5);
+
+export type StrengthCharts = {
+  byTime: boolean;
+  isBw: boolean;
+  /** Average reps (or seconds) per set. */
+  reps: ChartPoint[];
+  /** Average added (or lifted) weight. */
+  weight: ChartPoint[];
+  strength: ChartPoint[];
+  desc: string;
+};
+
+/** The three per-exercise charts for the sessions in range, one point per session. */
+export function strengthCharts(
+  state: AppState,
+  flat: readonly Dated[],
+  name: string,
+  x: Exercise | undefined,
+  bodyWeight: number | null,
+): StrengthCharts {
+  const byTime = isTime(x);
+  const rows = flat.flatMap(({ c, s }) => {
+    const st = exSessionStats(state, s, name, byTime, bodyWeight);
+    return st ? [{ c, s, st }] : [];
+  });
+  const isBw = !!x?.bw || rows.some((r) => r.st.bw);
+  const amount = (v: number) => (byTime ? fmtSecs(v) : plural(round1(v), "rep"));
+  const unit = byTime ? " kg·s" : " kg";
+  return {
+    byTime,
+    isBw,
+    reps: rows.map(({ c, s, st }) => ({
+      label: label(s),
+      y: round1(st.avg),
+      tip: `${prefix(c, s)}${amount(st.avg)} per set · ${amount(st.sum)} across ${plural(st.n, "set")}`,
+    })),
+    weight: rows.map(({ c, s, st }) => ({
+      label: label(s),
+      y: round1(st.wt),
+      tip:
+        prefix(c, s) +
+        (st.wt
+          ? `${loadText({ bw: st.bw, wt: round1(st.wt) })} avg`
+          : st.bw
+            ? "bodyweight only (+0 kg)"
+            : "0 kg"),
+    })),
+    strength: rows.map(({ c, s, st }) => ({
+      label: label(s),
+      y: round1(st.strength),
+      tip: `${prefix(c, s)}${round1(st.strength)}${unit} (${amount(st.avg)}/set × ${round1(st.effWt)} kg avg)`,
+    })),
+    desc: strengthFormulaDesc(isBw, byTime, bodyWeight),
+  };
+}
+
+export const timeByDayPoints = (flat: readonly Dated[]): ChartPoint[] =>
+  timeByDay(flat).map((d) => ({
+    label: d.date.slice(5),
+    y: d.dur,
+    tip: `${d.date} · ${durText(d.dur)} (${fmtSecs(d.dur)}) · ${plural(d.count, "session")} (${d.days.join(", ")})`,
+  }));
+
+const shortLabel = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+export const cycleTimePoints = (state: AppState, start: string): ChartPoint[] =>
+  avgTimeByCycle(state, start).map((r) => ({
+    label: shortLabel(r.c.name, 10),
+    y: r.avg,
+    tip:
+      `${r.c.name} · ${durText(r.avg)} avg (${fmtSecs(r.avg)}) · ${durText(r.total)} total ` +
+      `across ${plural(r.count, "timed session")} (${r.first === r.last ? r.first : `${r.first} – ${r.last}`})`,
+  }));

@@ -258,7 +258,8 @@ export function LogTab({
             icon={<PlusIcon />}
             iconPosition="start"
             disabled={!plan}
-            title={plan ? `New cycle from “${plan.name}”` : undefined}
+            title={plan ? `New cycle from “${plan.name}” (N)` : undefined}
+            data-key="new"
             onClick={create}
           >
             New
@@ -336,6 +337,23 @@ export function LogTab({
             </h2>
           }
           onClose={() => closeTo(viewed.id)}
+          keys={
+            viewed.archived
+              ? {
+                  restore: () => {
+                    change((s) => restoreRecord(s, "cyc", viewed.id));
+                    setReveal(viewed.id);
+                    closeTo(viewed.id);
+                  },
+                  delete: () => void remove(viewed.id),
+                }
+              : {
+                  ...(viewed.done ? {} : { edit: () => openEditor(viewed.id) }),
+                  done: () => change((s) => setCycleDone(s, viewed.id, !viewed.done)),
+                  duplicate: () => duplicate(viewed.id),
+                  delete: () => void remove(viewed.id),
+                }
+          }
           actions={
             viewed.archived ? (
               <>

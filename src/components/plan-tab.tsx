@@ -215,6 +215,8 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
             className="ml-auto bg-blue-600 text-white"
             icon={<PlusIcon />}
             iconPosition="start"
+            data-key="new"
+            title="New (N)"
             onClick={create}
           >
             New
@@ -290,6 +292,22 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
             </h2>
           }
           onClose={() => closeTo(viewed.id)}
+          keys={
+            viewed.archived
+              ? {
+                  restore: () => {
+                    change((s) => restoreRecord(s, "tpl", viewed.id));
+                    setReveal(viewed.id);
+                    closeTo(viewed.id);
+                  },
+                  delete: () => void remove(viewed.id, null),
+                }
+              : {
+                  edit: () => openEditor(viewed, screen.ver, false, true),
+                  duplicate: () => duplicate(viewed.id, screen.ver),
+                  delete: () => void remove(viewed.id, screen.ver),
+                }
+          }
           actions={
             viewed.archived ? (
               <>
