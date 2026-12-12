@@ -102,6 +102,13 @@ export function parseDur(text: string): number {
   return Number.isNaN(n) || n < 0 ? Number.NaN : Math.round(n);
 }
 
+/**
+ * Whether a key in the time field commits a typed time: Enter, only while the clock is stopped
+ * and something was typed. A running clock's field is read-only, and Enter there must not pause it.
+ */
+export const commitsTypedTime = (key: string, running: boolean, typing: string | null): boolean =>
+  key === "Enter" && !running && typing !== null;
+
 /** Pauses a running timer, or resumes a paused one. */
 export const toggled = (t: Timer, now = Date.now()): Timer =>
   t.since ? { ...t, secs: timerSecs(t, now), since: null } : { ...t, since: now };

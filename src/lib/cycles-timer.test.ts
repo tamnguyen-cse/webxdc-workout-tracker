@@ -31,6 +31,7 @@ import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import {
   activeTimer,
   clockFace,
+  commitsTypedTime,
   isTimerDay,
   liveStartedAt,
   loadTimer,
@@ -222,6 +223,13 @@ describe("workout timer", () => {
     const reopened = setCycleDone(done, "c1", false);
     expect(activeTimer(reopened, kept)).toBeNull();
     expect(settledTimer(reopened, t)).toBe(t);
+  });
+
+  it("commits a typed time on Enter only when stopped and something was typed", () => {
+    expect(commitsTypedTime("Enter", false, "1:30")).toBe(true);
+    expect(commitsTypedTime("Enter", true, "1:30")).toBe(false);
+    expect(commitsTypedTime("Enter", false, null)).toBe(false);
+    expect(commitsTypedTime("Tab", false, "1:30")).toBe(false);
   });
 
   it("reads typed times and shows a stopwatch face", () => {

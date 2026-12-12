@@ -25,7 +25,14 @@ import { calcClean, clockText } from "@/lib/formula";
 import { colourOf } from "@/lib/levels";
 import { isTime, slotOf } from "@/lib/migrations";
 import { dayName, durTag, exById, tplById, volText } from "@/lib/model";
-import { clockFace, isTimerDay, parseDur, timerSecs, type Clock } from "@/lib/timer";
+import {
+  clockFace,
+  commitsTypedTime,
+  isTimerDay,
+  parseDur,
+  timerSecs,
+  type Clock,
+} from "@/lib/timer";
 import type { AppState, Cycle, Entry } from "@/lib/types";
 
 const FIELD =
@@ -71,6 +78,7 @@ function TimerRow({
   const text = typing ?? face;
 
   const typed = () => {
+    if (run) return;
     setTyping(null);
     const n = parseDur(text);
     if (Number.isNaN(n)) return;
@@ -114,7 +122,7 @@ function TimerRow({
         value={text}
         onChange={(e) => setTyping(e.target.value)}
         onBlur={() => typing !== null && typed()}
-        onKeyDown={(e) => e.key === "Enter" && typed()}
+        onKeyDown={(e) => commitsTypedTime(e.key, run, typing) && typed()}
         className={`${FIELD} w-28 tabular-nums`}
       />
       <GlassButton
