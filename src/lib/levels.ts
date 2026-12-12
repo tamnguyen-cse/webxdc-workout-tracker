@@ -53,17 +53,29 @@ export const levelUse = (s: AppState, id: number): number =>
   s.exercises.filter((x) => (x.level || 0) === id).length;
 
 /**
+ * Why `raw` cannot name a new level: blank, or already in the list in any case.
+ *
+ * @returns the message for the user, or null when the name is free.
+ */
+export function levelNameError(s: AppState, raw: string): string | null {
+  const name = raw.trim();
+  if (!name) return "A level needs a name.";
+  if (s.settings.levels.some((l) => l.name.toLowerCase() === name.toLowerCase()))
+    return `“${name}” is already in the list.`;
+  return null;
+}
+
+/**
  * Adds a level after every id in use (on a level or an exercise), in the first colour no level
  * wears yet, so a new one stands apart.
  *
  * @throws Error when the name is blank or already in the list.
  */
 export function addLevel(s: AppState, raw: string): AppState {
+  const problem = levelNameError(s, raw);
+  if (problem) throw new Error(problem);
   const name = raw.trim();
   const levels = s.settings.levels;
-  if (!name) throw new Error("A level needs a name.");
-  if (levels.some((l) => l.name.toLowerCase() === name.toLowerCase()))
-    throw new Error(`“${name}” is already in the list.`);
   const maxId = Math.max(-1, ...levels.map((l) => l.id), ...s.exercises.map((x) => x.level || 0));
   const color = COLOURS.find((c) => c !== "gray" && !levels.some((l) => l.color === c)) ?? "gray";
   return { ...s, settings: { ...s.settings, levels: [...levels, { id: maxId + 1, name, color }] } };

@@ -13,7 +13,14 @@ import {
   GlassPopoverTrigger,
 } from "@/components/liquid-glass/glass-popover";
 import { toast } from "@/components/liquid-glass/glass-toast";
-import { COLOURS, addLevel, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
+import {
+  COLOURS,
+  addLevel,
+  levelNameError,
+  levelUse,
+  removeLevel,
+  setLevelColour,
+} from "@/lib/levels";
 import type { AppState, Level } from "@/lib/types";
 import { plural } from "@/lib/units";
 
@@ -28,12 +35,13 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
-    try {
-      change((current) => addLevel(current, name));
-      setName("");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+    const problem = levelNameError(data, name);
+    if (problem) {
+      toast.error(problem);
+      return;
     }
+    change((current) => (levelNameError(current, name) ? current : addLevel(current, name)));
+    setName("");
   };
 
   const remove = async (level: Level) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addLevel, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
+import { addLevel, levelNameError, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
 import { upgrade } from "@/lib/migrations";
 import { STORAGE_KEY, TIMERS_KEY } from "@/lib/store";
 import { STORAGE_QUOTA, eraseAll, fmtSize, storageUse } from "@/lib/storage-use";
@@ -25,6 +25,13 @@ describe("levels on Settings", () => {
   it("refuses a blank or repeated name", () => {
     expect(() => addLevel(state, "  ")).toThrow("needs a name");
     expect(() => addLevel(state, "Strength")).toThrow("“Strength” is already in the list.");
+  });
+
+  it("names the problem with a new level's name before any change", () => {
+    expect(levelNameError(state, "strength")).toBe("“strength” is already in the list.");
+    expect(levelNameError(state, "  STRENGTH ")).toBe("“STRENGTH” is already in the list.");
+    expect(levelNameError(state, "   ")).toBe("A level needs a name.");
+    expect(levelNameError(state, "power")).toBeNull();
   });
 
   it("removes a level and recolours one", () => {
