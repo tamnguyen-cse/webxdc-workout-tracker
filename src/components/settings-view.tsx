@@ -16,7 +16,7 @@ import { toast } from "@/components/liquid-glass/glass-toast";
 import { APP_VERSION } from "@/lib/about";
 import { sessionCount } from "@/lib/model";
 import { backupName, backupText, readBackup } from "@/lib/store";
-import { eraseAll, fmtSize, storageUse } from "@/lib/storage-use";
+import { EraseCancelled, eraseAll, eraseOutcome, fmtSize, storageUse } from "@/lib/storage-use";
 import type { AppState } from "@/lib/types";
 import { plural, today } from "@/lib/units";
 import { chooseTheme, currentTheme, type Theme } from "@/lib/theme";
@@ -27,9 +27,6 @@ const THEMES: readonly { value: Theme; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
-
-/** Cancel on the erase alert: the slide springs back, with no error toast. */
-class EraseCancelled extends Error {}
 
 type Props = {
   data: AppState;
@@ -141,6 +138,7 @@ async function makeBackup(data: AppState): Promise<void> {
 export function SettingsView({ data, change, replace, openSheet, afterDialog }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [theme, setTheme] = useState<Theme>(currentTheme);
+  const [eraseKey, setEraseKey] = useState(0);
 
   const restoreFrom = async (text: string) => {
     let next: AppState;
@@ -227,6 +225,7 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
             </span>
           </div>
           <GlassSlideToConfirm
+            key={eraseKey}
             size="md"
             fillClassName="bg-red-600 text-white"
             pendingLabel="Confirm to erase"
@@ -245,9 +244,9 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
               setTimeout(() => location.reload(), 600);
             }}
             onConfirmError={(error) => {
-              if (!(error instanceof EraseCancelled)) {
-                toast.error("Erase failed", { description: message(error) });
-              }
+              const out = eraseOutcome(error);
+              if (out.kind === "reset") setEraseKey((k) => k + 1);
+              else toast.error("Erase failed", { description: out.description });
             }}
           >
             Slide to erase everything

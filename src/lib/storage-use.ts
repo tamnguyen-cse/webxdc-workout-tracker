@@ -44,3 +44,14 @@ export function fmtSize(n: number): string {
 export function eraseAll(storage: Pick<Storage, "removeItem">): void {
   for (const key of APP_KEYS) storage.removeItem(key);
 }
+
+/** Cancel on the erase alert: the slide resets cleanly, with no error toast. */
+export class EraseCancelled extends Error {}
+
+export type EraseOutcome = { kind: "reset" } | { kind: "error"; description: string };
+
+/** Turns an erase rejection into a slide reset on Cancel or a user-facing error otherwise. */
+export function eraseOutcome(error: unknown): EraseOutcome {
+  if (error instanceof EraseCancelled) return { kind: "reset" };
+  return { kind: "error", description: error instanceof Error ? error.message : String(error) };
+}

@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { addLevel, levelNameError, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
 import { upgrade } from "@/lib/migrations";
 import { STORAGE_KEY, TIMERS_KEY } from "@/lib/store";
-import { STORAGE_QUOTA, eraseAll, fmtSize, storageUse } from "@/lib/storage-use";
+import {
+  EraseCancelled,
+  STORAGE_QUOTA,
+  eraseAll,
+  eraseOutcome,
+  fmtSize,
+  storageUse,
+} from "@/lib/storage-use";
 import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 
@@ -80,6 +87,12 @@ describe("storage use", () => {
     const storage = fakeStorage({ [STORAGE_KEY]: "a", [TIMERS_KEY]: "b", other: "c" });
     eraseAll(storage);
     expect([...storage.map.keys()]).toEqual(["other"]);
+  });
+
+  it("resets the erase slide on cancel and reports any other error", () => {
+    expect(eraseOutcome(new EraseCancelled())).toEqual({ kind: "reset" });
+    expect(eraseOutcome(new Error("denied"))).toEqual({ kind: "error", description: "denied" });
+    expect(eraseOutcome("boom")).toEqual({ kind: "error", description: "boom" });
   });
 });
 
