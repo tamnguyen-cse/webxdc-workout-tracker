@@ -12,13 +12,15 @@ as of `bde9f06`; re-find the code with the quoted snippet if lines have moved.
   side only.
 - **Kit bugs go upstream, not into the copy.** Never edit `src/components/liquid-glass/`
   (`AGENTS.md` invariant). The owner verifies each kit bug and opens the upstream issue on
-  `bilalgursen/liquid-glass`; agents only draft the report (phase 8).
+  `bilalgursen/liquid-glass`; agents only draft the report (phase 6).
 - **Plan version numbers:** next number = 1 + the largest of the plan's remaining
   `versions[].v` and the `templateV` of every cycle made from it. No data model change.
 - **The stray `-v6` key is dead.** The owner's devices hold no `workout-tracker-v6` copy; remove
-  the fallback (P6-05).
+  the fallback (P5-01).
 - **Tests need no new dependencies.** Vitest runs in node with no DOM. Put each fix's logic in a
   pure function in `src/lib/` and unit-test it there. Do not add jsdom or Testing Library.
+
+Phases and item ids are numbered in order after review dropped some bugs from the audit's list.
 
 ## Rules for every fix
 
@@ -55,8 +57,11 @@ React unmounts the root: a blank page and a lost edit. Model functions that thro
 
 Fix:
 1. Keep the updater pure. Compute the next state in the updater; save in a `useEffect` keyed on
-   `data` that skips the first render and does nothing while `error` is set (unreadable stored
-   data is never overwritten).
+   `data` that does nothing while `error` is set (unreadable stored data is never overwritten).
+   Keep a ref to the last state written and save only when `data` differs from it. Do not skip
+   "the first render" with a flag: `<StrictMode>` runs every effect twice on mount, so the flag
+   flips on the first run and the second run saves anyway. The ref also stops `replace()`, which
+   saves itself, from being saved a second time by the effect.
 2. Wrap every `saveState` call (`change`'s effect and `replace`) in try/catch. On failure keep
    the in-memory data and show `toast.error("Not saved: storage is full. Make a backup.")`.
 3. Catch errors thrown by `next` inside the updater and return `current` unchanged, reporting
@@ -115,8 +120,13 @@ false while running and when nothing was typed.
 only by `ds.version`, so they keep showing the deleted values. After one edit, Save writes the
 blank draft values for every untouched field.
 
+The handler also builds the new screen from the `screen` and `data` it captured before
+`await ask(...)`, the stale-draft pattern the rules forbid.
+
 Fix: when `dayId === draft.dayId`, give the rebuilt day draft `version: ds.version + 1` so every
-input remounts. Put the rebuild in a pure `src/lib/cycles.ts` function.
+input remounts. Put the rebuild in a pure `src/lib/cycles.ts` function that takes the state after
+the delete and the current draft, and call it inside `setScreen((cur) => …)` with the deleted
+state computed from the latest data, not from the closure.
 
 Test: the rebuilt draft's version is greater than the old one.
 
@@ -166,7 +176,8 @@ Fix (React only): for non-time charts keep the step at least 0.1:
 `Math.max(0.1, [1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= raw))`.
 
 Test, in the analytics tests (not the parity test): for 0.1 and 0.2,
-`new Set(niceTicks(m)).size === niceTicks(m).length`. Confirm the parity maxima still agree.
+`new Set(niceTicks(m)).size === niceTicks(m).length`. The floor changes only maxima below 0.4 and
+the smallest non-zero parity maximum is 0.4, so the parity test should still pass; run it.
 
 ### P3-02 [low] A new plan version reuses a deleted latest version's number
 `savePlan` (`src/lib/plans.ts:139`) numbers the next version `curV(t).v + 1`, and
@@ -190,6 +201,8 @@ path runs only in a plain browser (no `webxdc.sendToChat`).
 Fix: keep the URL in a variable, append the anchor to `document.body`, click, remove it, and
 revoke later: `setTimeout(() => URL.revokeObjectURL(url), 1000)`.
 
+Test: none in node (it is DOM-only). MANUAL: in Safari, Settings → Backup saves a non-empty file.
+
 ### P4-02 [low] Cancelling the erase alert leaves the slide in its red error state
 `settings-view.tsx:239` rejects with `EraseCancelled` when the user taps Cancel, and the kit's
 `GlassSlideToConfirm` treats every rejection as a failure (red label, no shimmer) until the next
@@ -208,24 +221,26 @@ runs `upgrade()` and the restore saves the result. A current-format backup that 
 (`src/lib/migrations.ts:94`, `items: (d.exercises || []).map(…)`) empties every plan and cycle
 day, and that is saved. Repro file:
 `{"templates":[{"id":"t","name":"P","versions":[{"v":1,"days":[{"id":"d","name":"A","items":[{"ex":"x1","sets":3,"reps":5}]}]}]}],"cycles":[]}`.
-A template without `versions` or a cycle without `days`/`sessions` is also saved as is; confirm
-which screen fails on that before relying on it.
+A template without `versions` or a cycle without `days`/`sessions` is also saved as is, and the
+screens that read them assume the arrays exist.
 
 Fix:
 1. Give `readBackup` a stricter shape check before `upgrade()` that throws an Error naming the
    first problem (the restore's catch shows it as "Restore failed"): `exercises`, when present,
    is an array, and when absent no day has `items`; every template has a non-empty `versions`
    array whose entries have `days`; every cycle has `days` and `sessions` arrays.
-2. In `migrateLibrary`, keep a day's existing `items` when it has no `exercises`.
+2. In `migrateLibrary`, keep a day's existing `items` when it has no `exercises`. Step 1 only
+   guards restores; `loadState` keeps its loose check (step 3), so data already on a device can
+   still reach `migrateLibrary` in that shape.
 3. Leave `loadState`'s check as it is: it must never refuse data already on the device.
 
 Test in `src/lib/store.test.ts`: the repro file is refused or keeps its items; a template
 without versions and a cycle without sessions are refused; a valid backup and a real
 pre-library backup still restore. Confirm the parity `upgrade` case still passes.
 
-## Phase 6: cleanup
+## Phase 5: cleanup
 
-### P6-05 [low] Remove the stray `-v6` fallback
+### P5-01 [low] Remove the stray `-v6` fallback
 `loadState` in `src/lib/store.ts` falls back to `workout-tracker-v6` when `-v5` is empty. The
 key was written only from 2026-10-31 to 11-05 and no device holds it.
 
@@ -236,47 +251,48 @@ still clear old copies; otherwise remove the constant. Leave `prism/js/helpers.j
 Test: `pnpm test store` passes, and `rg -n "STRAY_KEY|-v6" src` finds only what you chose to
 keep.
 
-## Phase 8: liquid-glass kit (owner verifies, then reports upstream)
+## Phase 6: liquid-glass kit (owner verifies, then reports upstream)
 
 No code changes. For each bug, an agent may draft an upstream issue (title, repro, suggested
 fix from the notes below) in the PR or a scratch file; the owner verifies it and files it on
 `bilalgursen/liquid-glass`. When a fixed kit is released, recopy the whole folder and record the
 new commit in `AGENTS.md`.
 
-- **P8-01** `engine.ts:880` `isVisibleColor` rejects only fully transparent colours, so
+- **P6-01** `engine.ts:880` `isVisibleColor` rejects only fully transparent colours, so
   `surfaceColorOf` returns a translucent ancestor (e.g. `bg-white/10`) and callers read it as
   opaque white on a dark page: wrong tint, tone and text colour. Suggested fix: composite
   translucent backgrounds over the next ancestor, or skip them, until an opaque colour. Until
   then keep translucent backgrounds off ancestors of clear glass.
-- **P8-02** `engine.ts:3115-3131` on `webglcontextlost` drops the engine without removing its
+- **P6-02** `engine.ts:3115-3131` on `webglcontextlost` drops the engine without removing its
   window/document listeners or disconnecting its MutationObservers; the next
   `getGlassEngine()` adds a second set. Suggested fix: one AbortController for the listeners,
   `abort()` and `disconnect()` in the handler.
-- **P8-03** `glass-accordion.tsx:409-416` closing a pill mid-opening measures the heading at
+- **P6-03** `glass-accordion.tsx:409-416` closing a pill mid-opening measures the heading at
   full host width, then snaps narrower when the tween ends. Suggested fix: measure the trigger's
   own width. Not used by the app.
-- **P8-04** `glass-action-button.tsx:288` `work.then(change, fail)` leaves a throw in
+- **P6-04** `glass-action-button.tsx:288` `work.then(change, fail)` leaves a throw in
   `turn.change` unhandled and the button shows success. Suggested fix: try/catch around
   `turn.change`, `work.then(change).catch(fail)`. Not used by the app.
-- **P8-05** `glass-date-reel.tsx:447` an inverted min/max year range gives a negative count:
+- **P6-05** `glass-date-reel.tsx:447` an inverted min/max year range gives a negative count:
   the year column is blank and stuck. Suggested fix: extend the default bound or clamp count to
   at least 1. Not used by the app.
-- **P8-06** `glass-date-reel.tsx:399` two reels landing in one frame compose from the last
+- **P6-06** `glass-date-reel.tsx:399` two reels landing in one frame compose from the last
   render's segments, so the second commit overwrites the first. Suggested fix: compose from
   `reelSegments(reels)`. Not used by the app.
-- **P8-07** `glass-search.tsx:297` a rejected (non-abort) layer search keeps the previous
+- **P6-07** `glass-search.tsx:297` a rejected (non-abort) layer search keeps the previous
   query's results listed as matches. Suggested fix: delete that layer's results on a non-abort
   rejection. Not used by the app.
 
-## Phase 9: docs
+## Phase 7: docs
 
-### P9-01 [low] `AGENTS.md` describes the build, packing, Vite base and seed wrongly
+### P7-01 [low] `AGENTS.md` describes the build, packing, Vite base and seed wrongly
 - Line 100 says `base: "./"` stays; `vite.config.ts:39` is `base: ""` with the
   `plain-relative-paths` plugin. Say that, and that the packer refuses `./`, `/` and `..`.
 - Line 38: `pnpm build` also copies `index.html`, `script.js`, `style.css` to the root.
 - Line 39: `pnpm xdc` (`build.sh`) zips the root files with `manifest.toml`, `icon.png`,
   `LICENSE` and `data/seed.js`, not `dist/`.
-- Line 111: the plugin is `classic-scripts`, injecting both `webxdc.js` and `data/seed.js`.
+- Line 108 (the seed invariant) names a `seed-script` plugin: it is `classic-scripts`
+  (`vite.config.ts:15`), injecting both `webxdc.js` and `data/seed.js`.
 - Line 80: the seed is `data/seed.js`; `public/data` and `public/icon.png` are symlinks.
 - The intro (lines 8-13) and the Layout row for `prism/`: say Prism is frozen (no fixes) until
-  phase 6 deletes it.
+  the migration's phase 6 deletes it (the phases in `AGENTS.md`, not the ones in this file).
