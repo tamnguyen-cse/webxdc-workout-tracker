@@ -60,8 +60,8 @@ Fix:
    `data` that does nothing while `error` is set (unreadable stored data is never overwritten).
    Keep a ref to the last state written and save only when `data` differs from it. Do not skip
    "the first render" with a flag: `<StrictMode>` runs every effect twice on mount, so the flag
-   flips on the first run and the second run saves anyway. The ref also stops `replace()`, which
-   saves itself, from being saved a second time by the effect.
+   flips on the first run and the second run saves anyway. `replace()` then only sets the state
+   and clears `error`; the effect saves it, so a restore is never written twice.
 2. Wrap every `saveState` call (`change`'s effect and `replace`) in try/catch. On failure keep
    the in-memory data and show `toast.error("Not saved: storage is full. Make a backup.")`.
 3. Catch errors thrown by `next` inside the updater and return `current` unchanged, reporting

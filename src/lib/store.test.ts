@@ -8,6 +8,8 @@ import {
   loadState,
   readBackup,
   saveState,
+  tryChange,
+  trySave,
 } from "@/lib/store";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Personal } from "@/lib/types";
@@ -98,5 +100,44 @@ describe("readBackup", () => {
 
   it("names the file by day", () => {
     expect(backupName("2026-12-10")).toBe("workout-tracker-backup-2026-12-10.json");
+  });
+});
+
+const failing = (error: Error) => ({
+  setItem: () => {
+    throw error;
+  },
+});
+
+describe("trySave and tryChange", () => {
+  const state = loadState(memoryStorage(), SEED);
+
+  it("saves and reports nothing when storage takes the data", () => {
+    const storage = memoryStorage();
+    expect(trySave(storage, state)).toBeNull();
+    expect(storage.getItem(STORAGE_KEY)).toBe(JSON.stringify(state));
+  });
+
+  it("reports a full storage instead of throwing", () => {
+    const full = Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+    expect(trySave(failing(full), state)).toBe("Not saved: storage is full. Make a backup.");
+  });
+
+  it("reports any other write failure with its reason", () => {
+    expect(trySave(failing(new Error("denied")), state)).toBe("Not saved: denied");
+  });
+
+  it("applies a change that succeeds", () => {
+    const result = tryChange(state, (s) => ({ ...s, cycles: [] }));
+    expect(result.problem).toBeNull();
+    expect(result.data).not.toBe(state);
+  });
+
+  it("keeps the data and reports a change that throws", () => {
+    const result = tryChange(state, () => {
+      throw new Error("No cycle c1");
+    });
+    expect(result).toEqual({ data: state, problem: "Not changed: No cycle c1" });
+    expect(result.data).toBe(state);
   });
 });

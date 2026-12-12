@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "@/app";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { setGlassTempo } from "@/components/liquid-glass";
 // oxlint-disable-next-line import/no-unassigned-import -- a stylesheet is imported for its effect
 import "@/styles.css";
@@ -16,6 +17,8 @@ setGlassTempo("quick");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

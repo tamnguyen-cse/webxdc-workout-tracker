@@ -80,6 +80,40 @@ export function saveState(storage: Pick<Storage, "setItem">, state: AppState): v
   storage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Saves `state` and says why it could not, so a full storage never takes the app down.
+ *
+ * @returns null when saved, else a message for the user.
+ */
+export function trySave(storage: Pick<Storage, "setItem">, state: AppState): string | null {
+  try {
+    saveState(storage, state);
+    return null;
+  } catch (error) {
+    if (error instanceof Error && error.name === "QuotaExceededError")
+      return "Not saved: storage is full. Make a backup.";
+    return `Not saved: ${reason(error)}`;
+  }
+}
+
+/**
+ * Runs a change on `data`. A change that throws leaves the data as it was and says why.
+ *
+ * @returns the changed data and null, or the same data and a message for the user.
+ */
+export function tryChange(
+  data: AppState,
+  next: (current: AppState) => AppState,
+): { data: AppState; problem: string | null } {
+  try {
+    return { data: next(data), problem: null };
+  } catch (error) {
+    return { data, problem: `Not changed: ${reason(error)}` };
+  }
+}
+
 /**
  * A backup file's data, upgraded, to replace everything. A backup without body data keeps
  * this device's `personal`.
