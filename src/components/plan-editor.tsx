@@ -22,6 +22,7 @@ import {
   setItemField,
   type ItemField,
   type PlanDraft,
+  type QuickDraft,
 } from "@/lib/plans";
 import type { AppState, Colour, DayItem } from "@/lib/types";
 
@@ -30,8 +31,6 @@ const FIELD =
 
 const ICON_BTN =
   "grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
-
-export type QuickDraft = { name: string; bw: boolean; notes: string };
 
 type Props = {
   data: AppState;

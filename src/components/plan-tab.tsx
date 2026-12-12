@@ -14,7 +14,7 @@ import {
 } from "@/components/liquid-glass/glass-dropdown-menu";
 import { toast } from "@/components/liquid-glass/glass-toast";
 import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
-import { PlanEditorBody, type QuickDraft } from "@/components/plan-editor";
+import { PlanEditorBody } from "@/components/plan-editor";
 import { PlanBody } from "@/components/plan-page";
 import { Pill } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
@@ -40,9 +40,14 @@ import {
   planDirty,
   planList,
   quickCreate,
+  renamePlanDraft,
+  replacePlanDraft,
   savePlan,
   setDefault,
+  setQuick,
+  showPlanDay,
   type PlanDraft,
+  type QuickDraft,
 } from "@/lib/plans";
 import type { AppState, Template } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
@@ -59,6 +64,8 @@ type Screen =
       /** The page to go back to, with the version to show there. */
       fromView: boolean;
     };
+
+type EditScreen = Extract<Screen, { mode: "edit" }>;
 
 function PlanCard({ t }: { t: Template }) {
   const v = curV(t);
@@ -86,6 +93,12 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
   const [first, setFirst] = useState(0);
   const [reveal, setReveal] = useState("");
   const [screen, setScreen] = useState<Screen | null>(null);
+  /** Changes the editor's screen from its latest value. */
+  const editScreen = useCallback(
+    (alter: (cur: EditScreen) => EditScreen) =>
+      setScreen((cur) => (cur?.mode === "edit" ? alter(cur) : cur)),
+    [],
+  );
   const [view, setView] = useView();
 
   const list = planList(data.templates.filter((t) => !!t.archived === archived));
@@ -390,7 +403,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
               label="Plan name"
               placeholder="Plan name"
               value={screen.draft.name}
-              onChange={(name) => setScreen({ ...screen, draft: { ...screen.draft, name } })}
+              onChange={(name) => editScreen((cur) => renamePlanDraft(cur, name))}
             />
           }
           onClose={() => void cancelEdit()}
@@ -411,14 +424,10 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
             draft={screen.draft}
             dayId={screen.dayId}
             quick={screen.quick}
-            onDraft={(draft, dayId) =>
-              setScreen({ ...screen, draft, dayId: dayId === undefined ? screen.dayId : dayId })
-            }
-            edit={(alter) =>
-              setScreen((cur) => (cur?.mode === "edit" ? { ...cur, draft: alter(cur.draft) } : cur))
-            }
-            onDay={(dayId) => setScreen({ ...screen, dayId })}
-            onQuick={(quick) => setScreen({ ...screen, quick })}
+            onDraft={(draft, dayId) => editScreen((cur) => replacePlanDraft(cur, draft, dayId))}
+            edit={(alter) => editScreen((cur) => ({ ...cur, draft: alter(cur.draft) }))}
+            onDay={(dayId) => editScreen((cur) => showPlanDay(cur, dayId))}
+            onQuick={(quick) => editScreen((cur) => setQuick(cur, quick))}
             onQuickCreate={quickAdd}
             saveNote={
               screen.draft.isNew

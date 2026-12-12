@@ -28,9 +28,13 @@ import {
   planDirty,
   quickCreate,
   removeDay,
+  renamePlanDraft,
+  replacePlanDraft,
   savePlan,
   setDefault,
   setItemField,
+  setQuick,
+  showPlanDay,
 } from "@/lib/plans";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 
@@ -218,5 +222,22 @@ describe("paging", () => {
     expect(pageNumbers(0, 3)).toEqual([0, 1, 2]);
     expect(pageNumbers(5, 10)).toEqual([0, null, 4, 5, 6, null, 9]);
     expect(pageNumbers(2, 10)).toEqual([0, 1, 2, 3, null, 9]);
+  });
+});
+
+describe("plan editor screen", () => {
+  const draft = openPlanDraft(state.templates[0]);
+  const open = { draft, dayId: "d1", quick: { name: "Dip", bw: true, notes: "" } };
+
+  it("keeps the quick form closed when a day is picked after closing it", () => {
+    const next = showPlanDay(setQuick(open, null), "d2");
+    expect(next.quick).toBeNull();
+    expect(next.dayId).toBe("d2");
+  });
+
+  it("renames, and replaces the draft keeping the day unless one is given", () => {
+    expect(renamePlanDraft(open, "Rings").draft.name).toBe("Rings");
+    expect(replacePlanDraft(open, draft).dayId).toBe("d1");
+    expect(replacePlanDraft(open, draft, null).dayId).toBeNull();
   });
 });

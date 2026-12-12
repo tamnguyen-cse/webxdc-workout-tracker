@@ -93,6 +93,34 @@ export type PlanDraft = {
   days: Day[];
 };
 
+/** The quick "New exercise" form in the plan editor. */
+export type QuickDraft = { name: string; bw: boolean; notes: string };
+
+/** What the plan editor's screen holds: the draft, the day on show and the quick form. */
+type PlanEdit = { draft: PlanDraft; dayId: string | null; quick: QuickDraft | null };
+
+/* Changes to the editor's screen, as functions of its latest value, so two in one handler
+   (close the quick form, then pick a day) both land. */
+
+export const renamePlanDraft = <S extends PlanEdit>(cur: S, name: string): S => ({
+  ...cur,
+  draft: { ...cur.draft, name },
+});
+
+/** Replaces the draft; `dayId` undefined keeps the day on show. */
+export const replacePlanDraft = <S extends PlanEdit>(
+  cur: S,
+  draft: PlanDraft,
+  dayId?: string | null,
+): S => ({ ...cur, draft, dayId: dayId === undefined ? cur.dayId : dayId });
+
+export const showPlanDay = <S extends PlanEdit>(cur: S, dayId: string): S => ({ ...cur, dayId });
+
+export const setQuick = <S extends PlanEdit>(cur: S, quick: QuickDraft | null): S => ({
+  ...cur,
+  quick,
+});
+
 export function openPlanDraft(t: Template, ver?: number, isNew = false): PlanDraft {
   const v = t.versions.find((x) => x.v === ver) ?? curV(t);
   return { id: t.id, viewV: v.v, isNew, name: t.name, days: structuredClone(v.days) };
