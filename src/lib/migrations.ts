@@ -91,7 +91,11 @@ function migrateLibrary(s: Loose): Loose {
       id: d.id,
       name: d.name,
       color: d.color,
-      items: (d.exercises || []).map((x: Loose) => ({ ex: idMap[x.id], sets: x.sets || 3 })),
+      items: Array.isArray(d.exercises)
+        ? d.exercises.map((x: Loose) => ({ ex: idMap[x.id], sets: x.sets || 3 }))
+        : Array.isArray(d.items)
+          ? d.items
+          : [],
     }));
   for (const t of s.templates || []) for (const v of t.versions || []) v.days = conv(v.days);
   for (const c of s.cycles || []) {

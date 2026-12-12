@@ -86,6 +86,30 @@ describe("upgrade", () => {
   it("drops the old seed-sync stamp", () => {
     expect(upgrade(LEGACY_EMBEDDED)).not.toHaveProperty("_synced");
   });
+
+  it("keeps a day's existing items when exercises is absent", () => {
+    const s = upgrade({
+      templates: [
+        {
+          id: "t",
+          name: "P",
+          versions: [
+            { v: 1, days: [{ id: "d", name: "A", items: [{ ex: "x1", sets: 3, reps: 5 }] }] },
+          ],
+        },
+      ],
+      cycles: [
+        {
+          id: "c",
+          name: "C1",
+          days: [{ id: "d", name: "A", items: [{ ex: "x1", sets: 3, reps: 5 }] }],
+          sessions: [],
+        },
+      ],
+    });
+    expect(s.templates[0].versions[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
+    expect(s.cycles[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
+  });
 });
 
 describe("slotKeys", () => {

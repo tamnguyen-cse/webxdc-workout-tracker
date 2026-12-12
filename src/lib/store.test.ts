@@ -11,7 +11,7 @@ import {
   tryChange,
   trySave,
 } from "@/lib/store";
-import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Personal } from "@/lib/types";
 
 const memoryStorage = (items: Record<string, string> = {}) => {
@@ -90,6 +90,72 @@ describe("readBackup", () => {
   it("round-trips a backup made by backupText", () => {
     const s = readBackup(JSON.stringify(LEGACY_LIBRARY), here);
     expect(readBackup(backupText(s), here)).toEqual(s);
+  });
+
+  it("restores a pre-library backup with embedded exercises", () => {
+    const s = readBackup(JSON.stringify(LEGACY_EMBEDDED), here);
+    expect(s.exercises.map((x) => x.name)).toEqual(["Pull-up", "Core Endurance", "Dip"]);
+    expect(s.templates[0].versions[0].days[0].items).toHaveLength(2);
+  });
+
+  it("rejects a current-format backup missing its exercises list", () => {
+    const repro = JSON.stringify({
+      templates: [
+        {
+          id: "t",
+          name: "P",
+          versions: [
+            { v: 1, days: [{ id: "d", name: "A", items: [{ ex: "x1", sets: 3, reps: 5 }] }] },
+          ],
+        },
+      ],
+      cycles: [],
+    });
+    expect(() => readBackup(repro, here)).toThrow("missing its exercises list");
+  });
+
+  it("rejects backups with malformed exercises, plans or cycles", () => {
+    expect(() =>
+      readBackup(JSON.stringify({ exercises: {}, templates: [], cycles: [] }), here),
+    ).toThrow("exercises list is not an array");
+    expect(() =>
+      readBackup(
+        JSON.stringify({ exercises: [], templates: [{ id: "t", name: "P" }], cycles: [] }),
+        here,
+      ),
+    ).toThrow("has no versions");
+    expect(() =>
+      readBackup(
+        JSON.stringify({
+          exercises: [],
+          templates: [{ id: "t", name: "P", versions: [] }],
+          cycles: [],
+        }),
+        here,
+      ),
+    ).toThrow("has no versions");
+    expect(() =>
+      readBackup(
+        JSON.stringify({
+          exercises: [],
+          templates: [{ id: "t", name: "P", versions: [{ v: 1 }] }],
+          cycles: [],
+        }),
+        here,
+      ),
+    ).toThrow("has no days list");
+    expect(() =>
+      readBackup(
+        JSON.stringify({ exercises: [], templates: [], cycles: [{ id: "c", days: [] }] }),
+        here,
+      ),
+    ).toThrow("has no sessions list");
+    expect(() =>
+      readBackup(
+        JSON.stringify({ exercises: [], templates: [], cycles: [{ id: "c", sessions: [] }] }),
+        here,
+      ),
+    ).toThrow("has no days list");
   });
 
   it("rejects a file that is not JSON or not this app's", () => {

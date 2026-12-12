@@ -114,6 +114,42 @@ export function tryChange(
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function checkBackupDays(days: unknown, hasExercises: boolean, where: string): void {
+  if (!Array.isArray(days)) throw new Error(`${where} in the backup has no days list`);
+  for (const d of days) {
+    if (!isRecord(d)) throw new Error("A day in the backup is not an object");
+    if (!hasExercises && d["items"] !== undefined)
+      throw new Error("The backup is missing its exercises list");
+  }
+}
+
+function checkBackupTemplate(t: unknown, hasExercises: boolean): void {
+  if (!isRecord(t) || !Array.isArray(t["versions"]) || !t["versions"].length)
+    throw new Error("A plan in the backup has no versions");
+  for (const v of t["versions"]) {
+    if (!isRecord(v)) throw new Error("A plan version in the backup has no days list");
+    checkBackupDays(v["days"], hasExercises, "A plan version");
+  }
+}
+
+function checkBackupCycle(c: unknown, hasExercises: boolean): void {
+  if (!isRecord(c)) throw new Error("A cycle in the backup is not an object");
+  checkBackupDays(c["days"], hasExercises, "A cycle");
+  if (!Array.isArray(c["sessions"])) throw new Error("A cycle in the backup has no sessions list");
+}
+
+function checkBackupShape(data: Shaped): void {
+  const raw = data as Record<string, unknown>;
+  const hasExercises = raw["exercises"] !== undefined;
+  if (hasExercises && !Array.isArray(raw["exercises"]))
+    throw new Error("The backup's exercises list is not an array");
+  for (const t of data.templates) checkBackupTemplate(t, hasExercises);
+  for (const c of data.cycles) checkBackupCycle(c, hasExercises);
+}
+
 /**
  * A backup file's data, upgraded, to replace everything. A backup without body data keeps
  * this device's `personal`.
@@ -122,6 +158,7 @@ export function tryChange(
  */
 export function readBackup(text: string, current: Personal): AppState {
   const data = parseStored(text, "The file");
+  checkBackupShape(data);
   return upgrade(data.personal ? data : { ...data, personal: structuredClone(current) });
 }
 
