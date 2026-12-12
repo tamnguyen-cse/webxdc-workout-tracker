@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { CloseIcon } from "@/components/icons";
 import {
@@ -6,18 +13,21 @@ import {
   GlassButtonGroupItem,
   GlassButtonGroupText,
 } from "@/components/liquid-glass";
-import { loadView, pageNumbers, saveView, type View } from "@/lib/paging";
+import { createViewStore, pageNumbers, type View, type ViewStore } from "@/lib/paging";
+
+let views: ViewStore | null = null;
+
+/* Made on first use, not on import, so storage is read only once the app renders. */
+function viewStore(): ViewStore {
+  views ??= createViewStore(localStorage);
+  return views;
+}
 
 /** The gallery layout, per browser and shared by every list (Auto / List / Cards / Gallery). */
 export function useView(): [View, (v: View) => void] {
-  const [view, setView] = useState<View>(() => loadView(localStorage));
-  return [
-    view,
-    (v: View) => {
-      saveView(localStorage, v);
-      setView(v);
-    },
-  ];
+  const store = viewStore();
+  const view = useSyncExternalStore(store.subscribe, store.get);
+  return [view, store.set];
 }
 
 const GRID: Record<View, string> = {

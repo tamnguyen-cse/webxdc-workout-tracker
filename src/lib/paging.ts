@@ -37,6 +37,36 @@ export function saveView(storage: Pick<Storage, "setItem" | "removeItem">, v: Vi
   }
 }
 
+export type ViewStore = {
+  get: () => View;
+  set: (v: View) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+/**
+ * The one layout choice every mounted list reads: a set saves it and tells every subscriber,
+ * so a change in one tab shows in the others at once.
+ */
+export function createViewStore(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">) {
+  let current = loadView(storage);
+  const listeners = new Set<() => void>();
+  const store: ViewStore = {
+    get: () => current,
+    set: (v) => {
+      saveView(storage, v);
+      current = v;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  return store;
+}
+
 export type Page<T> = { rows: T[]; page: number; pages: number; start: number };
 
 /**

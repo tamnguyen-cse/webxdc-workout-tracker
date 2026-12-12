@@ -13,7 +13,7 @@ import {
 } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
 import { archiveRecord } from "@/lib/model";
-import { pageNumbers, paginate } from "@/lib/paging";
+import { COLS_KEY, createViewStore, pageNumbers, paginate } from "@/lib/paging";
 import {
   addDay,
   addItem,
@@ -222,6 +222,28 @@ describe("paging", () => {
     expect(pageNumbers(0, 3)).toEqual([0, 1, 2]);
     expect(pageNumbers(5, 10)).toEqual([0, null, 4, 5, 6, null, 9]);
     expect(pageNumbers(2, 10)).toEqual([0, 1, 2, 3, null, 9]);
+  });
+});
+
+describe("list layout", () => {
+  it("tells every subscriber of a new layout and saves it", () => {
+    const map = new Map<string, string>([[COLS_KEY, "2"]]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+    };
+    const views = createViewStore(storage);
+    expect(views.get()).toBe("2");
+    const heard: string[] = [];
+    views.subscribe(() => heard.push(`plan:${views.get()}`));
+    const stop = views.subscribe(() => heard.push(`log:${views.get()}`));
+    views.set("3");
+    stop();
+    views.set("");
+    expect(heard).toEqual(["plan:3", "log:3", "plan:"]);
+    expect(map.has(COLS_KEY)).toBe(false);
+    expect(createViewStore(storage).get()).toBe("");
   });
 });
 
