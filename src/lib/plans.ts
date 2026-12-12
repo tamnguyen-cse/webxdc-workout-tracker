@@ -53,6 +53,18 @@ export const cyclesFrom = (s: AppState, id: string): number =>
   s.cycles.filter((c) => c.templateId === id).length;
 
 /**
+ * The next version number for a plan: 1 past the highest remaining version and any cycle
+ * made from the plan, so deleting the latest version never reuses a cycle's version number.
+ */
+export function nextVersion(s: AppState, t: Template): number {
+  let max = 0;
+  for (const v of t.versions) if (v.v > max) max = v.v;
+  for (const c of s.cycles)
+    if (c.templateId === t.id && (c.templateV ?? 0) > max) max = c.templateV ?? 0;
+  return max + 1;
+}
+
+/**
  * Deletes version `ver` of a plan with several versions; the others keep their numbers, since
  * cycles name the version they came from.
  */
@@ -164,7 +176,7 @@ export function savePlan(s: AppState, d: PlanDraft, day = today()): SaveResult {
   let versions = t.versions;
   let savedV: number;
   if (d.isNew) {
-    savedV = curV(t).v + 1;
+    savedV = nextVersion(s, t);
     versions = [...versions, { v: savedV, updated: day, days: structuredClone(d.days) }];
   } else if (planDirty(s, d)) {
     savedV = d.viewV;

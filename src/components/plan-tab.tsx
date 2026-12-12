@@ -36,6 +36,7 @@ import {
   deleteVersion,
   duplicatePlan,
   newPlan,
+  nextVersion,
   openPlanDraft,
   planDirty,
   planList,
@@ -179,7 +180,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
       return;
     }
     const t = tplById(data, draft.id);
-    const shownV = draft.isNew && t ? curV(t).v + 1 : draft.viewV;
+    const shownV = draft.isNew && t ? nextVersion(data, t) : draft.viewV;
     change((s) => savePlan(s, draft).state);
     setReveal(draft.id);
     if (screen.fromView) setScreen({ mode: "view", id: draft.id, ver: shownV });

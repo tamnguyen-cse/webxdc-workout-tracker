@@ -23,6 +23,7 @@ import {
   itemKeys,
   moveItem,
   newPlan,
+  nextVersion,
   openPlanDraft,
   pickItem,
   planDirty,
@@ -148,6 +149,24 @@ describe("plans", () => {
     expect(same).toEqual({ state: valid, savedV: null });
     const renamed = savePlan(valid, { ...openPlanDraft(t, 1), name: "Base 2" }, DAY);
     expect(renamed.state.templates[0]).toMatchObject({ name: "Base 2", updated: DAY });
+  });
+
+  it("never reuses a deleted version number that a cycle still names", () => {
+    const v2 = savePlan(valid, openPlanDraft(valid.templates[0], 1, true), DAY).state;
+    const v3 = savePlan(v2, openPlanDraft(v2.templates[0], 2, true), DAY).state;
+    const withCycles = {
+      ...v3,
+      cycles: [
+        ...v3.cycles,
+        { ...v3.cycles[0], id: "c3", templateId: "t1", templateV: 3 },
+        { ...v3.cycles[0], id: "c-other", templateId: "t2", templateV: 9 },
+      ],
+    };
+    const trimmed = deleteVersion(withCycles, "t1", 3, DAY);
+    expect(nextVersion(trimmed, trimmed.templates[0])).toBe(4);
+    const saved = savePlan(trimmed, openPlanDraft(trimmed.templates[0], 2, true), DAY);
+    expect(saved.savedV).toBe(4);
+    expect(saved.state.templates[0].versions.map((v) => v.v)).toEqual([1, 2, 4]);
   });
 
   it("refuses to save a day whose exercise lacks sets or a target", () => {
