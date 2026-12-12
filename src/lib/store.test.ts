@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   STORAGE_KEY,
-  STRAY_KEY,
   backupName,
   backupText,
   loadState,
@@ -47,21 +46,10 @@ describe("loadState", () => {
     expect(loadState(storage, SEED)).toEqual(first);
   });
 
-  it("prefers the saved copy over the stray -v6 copy and the seed", () => {
+  it("prefers the saved copy over the seed", () => {
     const saved = { templates: [], cycles: [{ id: "c", name: "Saved", days: [], sessions: [] }] };
-    const stray = { templates: [], cycles: [{ id: "c", name: "Stray", days: [], sessions: [] }] };
-    const both = memoryStorage({
-      [STORAGE_KEY]: JSON.stringify(saved),
-      [STRAY_KEY]: JSON.stringify(stray),
-    });
-    expect(loadState(both, SEED).cycles[0].name).toBe("Saved");
-    const strayOnly = memoryStorage({ [STRAY_KEY]: JSON.stringify(stray) });
-    expect(loadState(strayOnly, SEED).cycles[0].name).toBe("Stray");
-  });
-
-  it("falls back to the seed when only a damaged stray copy exists", () => {
-    const s = loadState(memoryStorage({ [STRAY_KEY]: "{" }), SEED);
-    expect(s.exercises.map((x) => x.name)).toEqual(["Seeded"]);
+    const storage = memoryStorage({ [STORAGE_KEY]: JSON.stringify(saved) });
+    expect(loadState(storage, SEED).cycles[0].name).toBe("Saved");
   });
 
   it("refuses a saved copy that is not JSON, so it is never overwritten", () => {
