@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pageAction, viewAction, type Key } from "@/lib/shortcuts";
+import { pageAction, pageRoute, viewAction, type Key } from "@/lib/shortcuts";
 import {
   closesSheet,
   lockDirection,
@@ -17,6 +17,33 @@ const key = (k: string, mods: Partial<Key> = {}): Key => ({
   ctrlKey: false,
   altKey: false,
   ...mods,
+});
+
+const ev = (k: string, mods: Partial<Key> = {}, more = {}) => ({
+  ...key(k, mods),
+  defaultPrevented: false,
+  isComposing: false,
+  ...more,
+});
+
+describe("record page keys", () => {
+  it("saves on ⌘Enter or Ctrl+Enter only in an editor with nothing over it", () => {
+    expect(pageRoute(ev("Enter", { metaKey: true }), false, true)).toBe("save");
+    expect(pageRoute(ev("Enter", { ctrlKey: true }), false, true)).toBe("save");
+    expect(pageRoute(ev("Enter", { metaKey: true }), false, false)).toBe("view");
+  });
+
+  it("leaves ⌘Enter alone under an alert, after another handler, or mid-composition", () => {
+    expect(pageRoute(ev("Enter", { metaKey: true }), true, true)).toBe("ignore");
+    expect(pageRoute(ev("Enter", { metaKey: true }, { defaultPrevented: true }), false, true)).toBe(
+      "ignore",
+    );
+    expect(pageRoute(ev("Enter", { metaKey: true }, { isComposing: true }), false, true)).toBe(
+      "ignore",
+    );
+    expect(pageRoute(ev("Escape"), true, true)).toBe("ignore");
+    expect(pageRoute(ev("Escape"), false, true)).toBe("close");
+  });
 });
 
 describe("page shortcuts", () => {

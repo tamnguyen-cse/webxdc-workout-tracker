@@ -7,7 +7,7 @@ import { TitleBar } from "@/components/title-bar";
 import { useSheetSwipe } from "@/components/use-sheet-swipe";
 import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
 import { useBackScreen, useGlassBar } from "@/lib/back";
-import { isTyping, viewAction, type ViewAction } from "@/lib/shortcuts";
+import { isTyping, pageRoute, viewAction, type ViewAction } from "@/lib/shortcuts";
 
 type Props = {
   /** Where the page sits: "Workout", "Plan / Edit v2". */
@@ -56,15 +56,14 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
     if (!visible) return;
     const onKey = (event: KeyboardEvent) => {
       const { onClose: close, onSave: save, keys: on, playing: live, jump } = handlers.current;
-      if (save && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      const route = pageRoute(event, !!document.querySelector(OVER_PAGE), !!save);
+      if (route === "ignore") return;
+      if (route === "save") {
         event.preventDefault();
-        save();
+        save?.();
         return;
       }
-      if (event.defaultPrevented || event.isComposing) return;
-      // An alert or popover over the page handles its own keys first.
-      if (document.querySelector(OVER_PAGE)) return;
-      if (event.key === "Escape") {
+      if (route === "close") {
         close();
         return;
       }

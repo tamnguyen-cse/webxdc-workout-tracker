@@ -75,6 +75,25 @@ export function pageAction(e: Key, onRow: boolean, tabs: number): PageAction | n
   return null;
 }
 
+/** How a record's page routes a key before its view keys. */
+export type PageRoute = "ignore" | "save" | "close" | "view";
+
+/**
+ * Where a key on a record's page goes. An alert or popover over the page, a key another
+ * handler already took, or an IME composition handles its own keys first, ⌘Enter included,
+ * so "Discard unsaved changes?" never saves what it offers to discard.
+ */
+export function pageRoute(
+  e: Key & { defaultPrevented: boolean; isComposing: boolean },
+  overPage: boolean,
+  canSave: boolean,
+): PageRoute {
+  if (e.defaultPrevented || e.isComposing || overPage) return "ignore";
+  if (canSave && e.key === "Enter" && (e.metaKey || e.ctrlKey)) return "save";
+  if (e.key === "Escape") return "close";
+  return "view";
+}
+
 export type ViewAction = "edit" | "duplicate" | "restore" | "done" | "delete" | "continue";
 
 /**
