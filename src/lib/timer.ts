@@ -83,6 +83,10 @@ export function activeTimer(s: AppState, t: Timer | null): ActiveTimer | null {
 export const orphaned = (s: AppState, t: Timer | null): boolean =>
   !!t && (!!t.since || t.secs > 0) && !activeTimer(s, t);
 
+/** The timer the app should keep: none once its cycle day is gone, done or archived. */
+export const settledTimer = (s: AppState, t: Timer | null): Timer | null =>
+  orphaned(s, t) ? null : t;
+
 export const isTimerDay = (t: Timer | null, cycleId: string, dayId: string): boolean =>
   !!t && t.cycleId === cycleId && t.dayId === dayId && (!!t.since || t.secs > 0);
 

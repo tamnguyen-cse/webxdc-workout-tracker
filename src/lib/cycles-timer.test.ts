@@ -25,6 +25,7 @@ import {
   typeSet,
 } from "@/lib/cycles";
 import { upgrade } from "@/lib/migrations";
+import { setCycleDone } from "@/lib/model";
 import { setDefault } from "@/lib/plans";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import {
@@ -36,6 +37,7 @@ import {
   orphaned,
   parseDur,
   saveTimer,
+  settledTimer,
   timerSecs,
   toggled,
   type Timer,
@@ -207,6 +209,19 @@ describe("workout timer", () => {
     expect(activeTimer(done, t)).toBeNull();
     expect(orphaned(done, t)).toBe(true);
     expect(orphaned(done, null)).toBe(false);
+  });
+
+  it("drops the timer of a cycle marked done, so reopening it shows none", () => {
+    const s = memory();
+    saveTimer(s, t);
+    const done = setCycleDone(state, "c1", true, DAY);
+    const kept = settledTimer(done, t);
+    saveTimer(s, kept);
+    expect(kept).toBeNull();
+    expect(s.map.has(TIMERS_KEY)).toBe(false);
+    const reopened = setCycleDone(done, "c1", false);
+    expect(activeTimer(reopened, kept)).toBeNull();
+    expect(settledTimer(reopened, t)).toBe(t);
   });
 
   it("reads typed times and shows a stopwatch face", () => {

@@ -17,8 +17,8 @@ import {
   endLive,
   initLive,
   loadTimer,
-  orphaned,
   saveTimer,
+  settledTimer,
   syncLive,
   timerSecs,
   toggled,
@@ -67,14 +67,15 @@ export function WorkoutTimerProvider({ data, children }: { data: AppState; child
   }, []);
 
   // A timer whose cycle was deleted, archived or marked done goes: the app reads it as none at
-  // once, and storage and the messenger's live timer follow.
-  const gone = orphaned(data, timer);
+  // once, then the state, storage and the messenger's live timer follow, so reopening the cycle
+  // never brings it back.
+  const gone = settledTimer(data, timer) !== timer;
   useEffect(() => {
     if (!gone) return;
-    latest.current = null;
-    saveTimer(localStorage, null);
+    // oxlint-disable-next-line react/set-state-in-effect -- clears the timer's storage key too
+    put(null);
     endLive();
-  }, [gone]);
+  }, [gone, put]);
 
   useEffect(() => {
     initLive(activeTimer(dataRef.current, latest.current));
