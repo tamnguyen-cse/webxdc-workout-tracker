@@ -12,6 +12,7 @@ sources.md
 !.env.example
 .claude/settings.local.json
 .claude/worktrees/
+.claude/backlog/
 .codex/
 .cursor/mcp.json
 .gemini/

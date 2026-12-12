@@ -296,3 +296,10 @@ new commit in `AGENTS.md`.
 - Line 80: the seed is `data/seed.js`; `public/data` and `public/icon.png` are symlinks.
 - The intro (lines 8-13) and the Layout row for `prism/`: say Prism is frozen (no fixes) until
   the migration's phase 6 deletes it (the phases in `AGENTS.md`, not the ones in this file).
+
+## When every phase is done
+
+The audit backlog in `.claude/backlog/2026-12-11-workout-tracker/` exists only for this work. It
+is gitignored and never committed. Once phases 1-5 and 7 are merged and the phase 6 reports are
+drafted, delete the folder with `trash .claude/backlog/2026-12-11-workout-tracker`, and remove
+`.claude/backlog/` itself if it is then empty.
