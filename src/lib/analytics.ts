@@ -172,8 +172,9 @@ export const fmtCompact = (v: number): string =>
   v >= 1000 ? `${round1(v / 1000)}k` : String(round1(v));
 
 /**
- * Round gridline values from 0 up past `max`: about four steps of 1, 2, 2.5 or 5 × 10ⁿ, or
- * whole clock units (15s, 1:00, 5:00 …) for seconds.
+ * Round gridline values from 0 up past `max`: about four steps of 1, 2, 2.5 or 5 × 10ⁿ (at
+ * least 0.1, matching the one-decimal rounding), or whole clock units (15s, 1:00, 5:00 …)
+ * for seconds.
  */
 export function niceTicks(max: number, byTime = false): number[] {
   if (!(max > 0)) return [0, 1];
@@ -181,7 +182,7 @@ export function niceTicks(max: number, byTime = false): number[] {
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = byTime
     ? (TIME_STEPS.find((v) => v >= raw) ?? Math.ceil(raw / 3600) * 3600)
-    : ([1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= raw) ?? 10 * mag);
+    : Math.max(0.1, [1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= raw) ?? 10 * mag);
   const out: number[] = [];
   for (let v = 0; v < max + step - 1e-9; v += step) out.push(round1(v));
   return out;

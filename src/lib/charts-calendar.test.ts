@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { cycleTimePoints, flatSessions, strengthCharts, timeByDayPoints } from "@/lib/analytics";
+import {
+  cycleTimePoints,
+  flatSessions,
+  niceTicks,
+  strengthCharts,
+  timeByDayPoints,
+} from "@/lib/analytics";
 import {
   dayLevel,
   lastDayIn,
@@ -54,6 +60,17 @@ describe("time charts", () => {
   it("shortens long cycle names to ten characters", () => {
     const long = { ...state, cycles: [{ ...state.cycles[0], name: "A very long cycle name" }] };
     expect(cycleTimePoints(long, "2026-10-01")[0].label).toBe("A very lo…");
+  });
+});
+
+describe("niceTicks", () => {
+  it("never produces duplicate ticks for small maxima", () => {
+    for (const m of [0.05, 0.1, 0.2, 0.25]) {
+      const ticks = niceTicks(m);
+      expect(new Set(ticks).size).toBe(ticks.length);
+      expect(ticks[0]).toBe(0);
+      expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(m);
+    }
   });
 });
 
