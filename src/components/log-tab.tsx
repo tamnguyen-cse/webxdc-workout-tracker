@@ -1,5 +1,5 @@
 import { BackDropdownMenu } from "@/components/back-popups";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
@@ -28,6 +28,7 @@ import {
   daysToSave,
   deleteCycle,
   deleteSession,
+  draftAfterDelete,
   duplicateCycle,
   logList,
   moveCycleDay,
@@ -120,6 +121,10 @@ export function LogTab({
   const [screen, setScreen] = useState<Screen | null>(null);
   const [view, setView] = useView();
   const timer = useWorkoutTimer();
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const list = logList(data.cycles.filter((c) => !!c.archived === archived));
   const activeCount = live(data.cycles).length;
@@ -465,20 +470,13 @@ export function LogTab({
               });
               if (!agreed) return;
               change((s) => deleteSession(s, edited.id, date, dayId));
-              // An unedited draft of that day reopens from what is left.
-              const { draft } = screen;
-              const ds = draft.days[dayId];
-              if (ds && !ds.dirty) {
-                const { [dayId]: _gone, ...days } = draft.days;
-                const rest = { ...draft, days };
-                setScreen({
-                  mode: "edit",
-                  draft:
-                    dayId === draft.dayId
-                      ? pickDay(deleteSession(data, edited.id, date, dayId), rest, dayId)
-                      : rest,
-                });
-              }
+              // The data and draft of now, not of before the alert.
+              const after = deleteSession(dataRef.current, edited.id, date, dayId);
+              setScreen((cur) =>
+                cur?.mode === "edit" && cur.draft.id === edited.id
+                  ? { ...cur, draft: draftAfterDelete(after, cur.draft, dayId) }
+                  : cur,
+              );
             }}
           />
         </RecordPage>

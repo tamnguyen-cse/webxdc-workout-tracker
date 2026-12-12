@@ -7,6 +7,7 @@ import {
   daysToSave,
   deleteCycle,
   deleteSession,
+  draftAfterDelete,
   duplicateCycle,
   editDay,
   logList,
@@ -152,6 +153,20 @@ describe("cycles", () => {
     expect(moved).toEqual(["h", "p~2", "p"]);
     expect(moveCycleDay(state, "c1", 0, 3)).toEqual(state);
     expect(() => deleteSession(state, "zz", "", "")).toThrow('No cycle with id "zz"');
+  });
+
+  it("reopens the open day after its session is deleted, with a newer version", () => {
+    const d = openCycleDraft(state, "c1", "d1")!;
+    expect(d.days["d1"].date).toBe("2026-10-04");
+    const after = deleteSession(state, "c1", "2026-10-04", "d1");
+    const next = draftAfterDelete(after, d, "d1", DAY);
+    expect(next.days["d1"].version).toBeGreaterThan(d.days["d1"].version);
+    expect(next.days["d1"].date).toBe("2026-10-02");
+    expect(next.days["d1"].entries["p"].sets).toEqual([10, 10, 8]);
+    const edited = editDay(d, (day) => typeSet(day, "p", 0, "9", false));
+    expect(draftAfterDelete(after, edited, "d1", DAY)).toBe(edited);
+    const elsewhere = { ...d, dayId: null };
+    expect(draftAfterDelete(after, elsewhere, "d1", DAY).days["d1"]).toBeUndefined();
   });
 
   it("reads a plan line and orders a session's entries by the day", () => {

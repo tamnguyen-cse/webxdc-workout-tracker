@@ -213,6 +213,31 @@ export function pickDay(s: AppState, d: CycleDraft, dayId: string, day = today()
 }
 
 /**
+ * The editor's draft after the session of `dayId` was deleted (`s` is the state after the
+ * delete): an unedited draft of that day goes, and the open day reopens from what is left with
+ * a newer version, so every input shows the new values. An edited draft is kept as it is.
+ */
+export function draftAfterDelete(
+  s: AppState,
+  d: CycleDraft,
+  dayId: string,
+  day = today(),
+): CycleDraft {
+  const old = d.days[dayId];
+  if (!old || old.dirty) return d;
+  const { [dayId]: _gone, ...days } = d.days;
+  const rest = { ...d, days };
+  if (dayId !== d.dayId) return rest;
+  const reopened = pickDay(s, rest, dayId, day);
+  const fresh = reopened.days[dayId];
+  if (!fresh) return reopened;
+  return {
+    ...reopened,
+    days: { ...reopened.days, [dayId]: { ...fresh, version: old.version + 1 } },
+  };
+}
+
+/**
  * Opens the session editor on `dayId`, else the timer's day, else the first day not logged
  * yet, else the first day. Null for a done cycle, which is read-only until reopened.
  */
