@@ -6,10 +6,10 @@ React 19, Vite 8 and Tailwind CSS v4, wearing
 inside the messenger and keeps its data on the device.
 
 **Moving from Prism to liquid glass, in phases.** The released app is still the Prism build in
-`prism/` (plain HTML/CSS/JS, `prism/build.sh`). The React app at the root replaces it one
-phase at a time: 1 data model, migrations and calculations (done); 2 shell, tab dock, title bar,
-Settings with backup, restore and erase (done); 3 Workout and Plan tabs, with the archive
-shelf (done); 4 Log tab, cycles, the workout timer (done);
+`prism/` (plain HTML/CSS/JS, `prism/build.sh`), frozen (no fixes) until phase 6 deletes it. The
+React app at the root replaces it one phase at a time: 1 data model, migrations and calculations
+(done); 2 shell, tab dock, title bar, Settings with backup, restore and erase (done); 3 Workout
+and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout timer (done);
 5 Personal and Analytics, shortcuts, swipes (done); 6 verify on devices, then delete `prism/` and
 `src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
 
@@ -35,8 +35,8 @@ oxlint, oxfmt, pnpm 11 on Node 22. The kit takes behaviour from UI SDK
 pnpm install     # after cloning; then `prek install`
 pnpm dev         # local dev server; `pnpm dev --host` to open it on a phone on the same Wi-Fi
 pnpm check       # typecheck, lint, format:check, test: the pre-commit gate
-pnpm build       # production build into dist/
-pnpm xdc         # build, then pack dist/ with manifest.toml, icon.png, LICENSE (build.sh)
+pnpm build       # build into dist/, copy index.html, script.js, style.css to root (committed)
+pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LICENSE, data/seed.js
 prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 ```
 
@@ -64,7 +64,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at `f938e12` |
 | `src/lib/types.ts` | The stored data model (the Prism app's JSON shape) |
 | `src/lib/migrations.ts` | One-time upgrades chained in `upgrade()`, slot keys |
-| `src/lib/store.ts` | Load (saved copy, stray `-v6` copy, seed), save, backup parse |
+| `src/lib/store.ts` | Load (saved copy or seed), save, backup parse |
 | `src/lib/model.ts` | Lookups, totals, archive / restore / Done as pure changes |
 | `src/lib/formula.ts` | The formula input's parser (`8+2`, `1:30`), `expr` bookkeeping |
 | `src/lib/levels.ts`, `personal.ts`, `analytics.ts`, `units.ts` | Levels, calculators, chart data, formatting |
@@ -77,8 +77,8 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
 | `src/lib/calendar.ts`, `shortcuts.ts`, `swipe.ts` | The calendar's month grid; which action a key asks for and the Help list; swipe thresholds |
 | `src/lib/cycles.ts`, `timer.ts` | Cycles, the session draft and Save; the timer and the messenger's live timer |
-| `public/data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script |
-| `prism/` | The Prism build, released until phase 6 |
+| `data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script (`public/data` and `public/icon.png` symlink to the root copies for the dev server) |
+| `prism/` | The Prism build, frozen (no fixes) until phase 6 deletes it |
 | `manifest.toml`, `icon.png` | The `.xdc`'s name and icon; `build.sh` puts them at its root |
 
 ## Domain invariants — do not violate
@@ -103,8 +103,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 - **A toast waits for the dialog it follows to close** (`AFTER_DIALOG_MS`), and the toast's
   page lean is warmed while idle (`useWarmToasts`). Two glass motions in the same frames, or a
   first toast that builds its WebGL context mid-motion, stutter on a phone.
-- **`base: "./"` in `vite.config.ts` stays.** The messenger serves the `.xdc` from its own root;
-  absolute `/assets/…` paths load nothing there.
+- **`base: ""` and the `plain-relative-paths` plugin in `vite.config.ts` stay.** The messenger
+  serves the `.xdc` from its own root, and the Snaptic packer refuses `./`, `/` and `..` in any
+  `src` or `href` — only plain relative paths load and pack.
 - **The app is offline.** webxdc blocks the network: no CDN, no web fonts, no remote images.
 - **The stored JSON keeps the Prism app's shape under `workout-tracker-v5`.** Data already on a
   device and every backup file must load, in this app and in the Prism build. A data model
@@ -114,8 +115,8 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   keeps changes in memory, so a newer or damaged copy survives until it is handled.
 - **`data/seed.js` stays a classic script that sets `window.WT_SEED`.** Snaptic and a release
   swap it for real data without a rebuild (`../_docs/platform/snaptic-runtime.md`); the
-  `seed-script` plugin in `vite.config.ts` injects its tag. The seed here is synthetic; the
-  author's real seed is `../_data/workout-tracker/seed.js`.
+  `classic-scripts` plugin in `vite.config.ts` injects both `webxdc.js` and `data/seed.js`. The
+  seed here is synthetic; the author's real seed is `../_data/workout-tracker/seed.js`.
 - **The Prism parity test must pass until `prism/` is deleted.** Check real data too, without
   committing it: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
 - **`change()` updaters stay pure and never throw.** React may run them later, twice in
