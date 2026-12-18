@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { PILL } from "@/components/colours";
+import { BodyweightIcon, WorkoutIcon } from "@/components/icons";
 import { levelOf } from "@/lib/levels";
 import type { Colour, Level } from "@/lib/types";
 
@@ -38,10 +39,20 @@ export function LevelPill({
   );
 }
 
-/** 🧍 bodyweight is the base load; 🏋️ weights only. */
+/** What an exercise loads, as a line icon: a standing figure for bodyweight, a dumbbell for weights. */
+export const LoadIcon = ({ bw }: { bw: boolean | undefined }) => (
+  <span aria-hidden className="inline-flex shrink-0 text-neutral-500 [&_svg]:size-4">
+    {bw ? <BodyweightIcon /> : <WorkoutIcon />}
+  </span>
+);
+
+/** Bodyweight is the base load; weights only. */
 export const BwPill = ({ bw }: { bw: boolean | undefined }) => (
   <Pill color="gray" title={bw ? "Bodyweight exercise" : "External weight only (not bodyweight)"}>
-    {bw ? "🧍 bodyweight" : "🏋️ weights"}
+    <span className="inline-flex items-center gap-1 [&_svg]:size-3.5">
+      {bw ? <BodyweightIcon /> : <WorkoutIcon />}
+      {bw ? "bodyweight" : "weights"}
+    </span>
   </Pill>
 );
 

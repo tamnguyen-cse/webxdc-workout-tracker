@@ -119,15 +119,21 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
         ))}
       </ul>
       <form className="mt-3 flex items-center gap-2" onSubmit={add}>
-        <GlassInput
-          aria-label="New level"
-          placeholder="New level"
-          maxLength={40}
-          material="tinted"
-          className="min-w-0 flex-1 bg-neutral-100 dark:bg-neutral-800"
-          value={name}
-          onValueChange={setName}
-        />
+        {/* A grey fill on the white card read as a disabled field in light theme. A white field
+            with an outline reads as one to type in; the outline sits on a wrapper because the
+            glass clears its own host's border and shadow once it draws. */}
+        <span className="flex min-w-0 flex-1 rounded-full ring-1 ring-black/15 dark:ring-white/15">
+          <GlassInput
+            aria-label="New level"
+            placeholder="Name a new level"
+            maxLength={40}
+            material="tinted"
+            className="w-full min-w-0 bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
+            inputClassName="placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
+            value={name}
+            onValueChange={setName}
+          />
+        </span>
         <GlassButton type="submit" material="tinted" className="bg-blue-600 text-white">
           Add
         </GlassButton>

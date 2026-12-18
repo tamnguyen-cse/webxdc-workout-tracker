@@ -128,3 +128,77 @@ export const ResetIcon = () => (
     <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
   </Line>
 );
+
+/* A standing figure: an exercise whose base load is the body. Weights use WorkoutIcon. */
+export const BodyweightIcon = () => (
+  <Line>
+    <circle cx="12" cy="4.5" r="2" />
+    <path d="M6 9.5h12M12 9.5v5M12 14.5l-3 6M12 14.5l3 6" />
+  </Line>
+);
+
+export const RulerIcon = () => (
+  <Line>
+    <rect x="8" y="2.5" width="8" height="19" rx="1.5" />
+    <path d="M8 6.5h3M8 10h2M8 13.5h3M8 17h2" />
+  </Line>
+);
+
+export const ScaleIcon = () => (
+  <Line>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="M8 9a5.5 5.5 0 0 1 8 0M12 9.5l1.5-2" />
+  </Line>
+);
+
+export const CakeIcon = () => (
+  <Line>
+    <path d="M4.5 20.5v-7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7M3 20.5h18" />
+    <path d="M4.5 15.5c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0M12 11.5V8M12 5.5v-.01" />
+  </Line>
+);
+
+export const GenderIcon = () => (
+  <Line>
+    <circle cx="10" cy="14" r="5" />
+    <path d="M13.5 10.5L20 4M15 4h5v5" />
+  </Line>
+);
+
+export const RangeIcon = () => (
+  <Line>
+    <path d="M3.5 12h17M7 8.5L3.5 12 7 15.5M17 8.5l3.5 3.5-3.5 3.5" />
+  </Line>
+);
+
+export const FlameIcon = () => (
+  <Line>
+    <path d="M12 21c3.6 0 6-2.4 6-5.8 0-3.7-2.8-5.7-3.8-9.7-1.9 1.4-2.7 3.4-2.7 5.2C10.3 9.7 9.4 8.6 9.2 7 7.3 8.9 6 11.6 6 14.6 6 18.4 8.4 21 12 21z" />
+  </Line>
+);
+
+export const BoltIcon = () => (
+  <Line>
+    <path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z" />
+  </Line>
+);
+
+export const TargetIcon = () => (
+  <Line>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.5" />
+  </Line>
+);
+
+export const ProteinIcon = () => (
+  <Line>
+    <path d="M12 3.5c-3.3 0-6 4.6-6 9.3C6 16.8 8.7 20.5 12 20.5s6-3.7 6-7.7c0-4.7-2.7-9.3-6-9.3z" />
+  </Line>
+);
+
+export const CheckIcon = () => (
+  <Line>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Line>
+);

@@ -2,8 +2,16 @@ import { useState } from "react";
 
 import { choose } from "@/components/ask-dialog";
 import { SWATCH } from "@/components/colours";
-import { CloseIcon, DownIcon, PlayIcon, PauseIcon, ResetIcon, UpIcon } from "@/components/icons";
-import { Pill, LevelPill, VideoLink } from "@/components/pills";
+import {
+  CheckIcon,
+  CloseIcon,
+  DownIcon,
+  PlayIcon,
+  PauseIcon,
+  ResetIcon,
+  UpIcon,
+} from "@/components/icons";
+import { LevelPill, LoadIcon, Pill, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
@@ -201,6 +209,285 @@ function SetField({
   );
 }
 
+/* The session date: a native date field, kept for its picker and its accessibility, drawn
+   under a face that shows the date as YYYY-MM-DD like every other date in the app (the native
+   field shows the device's locale format). */
+function DateField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  return (
+    <span
+      className={`${FIELD} relative inline-flex w-40 items-center tabular-nums focus-within:ring-2 focus-within:ring-blue-500`}
+    >
+      {value || <span className="text-neutral-400">Pick a date</span>}
+      <input
+        type="date"
+        aria-label="Session date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker();
+          } catch {
+            // A browser that refuses (no picker, or a sandboxed frame) keeps the field's own tap.
+          }
+        }}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </span>
+  );
+}
+
+/* The skip box: a native checkbox drawn like the app's fields, a tick on blue when set. */
+function SkipBox({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="ml-auto flex h-10 cursor-pointer items-center gap-2 text-neutral-500">
+      <span className="relative grid size-6 place-items-center">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer size-6 cursor-pointer appearance-none rounded-lg bg-neutral-100 outline-none checked:bg-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-neutral-800"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 hidden place-items-center text-white peer-checked:grid [&_svg]:size-4"
+        >
+          <CheckIcon />
+        </span>
+      </span>
+      skip
+    </label>
+  );
+}
+
+type ChipsProps = {
+  c: Cycle;
+  dayId: string | null;
+  timer: ReturnType<typeof useWorkoutTimer>["timer"];
+  onPickDay: (dayId: string) => void;
+  onMoveDay: (to: number) => void;
+};
+
+/* The cycle's days as chips. The row scrolls sideways under a fade at its end, so a chip cut
+   there reads as more to come; the move buttons stay outside it, always in reach. */
+function DayChips({ c, dayId, timer, onPickDay, onMoveDay }: ChipsProps) {
+  const at = c.days.findIndex((d) => d.id === dayId);
+  return (
+    <div className="flex items-center gap-1">
+      <div className="relative -ml-4 min-w-0 flex-1">
+        <div className="flex scroll-px-4 items-center gap-2 overflow-x-auto pr-8 pb-1 pl-4">
+          {c.days.map((d) => {
+            const on = d.id === dayId;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onPickDay(d.id)}
+                className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
+                  on
+                    ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
+                    : "bg-white dark:bg-neutral-900"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`size-2.5 rounded-full ${SWATCH[colourOf(d.color)]}`}
+                />
+                {d.name}
+                {daySession(c, d.id) && <span aria-label="logged">✓</span>}
+                {isTimerDay(timer, c.id, d.id) && <span aria-label="active timer">⏱</span>}
+              </button>
+            );
+          })}
+        </div>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-neutral-100 dark:from-neutral-950"
+        />
+      </div>
+      <button
+        type="button"
+        aria-label="Move this day left"
+        className={ICON_BTN}
+        disabled={at <= 0}
+        onClick={() => onMoveDay(at - 1)}
+      >
+        <span className="-rotate-90">
+          <UpIcon />
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label="Move this day right"
+        className={ICON_BTN}
+        disabled={at < 0 || at >= c.days.length - 1}
+        onClick={() => onMoveDay(at + 1)}
+      >
+        <span className="-rotate-90">
+          <DownIcon />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+type EntryProps = {
+  data: AppState;
+  item: Cycle["days"][number]["items"][number];
+  en: Entry;
+  slot: string;
+  ds: DayDraft;
+  first: boolean;
+  last: boolean;
+  onMove: (step: -1 | 1) => void;
+  editDay: (change: (d: DayDraft) => DayDraft) => void;
+};
+
+/* One exercise of the day: its name (wrapping to two lines, never cut early by the level pill,
+   which sits on the plan line under it), its load, sets and note. */
+function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: EntryProps) {
+  const x = exById(data, item.ex);
+  const clock = isTime(x);
+  const line = planLine(item, x);
+  return (
+    <Panel className={`flex flex-col gap-2 ${en.skip ? "opacity-60" : ""}`}>
+      <div className="flex items-center gap-1.5">
+        <LoadIcon bw={en.bw} />
+        <span className="line-clamp-2 min-w-0 flex-1 font-semibold break-words">
+          {x ? x.name : en.name || "(removed from library)"}
+          {!x && <span className="font-normal text-neutral-500"> (not in the library)</span>}
+        </span>
+        <VideoLink url={x?.video} label="▶" />
+        <button
+          type="button"
+          aria-label="Move up"
+          className={ICON_BTN}
+          disabled={first}
+          onClick={() => onMove(-1)}
+        >
+          <UpIcon />
+        </button>
+        <button
+          type="button"
+          aria-label="Move down"
+          className={ICON_BTN}
+          disabled={last}
+          onClick={() => onMove(1)}
+        >
+          <DownIcon />
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-500">
+        <LevelPill levels={data.settings.levels} level={x?.level} />
+        {line && <span>{line}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex items-center gap-2 text-neutral-500">
+          {en.bw ? "bodyweight +" : "weight"}
+          <input
+            type="number"
+            min={0}
+            step={0.5}
+            inputMode="decimal"
+            aria-label={`${en.bw ? "Added weight" : "Weight"} (kg)`}
+            placeholder="0"
+            defaultValue={en.wt ? String(en.wt) : ""}
+            key={`wt-${ds.version}`}
+            onChange={(e) => editDay((d) => setWeight(d, slot, e.target.value))}
+            className={`${FIELD} w-20`}
+          />
+          kg
+        </label>
+        <SkipBox checked={!!en.skip} onChange={(on) => editDay((d) => setSkip(d, slot, on))} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {en.sets.map((_v, i) => (
+          <SetField
+            // oxlint-disable-next-line react/no-array-index-key -- a set is its place: set 1, set 2, …
+            key={`${ds.version}-${i}`}
+            en={en}
+            i={i}
+            clock={clock}
+            bad={ds.bad[`${slot}.${i}`]}
+            onType={(text) => editDay((d) => typeSet(d, slot, i, text, clock))}
+          />
+        ))}
+        <button
+          type="button"
+          aria-label="Add set"
+          title="Add set"
+          className={ICON_BTN}
+          onClick={() => editDay((d) => addSet(d, slot))}
+        >
+          ＋
+        </button>
+        <button
+          type="button"
+          aria-label="Remove set"
+          title="Remove set"
+          className={ICON_BTN}
+          disabled={en.sets.length <= 1}
+          onClick={() => editDay((d) => removeSet(d, slot))}
+        >
+          －
+        </button>
+      </div>
+      <input
+        aria-label="Note"
+        placeholder="note…"
+        defaultValue={en.note ?? ""}
+        key={`note-${ds.version}`}
+        onChange={(e) => editDay((d) => setNote(d, slot, e.target.value))}
+        className={`${FIELD} w-full`}
+      />
+    </Panel>
+  );
+}
+
+/* Every session logged in the cycle, each with its own delete. */
+function SessionLog({
+  data,
+  c,
+  onDeleteSession,
+}: {
+  data: AppState;
+  c: Cycle;
+  onDeleteSession: (date: string, dayId: string) => void;
+}) {
+  return (
+    <>
+      <BlockHeading>Sessions in this cycle</BlockHeading>
+      <Panel className="!py-1">
+        {orderedSessions(c).map((s) => (
+          <div
+            key={`${s.dayId}-${s.date}`}
+            className="flex items-center gap-2 border-b border-black/5 py-1.5 text-sm last:border-0 dark:border-white/10"
+          >
+            <span className="min-w-0 flex-1">
+              {s.date} · {dayName(c, s.dayId)}: {volText(data, s)}
+              {durTag(s)}
+              {daySession(c, s.dayId) !== s && (
+                <span className="text-neutral-500">
+                  {" "}
+                  · earlier log of this day, kept from before
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              aria-label={`Delete the ${dayName(c, s.dayId)} session of ${s.date}`}
+              className={ICON_BTN}
+              onClick={() => onDeleteSession(s.date, s.dayId)}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        ))}
+      </Panel>
+    </>
+  );
+}
+
 type BodyProps = {
   data: AppState;
   c: Cycle;
@@ -230,7 +517,6 @@ export function SessionEditorBody({
   const t = tplById(data, c.templateId ?? "");
   const day = c.days.find((d) => d.id === draft.dayId) ?? null;
   const ds = draft.dayId ? draft.days[draft.dayId] : undefined;
-  const at = c.days.findIndex((d) => d.id === draft.dayId);
   const existing = day ? daySession(c, day.id) : undefined;
   const prev = day && !existing ? lastDayLog(data, c, day.id) : null;
   const dayId = draft.dayId;
@@ -245,12 +531,9 @@ export function SessionEditorBody({
     <div className="flex flex-col gap-3">
       <Panel>
         <Prop label="Date">
-          <input
-            type="date"
-            aria-label="Session date"
+          <DateField
             value={ds?.date ?? ""}
-            onChange={(e) => editDay((d) => ({ ...d, date: e.target.value || d.date }))}
-            className={FIELD}
+            onChange={(date) => editDay((d) => ({ ...d, date: date || d.date }))}
           />
         </Prop>
         <Prop label="Time">
@@ -260,65 +543,24 @@ export function SessionEditorBody({
         <Prop label="Created">{c.created}</Prop>
       </Panel>
 
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
-        {c.days.map((d) => {
-          const on = d.id === draft.dayId;
-          return (
-            <button
-              key={d.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onPickDay(d.id)}
-              className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
-                on
-                  ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                  : "bg-white dark:bg-neutral-900"
-              }`}
-            >
-              <span aria-hidden className={`size-2.5 rounded-full ${SWATCH[colourOf(d.color)]}`} />
-              {d.name}
-              {daySession(c, d.id) && <span aria-label="logged">✓</span>}
-              {isTimerDay(timer, c.id, d.id) && <span aria-label="active timer">⏱</span>}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-label="Move this day left"
-          className={ICON_BTN}
-          disabled={at <= 0}
-          onClick={() => onMoveDay(at - 1)}
-        >
-          <span className="-rotate-90">
-            <UpIcon />
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-label="Move this day right"
-          className={ICON_BTN}
-          disabled={at < 0 || at >= c.days.length - 1}
-          onClick={() => onMoveDay(at + 1)}
-        >
-          <span className="-rotate-90">
-            <DownIcon />
-          </span>
-        </button>
-      </div>
+      <DayChips c={c} dayId={dayId} timer={timer} onPickDay={onPickDay} onMoveDay={onMoveDay} />
 
       {day && ds && (
-        <Panel className="flex flex-wrap items-center gap-2 !py-3">
-          <Pill color={existing ? "blue" : "green"}>
-            {existing ? `Logged ${existing.date}` : "New session"}
-          </Pill>
-          <span className="min-w-0 flex-1 text-sm text-neutral-500">
+        // The note takes the panel's full width under the badge and Clear, not a narrow column.
+        <Panel className="flex flex-col gap-2 !py-3">
+          <div className="flex items-center justify-between gap-2">
+            <Pill color={existing ? "blue" : "green"}>
+              {existing ? `Logged ${existing.date}` : "New session"}
+            </Pill>
+            <GlassButton onClick={onClear}>Clear</GlassButton>
+          </div>
+          <p className="text-sm text-neutral-500">
             {existing
               ? "This day is logged once per cycle: Save overwrites it."
               : prev
                 ? `Weights from ${prev.c.name} · ${prev.s.date}.`
                 : "Nothing logged for this day before."}
-          </span>
-          <GlassButton onClick={onClear}>Clear</GlassButton>
+          </p>
         </Panel>
       )}
 
@@ -328,147 +570,23 @@ export function SessionEditorBody({
           const slot = slotOf(it);
           const en = ds.entries[slot];
           if (!en) return null;
-          const x = exById(data, it.ex);
-          const clock = isTime(x);
-          const line = planLine(it, x);
           return (
-            <Panel
+            <EntryCard
               key={`${day.id}-${slot}`}
-              className={`flex flex-col gap-2 ${en.skip ? "opacity-60" : ""}`}
-            >
-              <div className="flex items-center gap-1.5">
-                <LevelPill levels={data.settings.levels} level={x?.level} />
-                <span aria-hidden>{en.bw ? "🧍" : "🏋️"}</span>
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {x ? x.name : en.name || "(removed from library)"}
-                  {!x && (
-                    <span className="font-normal text-neutral-500"> (not in the library)</span>
-                  )}
-                </span>
-                <VideoLink url={x?.video} label="▶" />
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  className={ICON_BTN}
-                  disabled={idx === 0}
-                  onClick={() => onMoveItem(idx, idx - 1)}
-                >
-                  <UpIcon />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  className={ICON_BTN}
-                  disabled={idx === day.items.length - 1}
-                  onClick={() => onMoveItem(idx, idx + 1)}
-                >
-                  <DownIcon />
-                </button>
-              </div>
-              {line && <p className="text-sm text-neutral-500">{line}</p>}
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <label className="flex items-center gap-2 text-neutral-500">
-                  {en.bw ? "🧍 bodyweight +" : "🏋️ weight"}
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    inputMode="decimal"
-                    aria-label={`${en.bw ? "Added weight" : "Weight"} (kg)`}
-                    placeholder="0"
-                    defaultValue={en.wt ? String(en.wt) : ""}
-                    key={`wt-${ds.version}`}
-                    onChange={(e) => editDay((d) => setWeight(d, slot, e.target.value))}
-                    className={`${FIELD} w-20`}
-                  />
-                  kg
-                </label>
-                <label className="ml-auto flex h-10 items-center gap-2 text-neutral-500">
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-blue-600"
-                    checked={!!en.skip}
-                    onChange={(e) => editDay((d) => setSkip(d, slot, e.target.checked))}
-                  />
-                  skip
-                </label>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {en.sets.map((_v, i) => (
-                  <SetField
-                    // oxlint-disable-next-line react/no-array-index-key -- a set is its place: set 1, set 2, …
-                    key={`${ds.version}-${i}`}
-                    en={en}
-                    i={i}
-                    clock={clock}
-                    bad={ds.bad[`${slot}.${i}`]}
-                    onType={(text) => editDay((d) => typeSet(d, slot, i, text, clock))}
-                  />
-                ))}
-                <button
-                  type="button"
-                  aria-label="Add set"
-                  title="Add set"
-                  className={ICON_BTN}
-                  onClick={() => editDay((d) => addSet(d, slot))}
-                >
-                  ＋
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove set"
-                  title="Remove set"
-                  className={ICON_BTN}
-                  disabled={en.sets.length <= 1}
-                  onClick={() => editDay((d) => removeSet(d, slot))}
-                >
-                  －
-                </button>
-              </div>
-              <input
-                aria-label="Note"
-                placeholder="note…"
-                defaultValue={en.note ?? ""}
-                key={`note-${ds.version}`}
-                onChange={(e) => editDay((d) => setNote(d, slot, e.target.value))}
-                className={`${FIELD} w-full`}
-              />
-            </Panel>
+              data={data}
+              item={it}
+              en={en}
+              slot={slot}
+              ds={ds}
+              first={idx === 0}
+              last={idx === day.items.length - 1}
+              onMove={(step) => onMoveItem(idx, idx + step)}
+              editDay={editDay}
+            />
           );
         })}
 
-      {c.sessions.length > 0 && (
-        <>
-          <BlockHeading>Sessions in this cycle</BlockHeading>
-          <Panel className="!py-1">
-            {orderedSessions(c).map((s) => (
-              <div
-                key={`${s.dayId}-${s.date}`}
-                className="flex items-center gap-2 border-b border-black/5 py-1.5 text-sm last:border-0 dark:border-white/10"
-              >
-                <span className="min-w-0 flex-1">
-                  {s.date} · {dayName(c, s.dayId)}: {volText(data, s)}
-                  {durTag(s)}
-                  {daySession(c, s.dayId) !== s && (
-                    <span className="text-neutral-500">
-                      {" "}
-                      · earlier log of this day, kept from before
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Delete the ${dayName(c, s.dayId)} session of ${s.date}`}
-                  className={ICON_BTN}
-                  onClick={() => onDeleteSession(s.date, s.dayId)}
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-            ))}
-          </Panel>
-        </>
-      )}
+      {c.sessions.length > 0 && <SessionLog data={data} c={c} onDeleteSession={onDeleteSession} />}
     </div>
   );
 }

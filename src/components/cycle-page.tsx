@@ -1,5 +1,5 @@
 import { DayHeading } from "@/components/plan-page";
-import { Pill } from "@/components/pills";
+import { LoadIcon, Pill } from "@/components/pills";
 import { Panel, Prop } from "@/components/record-page";
 import { orderedEntries, orderedSessions } from "@/lib/cycles";
 import { entryText } from "@/lib/history";
@@ -60,9 +60,9 @@ export function CycleBody({ data, c }: { data: AppState; c: Cycle }) {
                     key={slot}
                     className={`border-b border-black/5 py-2 last:border-0 dark:border-white/10 ${en.skip ? "opacity-60" : ""}`}
                   >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0">
-                        <span aria-hidden>{itemLoad(en, x).bw ? "🧍 " : "🏋️ "}</span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <LoadIcon bw={itemLoad(en, x).bw} />
                         <span className="font-medium">{exName(data, exId, en.name)}</span>
                       </span>
                       <span className="shrink-0 text-right text-sm tabular-nums">{text}</span>

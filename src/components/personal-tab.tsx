@@ -1,6 +1,18 @@
 import { useState, type ReactNode } from "react";
 
 import { ask } from "@/components/ask-dialog";
+import {
+  BoltIcon,
+  CakeIcon,
+  FlameIcon,
+  GenderIcon,
+  ProteinIcon,
+  RangeIcon,
+  RulerIcon,
+  ScaleIcon,
+  TargetIcon,
+  WorkoutIcon,
+} from "@/components/icons";
 import { Pill } from "@/components/pills";
 import { BlockHeading, Panel, Prop, RecordPage } from "@/components/record-page";
 import {
@@ -13,12 +25,21 @@ import {
   personalDraft,
   personalResults,
   savePersonal,
+  type NumericField,
   type PersonalDraft,
 } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { GlassButton, GlassTabs, GlassInput } from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
+
+/* Line icons for the body data rows, as on every other tab; emoji drew in their own colours. */
+const FIELD_ICON: Record<NumericField, ReactNode> = {
+  height: <RulerIcon />,
+  weight: <ScaleIcon />,
+  age: <CakeIcon />,
+  freq: <WorkoutIcon />,
+};
 
 /* A calculator: its name and result, then how it is worked out. */
 function Calc({
@@ -28,15 +49,17 @@ function Calc({
   children,
 }: {
   label: string;
-  icon: string;
+  icon: ReactNode;
   desc: string;
   children: ReactNode;
 }) {
   return (
     <div className="border-b border-black/5 py-2.5 last:border-0 dark:border-white/10">
       <div className="flex items-baseline gap-3">
+        {/* Inline, not flex, so the label keeps its text baseline beside the result. */}
         <span className="w-32 shrink-0 text-sm text-neutral-500">
-          <span aria-hidden>{icon}</span> {label}
+          <span className="mr-1.5 inline-block align-[-3px] [&_svg]:size-4">{icon}</span>
+          {label}
         </span>
         <span className="min-w-0 flex-1 text-[15px]">{children}</span>
       </div>
@@ -56,7 +79,7 @@ function Calculations({ data }: { data: AppState }) {
     <Panel className="!py-1">
       <Calc
         label="BMI"
-        icon="⚖"
+        icon={<ScaleIcon />}
         desc="Body mass index = weight ÷ height² (m). Under 18.5 underweight, 18.5–24.9 normal, 25–29.9 overweight, 30+ obese. Adults only; muscle mass reads as overweight."
       >
         {r.bmi && cat ? (
@@ -70,21 +93,21 @@ function Calculations({ data }: { data: AppState }) {
       </Calc>
       <Calc
         label="Healthy range"
-        icon="↔"
+        icon={<RangeIcon />}
         desc="The weight range that gives a BMI of 18.5–24.9 at your height."
       >
         {r.range ? `${r.range[0]}–${r.range[1]} kg` : <Needs what="height" />}
       </Calc>
       <Calc
         label="BMR"
-        icon="🔥"
+        icon={<FlameIcon />}
         desc="Basal metabolic rate (Mifflin–St Jeor): energy burnt at complete rest."
       >
         {r.bmr ? `${r.bmr} kcal/day` : <Needs what="height, weight and age" />}
       </Calc>
       <Calc
         label="TDEE"
-        icon="⚡"
+        icon={<BoltIcon />}
         desc="Total daily energy expenditure = BMR × activity factor: 0 workouts/week ×1.2, 1–3 ×1.375, 4–5 ×1.55, 6–7 ×1.725, 8+ ×1.9. Eating this much keeps your weight steady."
       >
         {r.tdee && r.act ? (
@@ -95,7 +118,7 @@ function Calculations({ data }: { data: AppState }) {
       </Calc>
       <Calc
         label="Calories"
-        icon="🎯"
+        icon={<TargetIcon />}
         desc="TDEE − 500 kcal loses about 0.5 kg a week (never below BMR); TDEE + 300 kcal is a lean bulk."
       >
         {r.tdee && r.bmr ? (
@@ -106,7 +129,7 @@ function Calculations({ data }: { data: AppState }) {
       </Calc>
       <Calc
         label="Protein"
-        icon="🥩"
+        icon={<ProteinIcon />}
         desc="1.6–2.2 g per kg of body weight a day supports muscle gain from training."
       >
         {r.protein ? `${r.protein[0]}–${r.protein[1]} g/day` : <Needs what="weight" />}
@@ -127,7 +150,7 @@ function BodyDataEditor({
     <>
       <Panel>
         {PD_FIELDS.map((f) => (
-          <Prop key={f.key} label={`${f.icon} ${f.label}`}>
+          <Prop key={f.key} label={f.label} icon={FIELD_ICON[f.key]}>
             <span className="flex items-center gap-2">
               <GlassInput
                 aria-label={`${f.label} (${f.unit})`}
@@ -146,7 +169,7 @@ function BodyDataEditor({
             </span>
           </Prop>
         ))}
-        <Prop label="⚥ Gender">
+        <Prop label="Gender" icon={<GenderIcon />}>
           <GlassTabs
             aria-label="Gender"
             value={draft.gender}
@@ -213,12 +236,14 @@ export function PersonalTab({ data, change }: { data: AppState; change: Change }
         {PD_FIELDS.map((f) => {
           const v = pdNum(p, f.key);
           return (
-            <Prop key={f.key} label={`${f.icon} ${f.label}`}>
+            <Prop key={f.key} label={f.label} icon={FIELD_ICON[f.key]}>
               {v === null ? "" : `${v} ${f.unit}`}
             </Prop>
           );
         })}
-        <Prop label="⚥ Gender">{p.gender === "f" ? "Female" : "Male"}</Prop>
+        <Prop label="Gender" icon={<GenderIcon />}>
+          {p.gender === "f" ? "Female" : "Male"}
+        </Prop>
         <p className="mt-2 text-sm text-neutral-500">
           Logged in the last 4 weeks: {loggedPerWeek(data)} sessions per week.
         </p>
