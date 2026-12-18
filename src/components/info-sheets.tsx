@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PANE_GLASS } from "@/components/ask-dialog";
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { sessionCount } from "@/lib/model";
@@ -137,7 +138,7 @@ export function InfoSheets({
   useBackScreen(sheet !== null, onClose);
   return (
     <GlassDialog open={sheet !== null} onOpenChange={(open) => !open && onClose()}>
-      <GlassDialogContent>
+      <GlassDialogContent {...PANE_GLASS}>
         <GlassDialogTitle>{sheet === "help" ? "Help" : "Workout Tracker"}</GlassDialogTitle>
         {sheet === "about" && <GlassDialogDescription>{ABOUT.summary}</GlassDialogDescription>}
         <div className="min-h-0 overflow-y-auto">
