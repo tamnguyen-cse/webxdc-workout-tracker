@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
@@ -14,6 +14,7 @@ import { WorkoutTab } from "@/components/workout-tab";
 import { useShortcuts } from "@/components/use-shortcuts";
 import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
+import { defaultStatFilter } from "@/lib/analytics";
 import { pageSummary, type Page } from "@/lib/summary";
 import type { Colour } from "@/lib/types";
 import { useAppData } from "@/lib/use-app-data";
@@ -131,6 +132,97 @@ function PageHeading({
   );
 }
 
+/**
+ * Each page keeps its own window scroll position, since one window scroll serves every view.
+ * Call the returned `leave()` before any switch; the page switched to is then scrolled back to
+ * where it was left before it paints, inside a swipe's `flushSync` too.
+ */
+function usePageScroll(page: Page): () => void {
+  const shown = useRef(page);
+  const saved = useRef<Partial<Record<Page, number>>>({});
+  useLayoutEffect(() => {
+    if (shown.current === page) return;
+    shown.current = page;
+    scrollTo(0, saved.current[page] ?? 0);
+  }, [page]);
+  return useCallback(() => {
+    saved.current[shown.current] = scrollY;
+  }, []);
+}
+
+/* The dock is one wide pill floating over the page, as Instagram's: icons spread evenly, the
+   selected one on a soft grey pill. Its background is opaque, because the clear-glass lens takes
+   its tone from the first visible colour behind it: a translucent dock let the page scrolling
+   under it flip the pill between light and dark and hide the selected icon. Icons alone keep
+   all five tabs on the smallest phone; each says its name to a screen reader. */
+function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
+  return (
+    <nav
+      aria-label="Tabs"
+      className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
+    >
+      <GlassTabs
+        aria-label="Tabs"
+        size="lg"
+        className="w-full max-w-md justify-between border border-white/70 !bg-white p-1.5 shadow-lg shadow-black/10 dark:border-white/10 dark:!bg-neutral-900 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
+        highlightClassName="bg-black/[0.07] dark:bg-white/[0.12]"
+        value={value}
+        onValueChange={onPick}
+        options={TABS.map((t) => ({
+          value: t.value,
+          label: "",
+          icon: t.icon,
+          "aria-label": t.label,
+        }))}
+      />
+    </nav>
+  );
+}
+
+type ViewsProps = Omit<ReturnType<typeof useAppData>, "error"> & {
+  /** The tab on screen, or null while Settings is. */
+  tab: Tab | null;
+  cycleRequest: CycleRequest | null;
+  statFilter: StatFilter;
+  onStatFilter: (f: StatFilter) => void;
+  openSheet: (sheet: Sheet) => void;
+};
+
+/* Every view stays mounted and the others are hidden: mounting a view on each switch builds
+   its glass again while the tab lens is still travelling. */
+function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps) {
+  return (
+    <main>
+      {TABS.map((t) => (
+        <section key={t.value} hidden={tab !== t.value}>
+          <VisibleContext.Provider value={tab === t.value}>
+            {t.value === "log" ? (
+              <LogTab data={data} change={change} request={cycleRequest} />
+            ) : t.value === "workout" ? (
+              <WorkoutTab data={data} change={change} />
+            ) : t.value === "plan" ? (
+              <PlanTab data={data} change={change} />
+            ) : t.value === "personal" ? (
+              <PersonalTab data={data} change={change} />
+            ) : (
+              <AnalyticsTab data={data} filter={rest.statFilter} onFilter={rest.onStatFilter} />
+            )}
+          </VisibleContext.Provider>
+        </section>
+      ))}
+      <section hidden={tab !== null}>
+        <SettingsView
+          data={data}
+          change={change}
+          replace={replace}
+          openSheet={rest.openSheet}
+          afterDialog={afterDialog}
+        />
+      </section>
+    </main>
+  );
+}
+
 export function App() {
   const appData = useAppData();
   return (
@@ -140,25 +232,41 @@ export function App() {
   );
 }
 
-function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) {
+/**
+ * The page on screen: a tab, or Settings over it. Every switch goes through `go`, so dock taps,
+ * tab keys, swipes and jumps from another tab all keep each page's scroll. A tap switches at
+ * once, without the swipe's slide.
+ */
+function usePages() {
   const [tab, setTab] = useState<Tab>("log");
   const [settings, setSettings] = useState(false);
+  const page: Page = settings ? "settings" : tab;
+  const leave = usePageScroll(page);
+  const go = useCallback(
+    (next: Page) => {
+      leave();
+      setSettings(next === "settings");
+      if (next !== "settings") setTab(next);
+    },
+    [leave],
+  );
+  const closeSettings = useCallback(() => go(tab), [go, tab]);
+  useBackScreen(settings, closeSettings);
+  return { tab, settings, page, go, closeSettings };
+}
+
+function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) {
+  const { tab, settings, page, go, closeSettings } = usePages();
   const [sheet, setSheet] = useState<Sheet>(null);
   const glassBar = useGlassBar();
   useWarmToasts();
 
-  const closeSettings = useCallback(() => setSettings(false), []);
-  useBackScreen(settings, closeSettings);
-
-  const page: Page = settings ? "settings" : tab;
-
   const timer = useWorkoutTimer();
   const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null);
-  const [statFilter, setStatFilter] = useState<StatFilter>({ range: "2w", ex: "" });
+  const [statFilter, setStatFilter] = useState<StatFilter>(() => defaultStatFilter(data));
   const nav = useMemo<Nav>(() => {
     const openCycle = (id: string, edit?: { dayId?: string }) => {
-      setSettings(false);
-      setTab("log");
+      go("log");
       setCycleRequest({ id, edit: !!edit, dayId: edit?.dayId, at: Date.now() });
     };
     return {
@@ -167,20 +275,16 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
         if (timer.act) openCycle(timer.act.c.id, { dayId: timer.act.day.id });
       },
       openAnalytics: (ex) => {
-        setSettings(false);
-        setTab("stats");
+        go("stats");
         setStatFilter((f) => ({ ...f, ex }));
       },
     };
-  }, [timer.act]);
+  }, [timer.act, go]);
 
-  const toTab = useCallback((i: number) => {
-    setSettings(false);
-    setTab(TABS[i].value);
-  }, []);
-  const main = useRef<HTMLElement>(null);
+  const toTab = useCallback((i: number) => go(TABS[i].value), [go]);
+  const sliding = useRef<HTMLDivElement>(null);
   useTabSwipe(
-    main,
+    sliding,
     TABS.findIndex((t) => t.value === tab),
     TABS.length,
     !settings,
@@ -190,7 +294,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
   useShortcuts({
     tabs: TABS.length,
     onTab: toTab,
-    onSettings: () => setSettings(true),
+    onSettings: () => go("settings"),
     onHelp: () => setSheet("help"),
     onContinue: () => {
       if (!timer.act?.timer.since) return false;
@@ -202,85 +306,39 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
   return (
     <NavContext.Provider value={nav}>
       <div className="mx-auto min-h-dvh max-w-3xl px-4 pt-[env(safe-area-inset-top)] pb-[calc(112px+env(safe-area-inset-bottom))]">
-        <TopBar
-          glassBar={glassBar}
-          onSettings={() => setSettings(true)}
-          onTimer={nav.jumpToTimer}
-        />
+        <TopBar glassBar={glassBar} onSettings={() => go("settings")} onTimer={nav.jumpToTimer} />
 
-        <PageHeading
-          page={page}
-          summary={pageSummary(data, page, statFilter.range)}
-          // Under Snaptic's bar its own Back leaves Settings; the page draws none.
-          onBack={settings && !glassBar ? closeSettings : undefined}
-        />
-
-        {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-2xl bg-red-100 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-200"
-          >
-            Saved data could not be read, so nothing is saved until this is fixed: {error}
-          </p>
-        )}
-
-        {/* Every view stays mounted and the others are hidden: mounting a view on each switch
-          builds its glass again while the tab lens is still travelling. */}
-        <main ref={main}>
-          {TABS.map((t) => (
-            <section key={t.value} hidden={settings || tab !== t.value}>
-              <VisibleContext.Provider value={!settings && tab === t.value}>
-                {t.value === "log" ? (
-                  <LogTab data={data} change={change} request={cycleRequest} />
-                ) : t.value === "workout" ? (
-                  <WorkoutTab data={data} change={change} />
-                ) : t.value === "plan" ? (
-                  <PlanTab data={data} change={change} />
-                ) : t.value === "personal" ? (
-                  <PersonalTab data={data} change={change} />
-                ) : (
-                  <AnalyticsTab data={data} filter={statFilter} onFilter={setStatFilter} />
-                )}
-              </VisibleContext.Provider>
-            </section>
-          ))}
-          <section hidden={!settings}>
-            <SettingsView
-              data={data}
-              change={change}
-              replace={replace}
-              openSheet={setSheet}
-              afterDialog={afterDialog}
-            />
-          </section>
-        </main>
-
-        {/* The dock is one wide frosted pill floating over the page, as Instagram's: icons
-            spread evenly, the selected one on a soft grey pill. Its own frost keeps the icons
-            readable over whatever scrolls under it. Icons alone keep all five tabs on the
-            smallest phone; each says its name to a screen reader. */}
-        <nav
-          aria-label="Tabs"
-          className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
-        >
-          <GlassTabs
-            aria-label="Tabs"
-            size="lg"
-            className="w-full max-w-md justify-between border border-white/70 !bg-white/75 p-1.5 shadow-lg shadow-black/10 backdrop-blur-xl dark:border-white/10 dark:!bg-neutral-900/75 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
-            highlightClassName="bg-black/[0.07] dark:bg-white/[0.12]"
-            value={settings ? null : tab}
-            onValueChange={(next) => {
-              setSettings(false);
-              setTab(next);
-            }}
-            options={TABS.map((t) => ({
-              value: t.value,
-              label: "",
-              icon: t.icon,
-              "aria-label": t.label,
-            }))}
+        {/* A swipe slides the heading with its page, so the title never changes over the old list. */}
+        <div ref={sliding}>
+          <PageHeading
+            page={page}
+            summary={pageSummary(data, page, statFilter.range)}
+            // Under Snaptic's bar its own Back leaves Settings; the page draws none.
+            onBack={settings && !glassBar ? closeSettings : undefined}
           />
-        </nav>
+
+          {error && (
+            <p
+              role="alert"
+              className="mb-4 rounded-2xl bg-red-100 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-200"
+            >
+              Saved data could not be read, so nothing is saved until this is fixed: {error}
+            </p>
+          )}
+
+          <Views
+            data={data}
+            change={change}
+            replace={replace}
+            tab={settings ? null : tab}
+            cycleRequest={cycleRequest}
+            statFilter={statFilter}
+            onStatFilter={setStatFilter}
+            openSheet={setSheet}
+          />
+        </div>
+
+        <TabDock value={settings ? null : tab} onPick={go} />
 
         <InfoSheets sheet={sheet} onClose={() => setSheet(null)} data={data} />
         <AskDialog />

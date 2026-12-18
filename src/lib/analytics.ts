@@ -57,6 +57,62 @@ export function rangeSessions(state: AppState, key: string, now: Date = new Date
   return flatSessions(state).filter(({ s }) => s.date >= start);
 }
 
+/** The session with the latest date, or undefined when nothing is logged. */
+export function latestSession(state: AppState): Dated | undefined {
+  const flat = flatSessions(state);
+  return flat[flat.length - 1];
+}
+
+/**
+ * The shortest range that holds the latest session, so Analytics never opens on empty charts
+ * while sessions exist. A latest session older than every range gets the widest one; with
+ * nothing logged, the first.
+ */
+export function defaultRange(state: AppState, now: Date = new Date()): RangeKey {
+  const latest = latestSession(state);
+  if (!latest) return STAT_RANGES[0].key;
+  const fits = STAT_RANGES.find((r) => latest.s.date >= rangeStart(r.key, now));
+  return (fits ?? STAT_RANGES[STAT_RANGES.length - 1]).key;
+}
+
+/** The exercise with sets in the most recent session that logged any, or "" when none did. */
+export function latestExercise(state: AppState): string {
+  const flat = flatSessions(state);
+  for (let i = flat.length - 1; i >= 0; i--) {
+    const entries = Object.entries(flat[i].s.entries || {}).reverse();
+    for (const [slot, en] of entries) {
+      if (en.skip || !(en.sets || []).some((v) => String(v).trim())) continue;
+      const name = exById(state, entryEx(slot, en))?.name ?? en.name ?? "";
+      if (name) return name;
+    }
+  }
+  return "";
+}
+
+/** Where Analytics opens: the range holding the latest session and its latest exercise. */
+export const defaultStatFilter = (
+  state: AppState,
+  now: Date = new Date(),
+): { range: RangeKey; ex: string } => ({
+  range: defaultRange(state, now),
+  ex: latestExercise(state),
+});
+
+/**
+ * What an empty range says: when the latest session was, so empty charts never read as "no
+ * data at all"; null when the range has sessions or nothing is logged.
+ */
+export function emptyRangeText(
+  state: AppState,
+  key: string,
+  now: Date = new Date(),
+): string | null {
+  if (rangeSessions(state, key, now).length) return null;
+  const latest = latestSession(state);
+  if (!latest) return null;
+  return `No sessions in the ${rangeLabel(key).toLowerCase()}; the latest was on ${latest.s.date}.`;
+}
+
 /** Library names plus names logged before an exercise left the library, sorted. */
 export function exerciseNames(state: AppState): string[] {
   const names = new Set<string>();

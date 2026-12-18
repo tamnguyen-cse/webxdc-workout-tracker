@@ -1,14 +1,22 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { PHONE, TAB_SWIPE, lockDirection, swipeOffset, swipeTarget, type Lock } from "@/lib/swipe";
+import {
+  OVERLAY,
+  PHONE,
+  TAB_SWIPE,
+  anyOpenOverlay,
+  lockDirection,
+  swipeOffset,
+  swipeTarget,
+  type Lock,
+} from "@/lib/swipe";
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* A drag is not a tab swipe on fields, the dock, a page or dialog over the tab, or inside
-   anything that scrolls sideways. */
+/* A drag is not a tab swipe on fields, the dock, an open page or dialog over the tab, or
+   inside anything that scrolls sideways. */
 const SKIP = "input, select, textarea, [contenteditable], nav[aria-label=Tabs]";
-const OVERLAY = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
 function scrollsSideways(el: Element | null): boolean {
   for (; el && el !== document.body; el = el.parentElement) {
@@ -23,7 +31,7 @@ function allowed(e: TouchEvent, busy: boolean): boolean {
   if (busy || e.touches.length !== 1 || !matchMedia(PHONE).matches) return false;
   if (t.clientX < TAB_SWIPE.edge || t.clientX > innerWidth - TAB_SWIPE.edge) return false;
   const el = e.target instanceof Element ? e.target : null;
-  if (!el || el.closest(SKIP) || document.querySelector(OVERLAY)) return false;
+  if (!el || el.closest(SKIP) || anyOpenOverlay(document.querySelectorAll(OVERLAY))) return false;
   return !scrollsSideways(el);
 }
 
@@ -41,7 +49,7 @@ type Drag = {
 /**
  * Phone only: a sideways drag on the page moves it with the finger, and letting go a third of
  * the way across (or with a flick) switches to the neighbouring tab, which slides in from that
- * side. Ignored 20 px from the screen edges (iOS back gesture). With Reduced Motion the page
+ * side at the scroll position it was left at. Ignored 20 px from the screen edges (iOS back gesture). With Reduced Motion the page
  * stays put and a swipe only switches the tab.
  */
 export function useTabSwipe(
@@ -83,8 +91,8 @@ export function useTabSwipe(
             busy = false;
             return;
           }
+          // The switch restores the new tab's own scroll position while the page is off screen.
           flushSync(() => latest.current.onSwitch(to));
-          scrollTo(0, 0);
           move(dir * w, 0);
           void page.current?.offsetWidth; // lay out the new start before sliding in
           move(0, TAB_SWIPE.ms);
