@@ -87,6 +87,12 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   `className` and `--glass-tint`, as the kit's skill requires. To update it, copy the kit's
   folder again whole and record the new commit above. An edit is lost on the next copy and
   breaks the kit's promise that a copy matches its demo.
+- **Check upstream `bilalgursen/liquid-glass` fixes on future kit updates** (tracked against
+  `f938e12`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
+  `glass-layer.tsx`) should follow theme mode (`dark` | `light`) rather than flipping on
+  translucent ancestors — keep translucent backgrounds off ancestors of clear glass until fixed;
+  (2) `engine.ts` `webglcontextlost` should tear down global listeners and `MutationObserver`s
+  before resetting `engine = undefined`. Drop each item once verified fixed in the copied commit.
 - **The kit is why three TypeScript flags are off** (`noUncheckedIndexedAccess`,
   `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`): its source does not
   compile with them. Turn them back on only if the kit does. oxlint, oxfmt and prek skip the
