@@ -81,3 +81,26 @@ export function closesSheet(dy: number, maxDy: number, v: number, height: number
   const flick = dy >= SHEET_SWIPE.minFlick && dy >= maxDy - 12 && v > SHEET_SWIPE.flick;
   return far || flick;
 }
+
+/** Surfaces over the page that turn the tab swipe off while one is open. */
+export const OVERLAY = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
+
+/** What `isOpenOverlay` reads of an element; every DOM `Element` has it. */
+export type OverlayEl = {
+  closest(selectors: string): unknown;
+  checkVisibility?(): boolean;
+};
+
+/**
+ * Whether a surface matched by `OVERLAY` is really open. A closed list or popup can stay
+ * mounted, marked `hidden` or `data-closed` while its exit motion runs, and a page in a hidden
+ * tab stays mounted too; counting those would turn the swipe off with nothing on screen.
+ * `checkVisibility()` is missing before Safari 17.4, where the attributes decide alone.
+ */
+export function isOpenOverlay(el: OverlayEl): boolean {
+  if (el.closest("[hidden], [data-closed]")) return false;
+  return el.checkVisibility?.() ?? true;
+}
+
+export const anyOpenOverlay = (els: Iterable<OverlayEl>): boolean =>
+  [...els].some((el) => isOpenOverlay(el));

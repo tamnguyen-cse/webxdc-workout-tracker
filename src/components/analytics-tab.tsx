@@ -5,6 +5,7 @@ import { BlockHeading, Panel } from "@/components/record-page";
 import {
   STAT_RANGES,
   cycleTimePoints,
+  emptyRangeText,
   exerciseNames,
   fmtCompact,
   rangeSessions,
@@ -42,7 +43,9 @@ export function AnalyticsTab({
   const label = ex || "—";
   // a new exercise or range starts each chart's readout on its latest point again
   const shown = `${ex}|${filter.range}`;
-  const empty = `No logs for ${ex || "this workout"} in the selected range.`;
+  // An empty range says when the latest session was, so it never reads as no data at all.
+  const noSessions = emptyRangeText(data, filter.range);
+  const empty = noSessions ?? `No logs for ${ex || "this workout"} in the selected range.`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,7 +109,7 @@ export function AnalyticsTab({
         points={timeByDayPoints(flat)}
         fmt={fmtSecs}
         byTime
-        empty="No timed workouts in the selected range."
+        empty={noSessions ?? "No timed workouts in the selected range."}
       />
       <LineChart
         key={`${shown}|4`}
@@ -115,7 +118,7 @@ export function AnalyticsTab({
         points={cycleTimePoints(data, rangeStart(filter.range))}
         fmt={fmtSecs}
         byTime
-        empty="No timed cycles in the selected range."
+        empty={noSessions ?? "No timed cycles in the selected range."}
         maxLabels={8}
       />
 

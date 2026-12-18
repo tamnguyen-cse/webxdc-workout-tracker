@@ -1,5 +1,5 @@
 /** The one-line live summary under each page's title, as the Prism app wrote it. */
-import { rangeLabel, rangeSessions } from "@/lib/analytics";
+import { latestSession, rangeLabel, rangeSessions } from "@/lib/analytics";
 import { defaultTpl, live, sessionCount } from "@/lib/model";
 import { bmiCategory, personalResults } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
@@ -53,7 +53,10 @@ function personalSummary(s: AppState): string {
 function statsSummary(s: AppState, range: string, now: Date): string {
   const flat = rangeSessions(s, range, now);
   const label = rangeLabel(range);
-  if (!flat.length) return `${label} · no sessions`;
+  if (!flat.length) {
+    const latest = latestSession(s);
+    return `${label} · no sessions${latest ? ` · latest ${latest.s.date}` : ""}`;
+  }
   return `${label} · ${plural(flat.length, "session")} · latest ${flat[flat.length - 1].s.date}`;
 }
 
