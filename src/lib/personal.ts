@@ -11,7 +11,6 @@ export type NumericField = "height" | "weight" | "age" | "freq";
 export type FieldSpec = {
   key: NumericField;
   label: string;
-  icon: string;
   min: number;
   max: number;
   step: number;
@@ -19,10 +18,10 @@ export type FieldSpec = {
 };
 
 export const PD_FIELDS: readonly FieldSpec[] = [
-  { key: "height", label: "Height", icon: "📏", min: 100, max: 250, step: 1, unit: "cm" },
-  { key: "weight", label: "Weight", icon: "⚖", min: 25, max: 350, step: 0.1, unit: "kg" },
-  { key: "age", label: "Age", icon: "🎂", min: 15, max: 100, step: 1, unit: "years" },
-  { key: "freq", label: "Workouts/week", icon: "🏋", min: 0, max: 14, step: 1, unit: "per week" },
+  { key: "height", label: "Height", min: 100, max: 250, step: 1, unit: "cm" },
+  { key: "weight", label: "Weight", min: 25, max: 350, step: 0.1, unit: "kg" },
+  { key: "age", label: "Age", min: 15, max: 100, step: 1, unit: "years" },
+  { key: "freq", label: "Workouts/week", min: 0, max: 14, step: 1, unit: "per week" },
 ];
 
 export type Activity = { upTo: number; factor: number; label: string };

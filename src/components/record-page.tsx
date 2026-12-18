@@ -121,7 +121,9 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain outline-none"
       >
         <div
-          className={`mx-auto max-w-3xl px-4 pb-[calc(32px+env(safe-area-inset-bottom))] ${
+          // Clips the glass canvases' bleed past each control. On the scroller itself
+          // `overflow-x-hidden` still lets focus scroll it sideways (opening a picker did).
+          className={`mx-auto max-w-3xl overflow-x-clip px-4 pb-[calc(32px+env(safe-area-inset-bottom))] ${
             glassBar ? "pt-[calc(env(safe-area-inset-top)+12px)]" : "pt-2"
           }`}
         >

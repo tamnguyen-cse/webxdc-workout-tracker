@@ -1,6 +1,6 @@
 import { SWATCH } from "@/components/colours";
 import { ChoicePopover } from "@/components/choice-popover";
-import { LevelPill, VideoLink } from "@/components/pills";
+import { LevelPill, LoadIcon, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { colourOf } from "@/lib/levels";
 import { curV, exById, exCount, itemLoad, loadText } from "@/lib/model";
@@ -82,7 +82,7 @@ export function PlanBody({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <LevelPill levels={data.settings.levels} level={x?.level} />
                         <span title={x?.bw ? "Bodyweight exercise" : "External weight only"}>
-                          {x?.bw ? "🧍" : "🏋️"}
+                          <LoadIcon bw={x?.bw} />
                         </span>
                         <span className="font-medium">{x ? x.name : "(removed from library)"}</span>
                         <VideoLink url={x?.video} label="▶" />

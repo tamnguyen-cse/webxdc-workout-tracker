@@ -49,8 +49,8 @@ type Drag = {
 /**
  * Phone only: a sideways drag on the page moves it with the finger, and letting go a third of
  * the way across (or with a flick) switches to the neighbouring tab, which slides in from that
- * side at the scroll position it was left at. Ignored 20 px from the screen edges (iOS back gesture). With Reduced Motion the page
- * stays put and a swipe only switches the tab.
+ * side at the scroll position it was left at. Ignored 20 px from the screen edges (iOS back
+ * gesture). With Reduced Motion the page stays put and a swipe only switches the tab.
  */
 export function useTabSwipe(
   page: RefObject<HTMLElement | null>,

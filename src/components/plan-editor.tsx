@@ -213,8 +213,8 @@ function QuickExercise({
         value={quick.bw ? "bw" : "wt"}
         onValueChange={(v) => onQuick({ ...quick, bw: v === "bw" })}
         options={[
-          { value: "bw", label: "🧍 Bodyweight" },
-          { value: "wt", label: "🏋️ Weights" },
+          { value: "bw", label: "Bodyweight" },
+          { value: "wt", label: "Weights" },
         ]}
       />
       <label className="flex flex-col gap-1 text-xs text-neutral-500">
