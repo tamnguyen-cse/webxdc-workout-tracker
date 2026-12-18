@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { VisibleContext, useNav } from "@/components/nav";
 import { useSheetSwipe } from "@/components/use-sheet-swipe";
 import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
+import { OVER_PAGE, anyOpen } from "@/lib/over-page";
 import { isTyping, pageRoute, viewAction, type ViewAction } from "@/lib/shortcuts";
 import { BackIcon, GlassButton, TitleBar, useBackScreen, useGlassBar } from "@/ui";
 
@@ -21,10 +22,6 @@ type Props = {
   keys?: Partial<Record<Exclude<ViewAction, "continue">, () => void>>;
   children: ReactNode;
 };
-
-/* Something over the page that takes its own keys: an alert, a popover, a menu, a list. */
-const OVER_PAGE =
-  "[role=alertdialog], [role=dialog]:not([data-record-page]), [role=menu], [role=listbox]";
 
 /**
  * A record's own page over the tab: its view or its editor. A plain panel (the glass is on
@@ -53,7 +50,9 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
     if (!visible) return;
     const onKey = (event: KeyboardEvent) => {
       const { onClose: close, onSave: save, keys: on, playing: live, jump } = handlers.current;
-      const route = pageRoute(event, !!document.querySelector(OVER_PAGE), !!save);
+      // Only an open surface takes the key: a closed list still mounted would block Esc.
+      const over = anyOpen(document.querySelectorAll(OVER_PAGE));
+      const route = pageRoute(event, over, !!save);
       if (route === "ignore") return;
       if (route === "save") {
         event.preventDefault();
@@ -100,11 +99,14 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
       ) : (
         <header className="shrink-0 pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
+            {/* Tinted, so it bends nothing: clear glass here pictured the app's top bar under the
+                page, and smeared its logo behind the chevron. */}
             <GlassButton
               aria-label="Back"
               title="Back (Esc)"
               icon={<BackIcon />}
-              className="w-10 shrink-0 !px-0"
+              material="tinted"
+              className="w-10 shrink-0 bg-white !px-0 text-neutral-900 dark:bg-neutral-800 dark:text-white"
               onClick={onClose}
             />
             <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
@@ -116,7 +118,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
       <div
         ref={scroller}
         tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain outline-none"
       >
         <div
           className={`mx-auto max-w-3xl px-4 pb-[calc(32px+env(safe-area-inset-bottom))] ${
@@ -131,18 +133,39 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
   );
 }
 
+type PropProps = {
+  label: string;
+  /** A line icon before the label; the label column widens to keep "Workouts/week" on one line. */
+  icon?: ReactNode;
+  /** A control wider than the value column (a segmented control) goes under its label on a phone. */
+  stack?: boolean;
+  children?: ReactNode;
+};
+
 /** A property row: grey label on the left, value on the right, "Empty" when blank. */
-export function Prop({ label, children }: { label: string; children?: ReactNode }) {
+export function Prop({ label, icon, stack = false, children }: PropProps) {
   const empty =
     children === undefined ||
     children === null ||
     children === "" ||
     children === 0 ||
     children === false;
+  const row = stack
+    ? "flex-col items-start gap-1.5 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:py-1.5"
+    : "items-center gap-3 py-1.5";
+  // Whole class names, so Tailwind finds them.
+  const width = icon ? (stack ? "sm:w-32" : "w-32") : stack ? "sm:w-28" : "w-28";
   return (
-    <div className="flex min-h-10 items-center gap-3 border-b border-black/5 py-1.5 last:border-0 dark:border-white/10">
-      <span className="w-28 shrink-0 text-sm text-neutral-500">{label}</span>
-      <span className="min-w-0 flex-1 text-[15px]">
+    <div
+      className={`flex min-h-10 border-b border-black/5 last:border-0 dark:border-white/10 ${row}`}
+    >
+      <span
+        className={`flex shrink-0 items-center gap-1.5 text-sm text-neutral-500 [&_svg]:size-4 ${width}`}
+      >
+        {icon}
+        {label}
+      </span>
+      <span className={`min-w-0 text-[15px] ${stack ? "max-w-full sm:flex-1" : "flex-1"}`}>
         {empty ? <span className="text-neutral-400">Empty</span> : children}
       </span>
     </div>

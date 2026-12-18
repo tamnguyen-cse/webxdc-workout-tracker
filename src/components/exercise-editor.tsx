@@ -117,7 +117,7 @@ export function ExerciseEditorBody({
             onChange={(v) => onDraft((d) => ({ ...d, level: Number(v) }))}
           />
         </Prop>
-        <Prop label="Counted by">
+        <Prop label="Counted by" stack>
           <GlassTabs
             aria-label="Counted by"
             value={draft.by}
@@ -128,14 +128,14 @@ export function ExerciseEditorBody({
             ]}
           />
         </Prop>
-        <Prop label="Type">
+        <Prop label="Type" stack>
           <GlassTabs
             aria-label="Type"
             value={draft.bw ? "bw" : "wt"}
             onValueChange={(v) => onDraft((d) => ({ ...d, bw: v === "bw" }))}
             options={[
-              { value: "bw", label: "🧍 Bodyweight" },
-              { value: "wt", label: "🏋️ Weights" },
+              { value: "bw", label: "Bodyweight" },
+              { value: "wt", label: "Weights" },
             ]}
           />
         </Prop>
