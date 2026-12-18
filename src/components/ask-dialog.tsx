@@ -10,8 +10,17 @@ import {
   useBackScreen,
 } from "@/ui";
 
-/** One answer besides Cancel: a verb or two ("Delete", "Archive"). */
-export type Answer = { value: string; label: string; main?: boolean };
+/**
+ * The glass of every dialog in the app. The kit's defaults (tint 0.6, a 10 px frost, the page
+ * dimmed 30 %) left the cards and the hero behind an alert readable through its text.
+ */
+export const PANE_GLASS = { tint: 0.85, blur: 20, dim: 0.45 } as const;
+
+/**
+ * One answer besides Cancel: a verb or two ("Delete", "Archive"). `destructive` words it in red,
+ * for an answer that destroys what the user may not have set out to destroy.
+ */
+export type Answer = { value: string; label: string; main?: boolean; destructive?: boolean };
 
 /** A question before something that cannot be taken back, written as Apple writes an alert. */
 export type Choice = {
@@ -58,6 +67,12 @@ export async function ask(question: Question): Promise<boolean> {
   );
 }
 
+/** The main answer is solid even when it destroys, as the kit asks when the user chose it. */
+export function variantOf(answer: Answer): "solid" | "destructive" | "quiet" {
+  if (answer.main) return "solid";
+  return answer.destructive ? "destructive" : "quiet";
+}
+
 /** The alert `choose()` and `ask()` open. Render it once, near the root. */
 export function AskDialog() {
   const choice = useSyncExternalStore(subscribe, () => current);
@@ -66,7 +81,7 @@ export function AskDialog() {
 
   return (
     <GlassDialog alert controller={controller} onOpenChange={setOpen}>
-      <GlassDialogContent>
+      <GlassDialogContent {...PANE_GLASS}>
         <GlassDialogTitle>{choice?.title}</GlassDialogTitle>
         {choice?.description && (
           <GlassDialogDescription>{choice.description}</GlassDialogDescription>
@@ -74,7 +89,7 @@ export function AskDialog() {
         <GlassDialogFooter>
           <GlassDialogClose>Cancel</GlassDialogClose>
           {choice?.answers.map((a) => (
-            <GlassDialogClose key={a.value} value={a.value} variant={a.main ? "solid" : "quiet"}>
+            <GlassDialogClose key={a.value} value={a.value} variant={variantOf(a)}>
               {a.label}
             </GlassDialogClose>
           ))}

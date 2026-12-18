@@ -26,7 +26,7 @@ export async function confirmDelete(
       "Archive it to hide it from lists and new use while keeping its history." +
       (detail ? ` ${detail}` : ""),
     answers: [
-      { value: "delete", label: "Delete" },
+      { value: "delete", label: "Delete", destructive: true },
       { value: "archive", label: "Archive", main: true },
     ],
   });

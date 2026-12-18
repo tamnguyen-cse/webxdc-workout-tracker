@@ -23,8 +23,7 @@ import {
   GlassMenuTrigger,
 } from "@/ui";
 
-/* One flat colour per tab, the tab's tint. The clear glass on it still has colour to bend,
-   and a plain band keeps the card's figures easy to read. */
+/* One flat colour per tab, the tab's tint, framing the card and the tools. */
 const TONE = {
   blue: "bg-blue-600",
   green: "bg-emerald-600",
@@ -32,6 +31,16 @@ const TONE = {
 } as const;
 
 export type HeroTone = keyof typeof TONE;
+
+/* The card and the tools are tinted glass in the theme's own colours. Clear glass takes its tone
+   from what is behind it, so on these bands it went dark on blue and green but light on orange:
+   one theme, two looks. Tinted glass takes the colour of its own background instead. */
+const CARD = "bg-white/85 text-neutral-900 dark:bg-neutral-900/75 dark:text-white";
+const TOOL = "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white";
+/* The menu's button has no `material`: `data-glass-fill` has its glass, and the menu it opens,
+   take the button's own background, as a tinted button's does. The kit's default background
+   must lose, hence the `!`. */
+const MENU_TOOL = "!bg-white dark:!bg-neutral-800";
 
 export function TabHero({
   tone,
@@ -48,7 +57,7 @@ export function TabHero({
 }) {
   return (
     <section className={`flex flex-col gap-3 rounded-3xl p-3 sm:p-4 ${TONE[tone]}`}>
-      <GlassCard className="w-full p-4">
+      <GlassCard material="tinted" className={`w-full p-4 ${CARD}`}>
         <p className="mb-2 truncate text-xs font-semibold tracking-wide uppercase opacity-70">
           {kicker}
         </p>
@@ -105,7 +114,8 @@ export function ListTools({
           start={<SearchIcon />}
           value={search.query}
           onValueChange={search.onQuery}
-          className="min-w-0 flex-1"
+          material="tinted"
+          className={`min-w-0 flex-1 ${TOOL}`}
         />
       ) : (
         <span className="flex-1" />
@@ -113,7 +123,8 @@ export function ListTools({
       <BackMenu>
         <GlassMenuTrigger
           aria-label={shifted ? "Show and layout (changed)" : "Show and layout"}
-          className="w-12 !px-0"
+          data-glass-fill=""
+          className={`w-12 !px-0 ${MENU_TOOL}`}
         >
           <span className="relative">
             <FilterIcon />
@@ -156,7 +167,8 @@ export function ListTools({
           title={newTitle ?? `${newLabel} (N)`}
           data-key="new"
           icon={<PlusIcon />}
-          className="w-12 !px-0"
+          material="tinted"
+          className={`w-12 !px-0 ${TOOL}`}
           disabled={!onNew}
           onClick={onNew}
         />

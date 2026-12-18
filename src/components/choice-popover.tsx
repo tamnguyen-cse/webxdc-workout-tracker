@@ -7,6 +7,12 @@ import {
   GlassPopoverTrigger,
 } from "@/ui";
 
+/* The popover takes no tint of its own and showed the editor's fields through its list.
+   `data-glass-fill` paints the button's glass in its own background, and the popover it opens in
+   92 % of that colour, so the list reads over anything. The kit's default background must lose,
+   hence the `!`; the colours match the editor's other tinted fields. */
+const FILL = "!bg-neutral-100 dark:!bg-neutral-800";
+
 export type ChoiceOption = { value: string; label: ReactNode };
 
 /**
@@ -29,7 +35,11 @@ export function ChoicePopover({
   const current = options.find((o) => o.value === value) ?? options[0];
   return (
     <BackPopover>
-      <GlassPopoverTrigger aria-label={`${title}: change`} className="h-10 min-w-0 px-3 text-sm">
+      <GlassPopoverTrigger
+        aria-label={`${title}: change`}
+        data-glass-fill=""
+        className={`h-10 min-w-0 px-3 text-sm ${FILL}`}
+      >
         {current?.label}
       </GlassPopoverTrigger>
       <GlassPopoverContent>

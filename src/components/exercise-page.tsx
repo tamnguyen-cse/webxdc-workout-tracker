@@ -102,7 +102,13 @@ function Logged({
         <span>
           Logged <span className="font-normal normal-case">{plural(hist.length, "session")}</span>
         </span>
-        <GlassButton size="sm" className="normal-case" onClick={onAnalytics}>
+        {/* Tinted: a clear button's rim mirrored the "Used in" text above it upside down. */}
+        <GlassButton
+          size="sm"
+          material="tinted"
+          className="bg-white text-neutral-900 normal-case dark:bg-neutral-800 dark:text-white"
+          onClick={onAnalytics}
+        >
           View in Analytics ↗
         </GlassButton>
       </BlockHeading>
