@@ -10,7 +10,6 @@ import {
 } from "react";
 
 import { ClockIcon, PauseIcon, PlayIcon } from "@/components/icons";
-import { GlassButtonGroup, GlassButtonGroupItem } from "@/components/liquid-glass";
 import {
   activeTimer,
   clockFace,
@@ -26,6 +25,7 @@ import {
   type Timer,
 } from "@/lib/timer";
 import type { AppState } from "@/lib/types";
+import { GlassButtonGroup, GlassButtonGroupItem } from "@/ui";
 
 type WorkoutTimer = {
   timer: Timer | null;

@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-
-import { BackPopover } from "@/components/back-popups";
 import {
+  BackPopover,
   GlassPopoverClose,
   GlassPopoverContent,
   GlassPopoverTitle,
   GlassPopoverTrigger,
-} from "@/components/liquid-glass/glass-popover";
+} from "@/ui";
 
 export type ChoiceOption = { value: string; label: ReactNode };
 

@@ -1,19 +1,9 @@
-import { BackDropdownMenu } from "@/components/back-popups";
 import { useCallback, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
 import { ExerciseEditorBody, TitleField } from "@/components/exercise-editor";
 import { ExerciseBody } from "@/components/exercise-page";
-import { DotsIcon } from "@/components/icons";
-import { GlassButton } from "@/components/liquid-glass";
-import {
-  GlassDropdownMenuContent,
-  GlassDropdownMenuItem,
-  GlassDropdownMenuSeparator,
-  GlassDropdownMenuTrigger,
-} from "@/components/liquid-glass/glass-dropdown-menu";
-import { toast } from "@/components/liquid-glass/glass-toast";
 import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import { useNav } from "@/components/nav";
 import { BwPill, LevelPill, VideoLink } from "@/components/pills";
@@ -35,6 +25,16 @@ import { archiveRecord, cyclesUsing, exById, live, restoreRecord, usedIn } from 
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import type { AppState, Exercise } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
+import {
+  BackDropdownMenu,
+  DotsIcon,
+  GlassButton,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+  toast,
+} from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
 
@@ -273,7 +273,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             ) : (
               <>
                 <GlassButton onClick={() => openEditor(viewed.id, true)}>Edit</GlassButton>
-                <BackDropdownMenu over="center">
+                <BackDropdownMenu over="edge">
                   <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>

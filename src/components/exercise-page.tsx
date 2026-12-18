@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { DownIcon } from "@/components/icons";
-import { GlassButton } from "@/components/liquid-glass";
 import { BwPill, LevelPill, Pill, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { SWATCH } from "@/components/colours";
@@ -16,6 +15,7 @@ import { isTime } from "@/lib/migrations";
 import { cyclesUsing, usedIn } from "@/lib/model";
 import type { AppState, Exercise } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
+import { GlassButton } from "@/ui";
 
 const CYCLES_PER_PAGE = 5;
 

@@ -2,17 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
-import { BackPopover } from "@/components/back-popups";
 import { CloseIcon } from "@/components/icons";
-import { GlassButton } from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
-import {
-  GlassPopoverClose,
-  GlassPopoverContent,
-  GlassPopoverTitle,
-  GlassPopoverTrigger,
-} from "@/components/liquid-glass/glass-popover";
-import { toast } from "@/components/liquid-glass/glass-toast";
 import {
   COLOURS,
   addLevel,
@@ -23,6 +13,16 @@ import {
 } from "@/lib/levels";
 import type { AppState, Level } from "@/lib/types";
 import { plural } from "@/lib/units";
+import {
+  BackPopover,
+  GlassButton,
+  GlassInput,
+  GlassPopoverClose,
+  GlassPopoverContent,
+  GlassPopoverTitle,
+  GlassPopoverTrigger,
+  toast,
+} from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
 

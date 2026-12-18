@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { GlassButton } from "@/components/liquid-glass";
 import {
   WEEKDAYS,
   dayLevel,
@@ -11,6 +10,7 @@ import {
   type CalRow,
 } from "@/lib/calendar";
 import { plural, today } from "@/lib/units";
+import { GlassButton } from "@/ui";
 
 /* Workout days tinted by how busy they were, 1–3 against the month's busiest. */
 const LEVEL = [

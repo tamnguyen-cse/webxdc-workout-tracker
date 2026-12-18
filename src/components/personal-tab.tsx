@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from "react";
 
 import { ask } from "@/components/ask-dialog";
-import { GlassButton, GlassTabs } from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { Pill } from "@/components/pills";
 import { BlockHeading, Panel, Prop, RecordPage } from "@/components/record-page";
 import {
@@ -18,6 +16,7 @@ import {
   type PersonalDraft,
 } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
+import { GlassButton, GlassTabs, GlassInput } from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
 

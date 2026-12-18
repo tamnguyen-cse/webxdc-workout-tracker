@@ -1,13 +1,10 @@
 import { useContext, useEffect, useRef, type ReactNode } from "react";
 
-import { BackIcon } from "@/components/icons";
-import { GlassButton } from "@/components/liquid-glass";
 import { VisibleContext, useNav } from "@/components/nav";
-import { TitleBar } from "@/components/title-bar";
 import { useSheetSwipe } from "@/components/use-sheet-swipe";
 import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
-import { useBackScreen, useGlassBar } from "@/lib/back";
 import { isTyping, pageRoute, viewAction, type ViewAction } from "@/lib/shortcuts";
+import { BackIcon, GlassButton, TitleBar, useBackScreen, useGlassBar } from "@/ui";
 
 type Props = {
   /** Where the page sits: "Workout", "Plan / Edit v2". */

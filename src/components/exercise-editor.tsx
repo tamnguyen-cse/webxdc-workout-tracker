@@ -1,14 +1,13 @@
 import { useState } from "react";
 
 import { ChoicePopover } from "@/components/choice-popover";
-import { GlassButton, GlassTabs } from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { LevelPill, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { normaliseLink, type ExerciseDraft } from "@/lib/library";
 import { cyclesUsing, usedIn } from "@/lib/model";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
+import { GlassButton, GlassTabs, GlassInput } from "@/ui";
 
 /** The big title of an editor, which is the record's name field. */
 export const TitleField = ({

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { toast } from "@/components/liquid-glass/glass-toast";
 import { loadState, readSeed, tryChange, trySave } from "@/lib/store";
 import { upgrade } from "@/lib/migrations";
 import type { AppState } from "@/lib/types";
+import { toast } from "@/ui";
 
 declare global {
   interface Window {

@@ -1,32 +1,26 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import { ask } from "@/components/ask-dialog";
-import {
-  BackupIcon,
-  ChevronIcon,
-  EraseIcon,
-  HelpIcon,
-  RestoreIcon,
-  SavedIcon,
-} from "@/components/icons";
+import { BackupIcon, EraseIcon, HelpIcon, RestoreIcon, SavedIcon } from "@/components/icons";
 import type { Sheet } from "@/components/info-sheets";
 import { LevelList } from "@/components/level-list";
-import { GlassSlideToConfirm, GlassTabs } from "@/components/liquid-glass";
-import { toast } from "@/components/liquid-glass/glass-toast";
 import { APP_VERSION } from "@/lib/about";
 import { sessionCount } from "@/lib/model";
-import { backupName, backupText, readBackup } from "@/lib/store";
+import { backupName, backupText, readBackup, THEME_KEY } from "@/lib/store";
 import { EraseCancelled, eraseAll, eraseOutcome, fmtSize, storageUse } from "@/lib/storage-use";
 import type { AppState } from "@/lib/types";
 import { plural, today } from "@/lib/units";
-import { chooseTheme, currentTheme, type Theme } from "@/lib/theme";
-import { webxdc } from "@/lib/webxdc";
-
-const THEMES: readonly { value: Theme; label: string }[] = [
-  { value: "os", label: "OS" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
+import {
+  ChevronIcon,
+  GlassSlideToConfirm,
+  GlassTabs,
+  toast,
+  chooseTheme,
+  currentTheme,
+  type Theme,
+  THEMES,
+  webxdc,
+} from "@/ui";
 
 type Props = {
   data: AppState;
@@ -181,7 +175,7 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
             aria-label="Theme"
             value={theme}
             onValueChange={(v) => {
-              chooseTheme(v);
+              chooseTheme(v, THEME_KEY);
               setTheme(v);
             }}
             options={THEMES}

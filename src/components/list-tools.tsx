@@ -8,12 +8,8 @@ import {
 } from "react";
 
 import { CloseIcon } from "@/components/icons";
-import {
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassButtonGroupText,
-} from "@/components/liquid-glass";
 import { createViewStore, pageNumbers, type View, type ViewStore } from "@/lib/paging";
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText } from "@/ui";
 
 let views: ViewStore | null = null;
 

@@ -1,35 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
-import {
-  BackIcon,
-  GearIcon,
-  LogIcon,
-  PersonalIcon,
-  PlanIcon,
-  StatsIcon,
-  WorkoutIcon,
-} from "@/components/icons";
+import { LogIcon, PersonalIcon, PlanIcon, StatsIcon, WorkoutIcon } from "@/components/icons";
 import { InfoSheets, type Sheet } from "@/components/info-sheets";
 import { LogTab } from "@/components/log-tab";
 import { NavContext, VisibleContext, type CycleRequest, type Nav } from "@/components/nav";
-import { GlassButton, GlassTabs } from "@/components/liquid-glass";
-import { warmLean } from "@/components/liquid-glass/glass-gather";
-import { GlassToaster } from "@/components/liquid-glass/glass-toast";
 import { PersonalTab } from "@/components/personal-tab";
 import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
-import { TitleBar } from "@/components/title-bar";
 import { WorkoutTab } from "@/components/workout-tab";
 import { useShortcuts } from "@/components/use-shortcuts";
 import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
-import { useBackScreen, useGlassBar } from "@/lib/back";
 import { pageSummary, type Page } from "@/lib/summary";
 import type { Colour } from "@/lib/types";
 import { useAppData } from "@/lib/use-app-data";
+import {
+  AFTER_DIALOG_MS,
+  BackIcon,
+  GearIcon,
+  GlassButton,
+  GlassTabs,
+  GlassToaster,
+  TitleBar,
+  useBackScreen,
+  useGlassBar,
+  useWarmToasts,
+} from "@/ui";
 
 type Tab = Exclude<Page, "settings">;
 
@@ -50,25 +49,7 @@ const PAGE: Record<Page, { title: string; tint: Colour; icon: ReactNode }> = {
   settings: { title: "Settings", tint: "gray", icon: <GearIcon /> },
 };
 
-/* The dialog's pane takes 150 ms to go; a toast that arrives meanwhile draws the page in while
-   the pane is still on it, so the two motions share frames. */
-const AFTER_DIALOG_MS = 200;
 const afterDialog = (show: () => void) => void setTimeout(show, AFTER_DIALOG_MS);
-
-/* A toast's first arrival makes the page lean's WebGL context, program and first picture of
-   the page, mid-motion. Made once while the app is idle, the first toast is as smooth as the
-   rest. Toasts stand at the top right. Safari has no requestIdleCallback. */
-function useWarmToasts() {
-  useEffect(() => {
-    const warm = () => warmLean({ x: innerWidth - 120, y: 48 });
-    if ("requestIdleCallback" in window) {
-      const id = requestIdleCallback(warm, { timeout: 2000 });
-      return () => cancelIdleCallback(id);
-    }
-    const id = setTimeout(warm, 800);
-    return () => clearTimeout(id);
-  }, []);
-}
 
 function TopBar({
   glassBar,

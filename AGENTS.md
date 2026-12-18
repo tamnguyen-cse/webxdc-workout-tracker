@@ -13,8 +13,15 @@ and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout tim
 5 Personal and Analytics, shortcuts, swipes (done); 6 verify on devices, then delete `prism/` and
 `src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
 
-Template: sync-app-style liquid-glass 2026-12-10 (the `sync-app-style` skill's liquid-glass
-look; `references/liquid-glass.md` in that skill lists what the template holds).
+## Style
+
+- style: liquid-glass
+- library: bilalgursen/liquid-glass@f938e12
+- stamp: 2026-12-18
+
+The `sync-app-style` skill's liquid-glass style (`styles/liquid-glass/` there): the kit in
+`src/components/liquid-glass/`, the house adapter in `src/ui/`. To update, run that skill's
+`style_status.py workout-tracker` and follow its `styles/README.md` §5.
 
 Global standards live in `~/.claude/CLAUDE.md`; under another harness, adopt the shared tier in
 `~/Workspace/ai-harness` with its `init-harness` skill. This file overrides only where needed.
@@ -57,11 +64,11 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/nav.tsx` | Open a cycle or Analytics from another tab; which tab is on screen |
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
 | `src/components/tab-hero.tsx` | The top of a list tab: flat-colour band, glass summary card, tools row (search, Show and layout menu, +) |
-| `src/components/back-popups.tsx` | `BackPopover`, `BackDropdownMenu`, `BackMenu`: the kit's popups registered with Back |
 | `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
-| `src/components/icons.tsx`, `colours.ts` | Line icons; the ten value-list colours as classes |
-| `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at `f938e12` |
+| `src/components/icons.tsx`, `colours.ts` | The app's own line icons (drawn with `Line` from `@/ui`); the ten value-list colours as classes |
+| `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at the Style block's pin |
+| `src/ui/` | The house adapter (`@/ui`), copied verbatim from the skill: Back, the `Back*` popups, `TitleBar`, theme, `webxdc()`, tempo, toast warm-up, shared icons, and every kit component app code uses |
 | `src/lib/types.ts` | The stored data model (the Prism app's JSON shape) |
 | `src/lib/migrations.ts` | One-time upgrades chained in `upgrade()`, slot keys |
 | `src/lib/store.ts` | Load (saved copy or seed), save, backup parse |
@@ -70,9 +77,6 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/lib/levels.ts`, `personal.ts`, `analytics.ts`, `units.ts` | Levels, calculators, chart data, formatting |
 | `src/lib/prism-parity.test.ts` | Runs `prism/js/` beside the port on the same data; must agree |
 | `src/lib/use-app-data.ts` | React state over localStorage, saving on every change |
-| `src/lib/back.ts`, `webxdc.ts` | Snaptic's title bar (`useGlassBar`) and Back button; the messenger API used |
-| `src/components/title-bar.tsx` | The app's row inside Snaptic's minimal bar, over a soft fade |
-| `src/lib/theme.ts` | OS / Light / Dark, per device under `workout-tracker-theme` |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
 | `src/lib/calendar.ts`, `shortcuts.ts`, `swipe.ts` | The calendar's month grid; which action a key asks for and the Help list; swipe thresholds |
@@ -83,10 +87,15 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 
 ## Domain invariants — do not violate
 
-- **Never edit `src/components/liquid-glass/`.** Customise the glass only through props,
-  `className` and `--glass-tint`, as the kit's skill requires. To update it, copy the kit's
-  folder again whole and record the new commit above. An edit is lost on the next copy and
-  breaks the kit's promise that a copy matches its demo.
+- **Never edit `src/components/liquid-glass/` or `src/ui/`.** Customise the glass only through
+  props, `className` and `--glass-tint`, as the kit's skill requires. Both folders are copied
+  whole from the skill when the Style block moves; an edit is lost on the next copy, so a
+  change the app needs goes into the skill's adapter with a changelog entry.
+- **App code imports glass only from `@/ui`**, never `@/components/liquid-glass*`; the
+  `no-restricted-imports` rule refuses it outside `src/ui/`. The adapter is the one place a kit
+  update is absorbed, so a direct import is code the next kit update breaks app by app.
+  `src/components/tab-hero.tsx` keeps the app's own `TabHero` / `ListTools` (Archive shelf and
+  layout in the menu), built from `@/ui` parts.
 - **Check upstream `bilalgursen/liquid-glass` fixes on future kit updates** (tracked against
   `f938e12`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
   `glass-layer.tsx`) should follow theme mode (`dark` | `light`) rather than flipping on
@@ -134,17 +143,17 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 - **Every screen a user can leave registers with `useBackScreen`** (Settings, each dialog,
   record page, popover and menu). Snaptic's Back button replaces Close only while one is open
   and leaves the one opened last; a screen that skips it makes Back close the whole app
-  mid-task. Popovers and menus come from `back-popups.tsx`, never straight from the kit.
+  mid-task. Popovers and menus come from `@/ui`'s `Back*` wrappers, never straight from the kit.
   `GlassSelect` has no `open` prop, so its list is the one exception.
 - **Under Snaptic's minimal bar the app draws no Back and no band** (`useGlassBar()`).
   Snaptic's own Back leaves Settings and record pages; the title, the timer, Settings and a
   page's actions sit in the bar's row through `TitleBar`, 64 px clear of each end, over a
   soft fade the app draws. The bar is asked for `edge: "none"`: Snaptic's own `soft` edge
   would fade the app's buttons in that row too.
-- **Theme is a per-device choice outside the data** (`workout-tracker-theme`, the Prism
+- **Theme is a per-device choice outside the data** (`THEME_KEY`, `workout-tracker-theme`, the Prism
   build's key, so a choice made there carries over). `src/index.html` applies it before first
   paint; `dark:` follows `data-theme` through the `@custom-variant` in `styles.css`.
-- **Lists open at the quick tempo** (`setGlassTempo("quick")` in `main.tsx`). The default
+- **Lists open at the quick tempo** (`startGlass()` in `main.tsx`). The default
   stretch takes about half a second and drags on a long list such as Analytics' exercises.
 - **Erasing everything takes the slide and then an alert.** The slide's `onConfirm` asks
   with `ask()` and throws on Cancel, so the thumb springs back and nothing is erased.

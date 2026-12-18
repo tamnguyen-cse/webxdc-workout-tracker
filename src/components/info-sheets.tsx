@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
 
+import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
+import { SHORTCUTS } from "@/lib/shortcuts";
+import { sessionCount } from "@/lib/model";
+import { STORAGE_KEY } from "@/lib/store";
+import { fmtSize, storageUse } from "@/lib/storage-use";
+import type { AppState } from "@/lib/types";
+import { plural } from "@/lib/units";
 import {
   GlassDialog,
   GlassDialogClose,
@@ -7,16 +14,9 @@ import {
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
-} from "@/components/liquid-glass/glass-dialog";
-import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
-import { useBackScreen } from "@/lib/back";
-import { SHORTCUTS } from "@/lib/shortcuts";
-import { sessionCount } from "@/lib/model";
-import { STORAGE_KEY } from "@/lib/store";
-import { fmtSize, storageUse } from "@/lib/storage-use";
-import type { AppState } from "@/lib/types";
-import { plural } from "@/lib/units";
-import { webxdc } from "@/lib/webxdc";
+  useBackScreen,
+  webxdc,
+} from "@/ui";
 
 export type Sheet = "about" | "help" | null;
 

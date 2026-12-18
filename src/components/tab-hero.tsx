@@ -5,11 +5,15 @@
  */
 import type { ReactNode } from "react";
 
-import { BackMenu } from "@/components/back-popups";
-import { FilterIcon, PlusIcon, SearchIcon } from "@/components/icons";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { VIEWS, type View } from "@/lib/paging";
 import {
+  BackMenu,
+  FilterIcon,
+  PlusIcon,
+  SearchIcon,
+  GlassButton,
+  GlassCard,
+  GlassInput,
   GlassMenuContent,
   GlassMenuGroup,
   GlassMenuLabel,
@@ -17,8 +21,7 @@ import {
   GlassMenuRadioItem,
   GlassMenuSeparator,
   GlassMenuTrigger,
-} from "@/components/liquid-glass/glass-menu";
-import { VIEWS, type View } from "@/lib/paging";
+} from "@/ui";
 
 /* One flat colour per tab, the tab's tint. The clear glass on it still has colour to bend,
    and a plain band keeps the card's figures easy to read. */

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import { webxdc } from "@/lib/webxdc";
+import { webxdc } from "@/ui/webxdc";
 
 const screens: (() => void)[] = [];
 let shown = false;

@@ -12,7 +12,7 @@ import {
 } from "@/components/liquid-glass/glass-dropdown-menu";
 import { GlassMenu, type GlassMenuProps } from "@/components/liquid-glass/glass-menu";
 import { GlassPopover, type GlassPopoverProps } from "@/components/liquid-glass/glass-popover";
-import { useBackScreen } from "@/lib/back";
+import { useBackScreen } from "@/ui/back";
 
 function useBackOpen(): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(false);

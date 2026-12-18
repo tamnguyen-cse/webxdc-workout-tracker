@@ -29,7 +29,18 @@
       }
     ],
     "unicorn/no-array-sort": "off",
-    "unicorn/no-array-reverse": "off"
+    "unicorn/no-array-reverse": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@/components/liquid-glass", "@/components/liquid-glass/*"],
+            "message": "Import glass from \"@/ui\", the house layer over the kit (AGENTS.md, Domain invariants)."
+          }
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     "dist/",
@@ -39,5 +50,13 @@
     "/index.html",
     "/script.js",
     "/style.css"
+  ],
+  "overrides": [
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
   ]
 }

@@ -1,6 +1,5 @@
 import { HistoryCalendar } from "@/components/history-calendar";
 import { LineChart } from "@/components/line-chart";
-import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { useNav } from "@/components/nav";
 import { BlockHeading, Panel } from "@/components/record-page";
 import {
@@ -19,6 +18,7 @@ import { sessionDays } from "@/lib/calendar";
 import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { fmtSecs } from "@/lib/units";
+import { GlassSelect } from "@/ui";
 
 /** The Analytics tab's filters, kept by the shell so another tab can pick an exercise. */
 export type StatFilter = { range: RangeKey; ex: string };

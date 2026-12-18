@@ -1,18 +1,9 @@
-import { BackDropdownMenu } from "@/components/back-popups";
 import { useCallback, useState } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { confirmDelete } from "@/components/confirm-delete";
 import { TitleField } from "@/components/exercise-editor";
-import { DotsIcon, StarIcon } from "@/components/icons";
-import { GlassButton } from "@/components/liquid-glass";
-import {
-  GlassDropdownMenuContent,
-  GlassDropdownMenuItem,
-  GlassDropdownMenuSeparator,
-  GlassDropdownMenuTrigger,
-} from "@/components/liquid-glass/glass-dropdown-menu";
-import { toast } from "@/components/liquid-glass/glass-toast";
+import { StarIcon } from "@/components/icons";
 import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import { PlanEditorBody } from "@/components/plan-editor";
 import { PlanBody } from "@/components/plan-page";
@@ -52,6 +43,16 @@ import {
 } from "@/lib/plans";
 import type { AppState, Template } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
+import {
+  BackDropdownMenu,
+  DotsIcon,
+  GlassButton,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+  toast,
+} from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
 
@@ -343,7 +344,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                 <GlassButton onClick={() => openEditor(viewed, screen.ver, false, true)}>
                   Edit
                 </GlassButton>
-                <BackDropdownMenu over="center">
+                <BackDropdownMenu over="edge">
                   <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>

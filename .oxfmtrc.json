@@ -13,6 +13,7 @@
     "node_modules/",
     "prism/",
     "src/components/liquid-glass/",
+    "src/ui/",
     "/index.html",
     "/script.js",
     "/style.css",

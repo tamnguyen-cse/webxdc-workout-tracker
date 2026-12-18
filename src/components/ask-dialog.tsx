@@ -1,5 +1,4 @@
 import { useState, useSyncExternalStore } from "react";
-
 import {
   GlassDialog,
   GlassDialogClose,
@@ -8,8 +7,8 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
   createAlertDialogController,
-} from "@/components/liquid-glass/glass-dialog";
-import { useBackScreen } from "@/lib/back";
+  useBackScreen,
+} from "@/ui";
 
 /** One answer besides Cancel: a verb or two ("Delete", "Archive"). */
 export type Answer = { value: string; label: string; main?: boolean };

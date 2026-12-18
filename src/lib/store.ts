@@ -10,13 +10,10 @@ import type { AppState, Personal } from "@/lib/types";
 export const STORAGE_KEY = "workout-tracker-v5";
 /** The workout timer's own key: the running clock lives outside the data. */
 export const TIMERS_KEY = "workout-tracker-timers";
+/** The theme, per device and outside the data; the Prism build used the same key. */
+export const THEME_KEY = "workout-tracker-theme";
 /** Every key Erase everything clears, with the Prism build's gallery and theme keys. */
-export const APP_KEYS = [
-  STORAGE_KEY,
-  TIMERS_KEY,
-  "workout-tracker-cols",
-  "workout-tracker-theme",
-] as const;
+export const APP_KEYS = [STORAGE_KEY, TIMERS_KEY, "workout-tracker-cols", THEME_KEY] as const;
 
 type Shaped = { templates: unknown[]; cycles: unknown[]; personal?: Personal };
 
