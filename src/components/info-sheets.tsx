@@ -29,7 +29,8 @@ const Heading = ({ children }: { children: ReactNode }) => (
 
 function savedSize(): string {
   try {
-    return fmtSize(storageUse(localStorage).app);
+    const use = storageUse(localStorage);
+    return use.saved ? fmtSize(use.app) : "not saved yet";
   } catch (error) {
     console.warn("Storage size unavailable:", error);
     return "unavailable";
