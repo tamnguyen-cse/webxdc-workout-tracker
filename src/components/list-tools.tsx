@@ -83,7 +83,11 @@ export function Pager({
   if (pages < 2) return null;
   return (
     <nav aria-label={label} className="mt-4 flex justify-center">
-      <GlassButtonGroup aria-label={label}>
+      {/* Tinted glass shows the kit's white unless it has a background of its own. */}
+      <GlassButtonGroup
+        aria-label={label}
+        className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
+      >
         <GlassButtonGroupItem
           data-key="prev"
           title="Previous page (←)"

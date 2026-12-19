@@ -11,6 +11,7 @@ import { PersonalTab } from "@/components/personal-tab";
 import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
 import { WorkoutTab } from "@/components/workout-tab";
+import { useKeyboardReset } from "@/components/use-keyboard-reset";
 import { useShortcuts } from "@/components/use-shortcuts";
 import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
@@ -134,10 +135,11 @@ function PageHeading({
 
 /**
  * Each page keeps its own window scroll position, since one window scroll serves every view.
- * Call the returned `leave()` before any switch; the page switched to is then scrolled back to
- * where it was left before it paints, inside a swipe's `flushSync` too.
+ * Call `leave()` before any switch; the page switched to is then scrolled back to where it was
+ * left before it paints, inside a swipe's `flushSync` too. `savedOf` tells a swipe where to
+ * show a neighbour.
  */
-function usePageScroll(page: Page): () => void {
+function usePageScroll(page: Page) {
   const shown = useRef(page);
   const saved = useRef<Partial<Record<Page, number>>>({});
   useLayoutEffect(() => {
@@ -145,16 +147,21 @@ function usePageScroll(page: Page): () => void {
     shown.current = page;
     scrollTo(0, saved.current[page] ?? 0);
   }, [page]);
-  return useCallback(() => {
+  const leave = useCallback(() => {
     saved.current[shown.current] = scrollY;
   }, []);
+  const savedOf = useCallback((p: Page) => saved.current[p] ?? 0, []);
+  return { leave, savedOf };
 }
 
 /* The dock is one wide pill floating over the page, as Instagram's: icons spread evenly, the
    selected one on a soft grey pill. Its background is opaque, because the clear-glass lens takes
    its tone from the first visible colour behind it: a translucent dock let the page scrolling
-   under it flip the pill between light and dark and hide the selected icon. Icons alone keep
-   all five tabs on the smallest phone; each says its name to a screen reader. */
+   under it flip the pill between light and dark and hide the selected icon. The selected pill
+   is opaque too: the moving lens takes the pill's colour without its alpha, so a 12 % white
+   pill travelled as solid white. Its two greys are what 7 % black on white and 12 % white on
+   neutral-900 look like. Icons alone keep all five tabs on the smallest phone; each says its
+   name to a screen reader. */
 function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
   return (
     <nav
@@ -165,7 +172,7 @@ function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => v
         aria-label="Tabs"
         size="lg"
         className="w-full max-w-md justify-between border border-white/70 !bg-white p-1.5 shadow-lg shadow-black/10 dark:border-white/10 dark:!bg-neutral-900 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
-        highlightClassName="bg-black/[0.07] dark:bg-white/[0.12]"
+        highlightClassName="bg-[#ededed] dark:bg-[#333333]"
         value={value}
         onValueChange={onPick}
         options={TABS.map((t) => ({
@@ -186,15 +193,21 @@ type ViewsProps = Omit<ReturnType<typeof useAppData>, "error"> & {
   statFilter: StatFilter;
   onStatFilter: (f: StatFilter) => void;
   openSheet: (sheet: Sheet) => void;
+  /** Settings' Back, drawn in the page only outside Snaptic's bar. */
+  onSettingsBack: (() => void) | undefined;
 };
 
 /* Every view stays mounted and the others are hidden: mounting a view on each switch builds
-   its glass again while the tab lens is still travelling. */
+   its glass again while the tab lens is still travelling. Each section carries its own
+   heading, so a swipe shows a neighbouring tab whole beside the page (`swipe-stage.ts`), and
+   `main` is positioned for it. */
 function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps) {
+  const range = rest.statFilter.range;
   return (
-    <main>
+    <main className="relative">
       {TABS.map((t) => (
         <section key={t.value} hidden={tab !== t.value}>
+          <PageHeading page={t.value} summary={pageSummary(data, t.value, range)} />
           <VisibleContext.Provider value={tab === t.value}>
             {t.value === "log" ? (
               <LogTab data={data} change={change} request={cycleRequest} />
@@ -211,6 +224,11 @@ function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps
         </section>
       ))}
       <section hidden={tab !== null}>
+        <PageHeading
+          page="settings"
+          summary={pageSummary(data, "settings", range)}
+          onBack={rest.onSettingsBack}
+        />
         <SettingsView
           data={data}
           change={change}
@@ -241,7 +259,7 @@ function usePages() {
   const [tab, setTab] = useState<Tab>("log");
   const [settings, setSettings] = useState(false);
   const page: Page = settings ? "settings" : tab;
-  const leave = usePageScroll(page);
+  const { leave, savedOf } = usePageScroll(page);
   const go = useCallback(
     (next: Page) => {
       leave();
@@ -252,14 +270,15 @@ function usePages() {
   );
   const closeSettings = useCallback(() => go(tab), [go, tab]);
   useBackScreen(settings, closeSettings);
-  return { tab, settings, page, go, closeSettings };
+  return { tab, settings, go, closeSettings, savedOf };
 }
 
 function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) {
-  const { tab, settings, page, go, closeSettings } = usePages();
+  const { tab, settings, go, closeSettings, savedOf } = usePages();
   const [sheet, setSheet] = useState<Sheet>(null);
   const glassBar = useGlassBar();
   useWarmToasts();
+  useKeyboardReset();
 
   const timer = useWorkoutTimer();
   const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null);
@@ -282,6 +301,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
   }, [timer.act, go]);
 
   const toTab = useCallback((i: number) => go(TABS[i].value), [go]);
+  const tabScroll = useCallback((i: number) => savedOf(TABS[i].value), [savedOf]);
   const sliding = useRef<HTMLDivElement>(null);
   useTabSwipe(
     sliding,
@@ -289,6 +309,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
     TABS.length,
     !settings,
     toTab,
+    tabScroll,
   );
 
   useShortcuts({
@@ -305,18 +326,13 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
 
   return (
     <NavContext.Provider value={nav}>
-      <div className="mx-auto min-h-dvh max-w-3xl px-4 pt-[env(safe-area-inset-top)] pb-[calc(112px+env(safe-area-inset-bottom))]">
+      {/* Clipped sideways: a swipe's neighbours sit beside the page, and any width past the
+          screen made the phone widen the layout, which dropped the fixed dock off screen. */}
+      <div className="mx-auto min-h-dvh max-w-3xl overflow-x-clip px-4 pt-[env(safe-area-inset-top)] pb-[calc(112px+env(safe-area-inset-bottom))]">
         <TopBar glassBar={glassBar} onSettings={() => go("settings")} onTimer={nav.jumpToTimer} />
 
-        {/* A swipe slides the heading with its page, so the title never changes over the old list. */}
+        {/* A swipe slides this whole block: each page's heading slides with its page. */}
         <div ref={sliding}>
-          <PageHeading
-            page={page}
-            summary={pageSummary(data, page, statFilter.range)}
-            // Under Snaptic's bar its own Back leaves Settings; the page draws none.
-            onBack={settings && !glassBar ? closeSettings : undefined}
-          />
-
           {error && (
             <p
               role="alert"
@@ -335,6 +351,8 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
             statFilter={statFilter}
             onStatFilter={setStatFilter}
             openSheet={setSheet}
+            // Under Snaptic's bar its own Back leaves Settings; the page draws none.
+            onSettingsBack={glassBar ? undefined : closeSettings}
           />
         </div>
 

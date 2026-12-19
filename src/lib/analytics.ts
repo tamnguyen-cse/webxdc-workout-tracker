@@ -63,15 +63,19 @@ export function latestSession(state: AppState): Dated | undefined {
   return flat[flat.length - 1];
 }
 
+/** Where Analytics opens unless the latest session is older: the last 3 months. */
+export const DEFAULT_RANGE: RangeKey = "3m";
+
 /**
- * The shortest range that holds the latest session, so Analytics never opens on empty charts
- * while sessions exist. A latest session older than every range gets the widest one; with
- * nothing logged, the first.
+ * The last 3 months, or the shortest longer range that holds the latest session, so Analytics
+ * never opens on empty charts while sessions exist. A latest session older than every range
+ * gets the widest one; with nothing logged, the last 3 months.
  */
 export function defaultRange(state: AppState, now: Date = new Date()): RangeKey {
   const latest = latestSession(state);
-  if (!latest) return STAT_RANGES[0].key;
-  const fits = STAT_RANGES.find((r) => latest.s.date >= rangeStart(r.key, now));
+  if (!latest) return DEFAULT_RANGE;
+  const from = STAT_RANGES.findIndex((r) => r.key === DEFAULT_RANGE);
+  const fits = STAT_RANGES.slice(from).find((r) => latest.s.date >= rangeStart(r.key, now));
   return (fits ?? STAT_RANGES[STAT_RANGES.length - 1]).key;
 }
 

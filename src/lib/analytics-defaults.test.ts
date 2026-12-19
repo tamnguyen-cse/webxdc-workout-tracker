@@ -35,30 +35,35 @@ function stateWith(sessions: Session[], cycles = 1): AppState {
 }
 
 describe("where Analytics opens", () => {
-  it("opens on the first range and no exercise when nothing is stored", () => {
+  it("opens on the last 3 months and no exercise when nothing is stored", () => {
     const empty = { ...upgrade({}), cycles: [] };
-    expect(defaultStatFilter(empty, NOW)).toEqual({ range: STAT_RANGES[0].key, ex: "" });
+    expect(defaultStatFilter(empty, NOW)).toEqual({ range: "3m", ex: "" });
     expect(emptyRangeText(empty, "2w", NOW)).toBeNull();
   });
 
-  it("opens on the first range when cycles exist but no session is logged", () => {
+  it("opens on the last 3 months when cycles exist but no session is logged", () => {
     const s = stateWith([], 2);
-    expect(defaultRange(s, NOW)).toBe("2w");
+    expect(defaultRange(s, NOW)).toBe("3m");
     expect(latestExercise(s)).toBe("");
   });
 
-  it("keeps the last 2 weeks when the latest session is inside them", () => {
+  it("opens on the last 3 months even when the latest session is days old", () => {
     const s = stateWith([
       session("2026-09-01", { a: entry("Dip", [8]) }),
       session("2026-12-10", { b: entry("Pull-up", [5, 5]) }),
     ]);
-    expect(defaultStatFilter(s, NOW)).toEqual({ range: "2w", ex: "Pull-up" });
+    expect(defaultStatFilter(s, NOW)).toEqual({ range: "3m", ex: "Pull-up" });
     expect(emptyRangeText(s, "2w", NOW)).toBeNull();
   });
 
-  it("picks the shortest range that holds a session two months old", () => {
+  it("keeps the last 3 months for a session two months old", () => {
     const s = stateWith([session("2026-10-15", { a: entry("Dip", [8]) })]);
     expect(defaultRange(s, NOW)).toBe("3m");
+  });
+
+  it("widens to the shortest longer range that holds a session four months old", () => {
+    const s = stateWith([session("2026-08-10", { a: entry("Dip", [8]) })]);
+    expect(defaultRange(s, NOW)).toBe("6m");
   });
 
   it("falls back to the widest range when the latest session is older than all of them", () => {

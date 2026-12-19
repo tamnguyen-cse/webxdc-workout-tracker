@@ -42,7 +42,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
   useSheetSwipe(root, scroller, visible && !onSave, onClose);
   // Only the page on screen holds the lock: one left open in a hidden tab must not freeze the
   // tab the user switched to.
-  useEffect(() => (visible ? lockPage(document.documentElement) : undefined), [visible]);
+  useEffect(() => (visible ? lockPage(document.documentElement, scrollY) : undefined), [visible]);
 
   const handlers = useRef({ onClose, onSave, keys, playing, jump: nav.jumpToTimer });
   useEffect(() => {

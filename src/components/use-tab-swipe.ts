@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { closeStage, openStage, type Stage } from "@/components/swipe-stage";
 import {
   OVERLAY,
   PHONE,
@@ -44,13 +45,16 @@ type Drag = {
   v: number;
   lastX: number;
   lastAt: number;
+  /** The neighbours shown beside the page, once the drag goes sideways. */
+  stage?: Stage;
 };
 
 /**
- * Phone only: a sideways drag on the page moves it with the finger, and letting go a third of
- * the way across (or with a flick) switches to the neighbouring tab, which slides in from that
- * side at the scroll position it was left at. Ignored 20 px from the screen edges (iOS back
- * gesture). With Reduced Motion the page stays put and a swipe only switches the tab.
+ * Phone only: a sideways drag moves the page with the finger, the neighbouring tab beside it
+ * at the scroll it was left at (`scrollOf`), and letting go a third of the way across (or with
+ * a flick) lands on that tab. `page` holds a `main` with one `section` per tab. Ignored 20 px
+ * from the screen edges (iOS back gesture). With Reduced Motion the page stays put and a swipe
+ * only switches the tab.
  */
 export function useTabSwipe(
   page: RefObject<HTMLElement | null>,
@@ -58,10 +62,11 @@ export function useTabSwipe(
   tabs: number,
   enabled: boolean,
   onSwitch: (index: number) => void,
+  scrollOf: (index: number) => number,
 ): void {
-  const latest = useRef({ tab, tabs, enabled, onSwitch });
+  const latest = useRef({ tab, tabs, enabled, onSwitch, scrollOf });
   useEffect(() => {
-    latest.current = { tab, tabs, enabled, onSwitch };
+    latest.current = { tab, tabs, enabled, onSwitch, scrollOf };
   });
 
   useEffect(() => {
@@ -74,35 +79,33 @@ export function useTabSwipe(
       el.style.transform = x ? `translateX(${x}px)` : "";
     };
 
+    const stageFor = (d: Drag): Stage | undefined => {
+      const main = page.current?.querySelector<HTMLElement>(":scope > main");
+      if (!main || reducedMotion() || d.stage) return d.stage;
+      const { tab: at, tabs: n, scrollOf: of } = latest.current;
+      return openStage(main, at, n, of);
+    };
+
+    /* Slides to the tab chosen (or back), then switches in the same task as the stage closes,
+       so the live page and the neighbour shown for the drag never appear apart. */
     const land = (d: Drag, to: number) => {
-      const { tab: from } = latest.current;
-      const w = page.current?.clientWidth || innerWidth;
-      if (reducedMotion()) {
-        if (to !== from) latest.current.onSwitch(to);
+      const { tab: from, onSwitch: change } = latest.current;
+      const stage = d.stage;
+      if (!stage) {
+        if (to !== from) change(to);
         return;
       }
       busy = true;
-      const dir = to > from ? 1 : to < from ? -1 : 0;
-      move(-dir * w, TAB_SWIPE.ms);
-      setTimeout(
-        () => {
-          if (!dir) {
-            move(0, 0);
-            busy = false;
-            return;
-          }
-          // The switch restores the new tab's own scroll position while the page is off screen.
-          flushSync(() => latest.current.onSwitch(to));
-          move(dir * w, 0);
-          void page.current?.offsetWidth; // lay out the new start before sliding in
-          move(0, TAB_SWIPE.ms);
-          setTimeout(() => {
-            move(0, 0);
-            busy = false;
-          }, TAB_SWIPE.ms);
-        },
-        d.dx ? TAB_SWIPE.ms : 0,
-      );
+      const dir = Math.sign(to - from);
+      const ms = d.dx ? TAB_SWIPE.ms : 0;
+      move(-dir * stage.step, ms);
+      setTimeout(() => {
+        closeStage(stage, dir ? to : null);
+        // The switch restores the new tab's own scroll before it paints.
+        if (dir) flushSync(() => change(to));
+        move(0, 0);
+        busy = false;
+      }, ms);
     };
 
     const onMove = (e: TouchEvent) => {
@@ -113,6 +116,7 @@ export function useTabSwipe(
       if (!d.lock) {
         d.lock = lockDirection(dx, t.clientY - d.y);
         if (d.lock !== "sideways") return;
+        d.stage = stageFor(d);
       }
       e.preventDefault();
       const now = Date.now();
