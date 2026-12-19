@@ -291,13 +291,9 @@ export function LogTab({
               : "Create a plan in the Plan tab first."}
         </p>
       )}
-      {!list.length && (
+      {!list.length && (archived || plan) && (
         <p className="rounded-2xl bg-white p-4 text-sm text-neutral-500 dark:bg-neutral-900">
-          {archived
-            ? "No archived cycles."
-            : plan
-              ? "No cycles yet: start one from your default plan."
-              : ""}
+          {archived ? "No archived cycles." : "No cycles yet: start one from your default plan."}
         </p>
       )}
 
