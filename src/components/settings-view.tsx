@@ -193,11 +193,7 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
       <LevelList data={data} change={change} />
 
       <Group title="Data">
-        <Row
-          lead={<SavedIcon />}
-          title="Safely saved on this device"
-          sub={<StorageLine data={data} />}
-        />
+        <Row lead={<SavedIcon />} title="Data on this device" sub={<StorageLine data={data} />} />
         <Row
           lead={<BackupIcon />}
           title="Make a backup"

@@ -144,7 +144,7 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
               type="button"
               aria-label={`${level.name}, ${level.color}. Edit`}
               onClick={() => setPicked(level.id)}
-              className="flex min-h-11 w-full items-center justify-between gap-2 py-1.5 text-left"
+              className="flex min-h-11 w-full select-none items-center justify-between gap-2 py-1.5 text-left"
             >
               <span className={`min-w-0 ${PILL_SHAPE} ${PILL[level.color]}`}>
                 {level.id} · {level.name}
