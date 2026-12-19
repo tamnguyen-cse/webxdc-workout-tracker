@@ -1,8 +1,9 @@
 /**
  * The one-line summary under each page's title: the tab's inventory. What is happening now
- * goes on the tab's hero card (`heroes.ts`), so no figure appears in both places.
+ * goes on the tab's hero card (`heroes.ts`, Analytics' `rangeFigures`), so no figure appears in
+ * both places.
  */
-import { latestSession, rangeLabel, rangeSessions } from "@/lib/analytics";
+import { latestSession } from "@/lib/analytics";
 import { live, sessionCount } from "@/lib/model";
 import { bmiCategory, personalResults } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
@@ -45,17 +46,17 @@ function personalSummary(s: AppState): string {
   return parts.length ? parts.join(" · ") : "Body metrics, BMI, BMR & TDEE calculators";
 }
 
-function statsSummary(s: AppState, range: string, now: Date): string {
-  const flat = rangeSessions(s, range, now);
-  const label = rangeLabel(range);
-  if (!flat.length) {
-    const latest = latestSession(s);
-    return `${label} · no sessions${latest ? ` · latest ${latest.s.date}` : ""}`;
-  }
-  return `${label} · ${plural(flat.length, "session")} · latest ${flat[flat.length - 1].s.date}`;
+/* The range and its session count sit on the Analytics hero card; the heading keeps the date. */
+function statsSummary(s: AppState): string {
+  const latest = latestSession(s);
+  return latest ? `Latest session ${latest.s.date}` : "No sessions logged yet";
 }
 
-export function pageSummary(s: AppState, page: Page, statRange = "2w", now = new Date()): string {
+/**
+ * The page's heading line. `_statRange` is unread since the range's figures moved to the
+ * Analytics hero card; it goes once `app.tsx` stops passing it.
+ */
+export function pageSummary(s: AppState, page: Page, _statRange?: string): string {
   switch (page) {
     case "log":
       return logSummary(s);
@@ -66,7 +67,7 @@ export function pageSummary(s: AppState, page: Page, statRange = "2w", now = new
     case "personal":
       return personalSummary(s);
     case "stats":
-      return statsSummary(s, statRange, now);
+      return statsSummary(s);
     case "settings":
       return "Exercise levels, data on this device, about";
   }

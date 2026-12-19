@@ -4,19 +4,25 @@
  * view's job.
  */
 import { entryEx, isTime } from "@/lib/migrations";
-import { dayName, exById, itemLoad, loadText } from "@/lib/model";
+import { dayName, exById, itemLoad, loadText, sessionTotals } from "@/lib/model";
 import type { AppState, Cycle, Exercise, Session } from "@/lib/types";
 import { durText, fmtSecs, isoDate, parseReps, parseSeconds, plural } from "@/lib/units";
 
 export type RangeKey = "2w" | "1m" | "2m" | "3m" | "6m" | "1y";
 
-export const STAT_RANGES: readonly { key: RangeKey; label: string; months: number }[] = [
-  { key: "2w", label: "Last 2 weeks", months: 0 },
-  { key: "1m", label: "Last 1 month", months: 1 },
-  { key: "2m", label: "Last 2 months", months: 2 },
-  { key: "3m", label: "Last 3 months", months: 3 },
-  { key: "6m", label: "Last 6 months", months: 6 },
-  { key: "1y", label: "Last year", months: 12 },
+/** Each range's key (stored), label, and the short label its tab shows. */
+export const STAT_RANGES: readonly {
+  key: RangeKey;
+  label: string;
+  short: string;
+  months: number;
+}[] = [
+  { key: "2w", label: "Last 2 weeks", short: "2W", months: 0 },
+  { key: "1m", label: "Last 1 month", short: "1M", months: 1 },
+  { key: "2m", label: "Last 2 months", short: "2M", months: 2 },
+  { key: "3m", label: "Last 3 months", short: "3M", months: 3 },
+  { key: "6m", label: "Last 6 months", short: "6M", months: 6 },
+  { key: "1y", label: "Last year", short: "1Y", months: 12 },
 ];
 
 const rangeEntry = (key: string) => STAT_RANGES.find((r) => r.key === key) ?? STAT_RANGES[0];
@@ -55,6 +61,44 @@ export function flatSessions(state: AppState): Dated[] {
 export function rangeSessions(state: AppState, key: string, now: Date = new Date()): Dated[] {
   const start = rangeStart(key, now);
   return flatSessions(state).filter(({ s }) => s.date >= start);
+}
+
+/** Calendar days in the range, today included. */
+export function rangeDays(key: string, now: Date = new Date()): number {
+  const [y, m, d] = rangeStart(key, now).split("-").map(Number);
+  const start = Date.UTC(y, m - 1, d);
+  const end = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((end - start) / 86_400_000) + 1;
+}
+
+export type RangeFigures = {
+  sessions: number;
+  /** Sessions per week over `days`; a span under a week counts as one week. */
+  perWeek: number;
+  /** Timed workout seconds; untimed sessions add nothing. */
+  secs: number;
+  /** Reps logged; time-counted sets and skipped entries add nothing. */
+  reps: number;
+};
+
+/** The totals Analytics' hero shows for the sessions in a range `days` long. */
+export function rangeFigures(state: AppState, flat: readonly Dated[], days: number): RangeFigures {
+  let reps = 0;
+  for (const { s } of flat) reps += sessionTotals(state, s).reps;
+  const secs = flat.reduce((n, { s }) => n + (Number(s.dur) || 0), 0);
+  return { sessions: flat.length, perWeek: flat.length / Math.max(1, days / 7), secs, reps };
+}
+
+/** The hero card's figures as text: "—" where the range has nothing to show. */
+export function rangeFigureStats(f: RangeFigures): { value: string; label: string }[] {
+  const none = "—";
+  const any = f.sessions > 0;
+  return [
+    { value: any ? String(f.sessions) : none, label: "sessions" },
+    { value: any ? String(round1(f.perWeek)) : none, label: "per week" },
+    { value: f.secs ? durText(f.secs) : none, label: "time trained" },
+    { value: f.reps ? String(f.reps) : none, label: "reps logged" },
+  ];
 }
 
 /** The session with the latest date, or undefined when nothing is logged. */

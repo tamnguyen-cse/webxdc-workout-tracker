@@ -2,24 +2,34 @@ import { HistoryCalendar } from "@/components/history-calendar";
 import { LineChart } from "@/components/line-chart";
 import { useNav } from "@/components/nav";
 import { BlockHeading, Panel } from "@/components/record-page";
+import { TabHero } from "@/components/tab-hero";
 import {
   STAT_RANGES,
   cycleTimePoints,
   emptyRangeText,
   exerciseNames,
   fmtCompact,
+  rangeDays,
+  rangeFigureStats,
+  rangeFigures,
+  rangeLabel,
   rangeSessions,
   rangeStart,
   strengthCharts,
   timeByDayPoints,
-  validRange,
   type RangeKey,
 } from "@/lib/analytics";
 import { sessionDays } from "@/lib/calendar";
 import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
-import { fmtSecs } from "@/lib/units";
-import { GlassSelect } from "@/ui";
+import { fmtSecs, plural } from "@/lib/units";
+import { GlassSelect, GlassTabs } from "@/ui";
+
+const RANGE_TABS = STAT_RANGES.map((r) => ({
+  value: r.key,
+  label: r.short,
+  "aria-label": r.label,
+}));
 
 /** The Analytics tab's filters, kept by the shell so another tab can pick an exercise. */
 export type StatFilter = { range: RangeKey; ex: string };
@@ -38,6 +48,7 @@ export function AnalyticsTab({
   const names = exerciseNames(data);
   const ex = names.includes(filter.ex) ? filter.ex : (names[0] ?? "");
   const flat = rangeSessions(data, filter.range);
+  const figures = rangeFigures(data, flat, rangeDays(filter.range));
   const x = data.exercises.find((e) => e.name === ex);
   const sc = strengthCharts(data, flat, ex, x, pdNum(data.personal, "weight"));
   const label = ex || "—";
@@ -49,24 +60,31 @@ export function AnalyticsTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        <GlassSelect
-          label={<span className="sr-only">Statistics range</span>}
-          className="w-44"
-          value={filter.range}
-          onValueChange={(v) => onFilter({ ...filter, range: validRange(v ?? "") })}
-          options={STAT_RANGES.map((r) => ({ value: r.key, label: r.label }))}
-        />
-        {names.length > 0 && (
-          <GlassSelect
-            label={<span className="sr-only">Exercise</span>}
-            className="w-56 max-w-full"
-            value={ex}
-            onValueChange={(v) => onFilter({ ...filter, ex: v ?? "" })}
-            options={names.map((n) => ({ value: n, label: n }))}
+      <TabHero
+        tone="purple"
+        kicker={`${rangeLabel(filter.range)} · ${plural(flat.length, "session")}`}
+        stats={rangeFigureStats(figures)}
+      >
+        <div className="flex justify-center">
+          <GlassTabs
+            aria-label="Statistics range"
+            size="md"
+            value={filter.range}
+            onValueChange={(v) => onFilter({ ...filter, range: v })}
+            options={RANGE_TABS}
+            className="bg-white/85 shadow-xs backdrop-blur-md dark:bg-neutral-950/70"
           />
-        )}
-      </div>
+        </div>
+      </TabHero>
+      {names.length > 0 && (
+        <GlassSelect
+          label={<span className="sr-only">Exercise</span>}
+          className="w-full"
+          value={ex}
+          onValueChange={(v) => onFilter({ ...filter, ex: v ?? "" })}
+          options={names.map((n) => ({ value: n, label: n }))}
+        />
+      )}
 
       <LineChart
         key={`${shown}|0`}

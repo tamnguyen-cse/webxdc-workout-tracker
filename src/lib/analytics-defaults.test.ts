@@ -87,8 +87,6 @@ describe("where Analytics opens", () => {
     expect(emptyRangeText(s, "2w", NOW)).toBe(
       "No sessions in the last 2 weeks; the latest was on 2026-10-15.",
     );
-    expect(pageSummary(s, "stats", "2w", NOW)).toBe(
-      "Last 2 weeks · no sessions · latest 2026-10-15",
-    );
+    expect(pageSummary(s, "stats")).toBe("Latest session 2026-10-15");
   });
 });
