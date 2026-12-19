@@ -7,7 +7,14 @@ import { LevelList } from "@/components/level-list";
 import { APP_VERSION } from "@/lib/about";
 import { sessionCount } from "@/lib/model";
 import { backupName, backupText, readBackup, THEME_KEY } from "@/lib/store";
-import { EraseCancelled, eraseAll, eraseOutcome, fmtSize, storageUse } from "@/lib/storage-use";
+import {
+  EraseCancelled,
+  eraseAll,
+  eraseOutcome,
+  fmtSize,
+  storageUse,
+  usedLine,
+} from "@/lib/storage-use";
 import type { AppState } from "@/lib/types";
 import { plural, today } from "@/lib/units";
 import {
@@ -90,7 +97,7 @@ function StorageLine({ data }: { data: AppState }) {
     <>
       {counts}
       <br />
-      {fmtSize(use.app)} used · {fmtSize(use.free)} available
+      {usedLine(use)} · {fmtSize(use.free)} available
       {use.almostFull && (
         <span className="block text-red-600 dark:text-red-400">
           Almost full: back up, then erase old records.

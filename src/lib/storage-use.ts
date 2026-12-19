@@ -4,7 +4,7 @@
  * every app opened from disk. Sizes are in characters, which is what browsers count against the
  * quota.
  */
-import { APP_KEYS } from "@/lib/store";
+import { APP_KEYS, STORAGE_KEY } from "@/lib/store";
 
 export const STORAGE_QUOTA = 5 * 1024 * 1024;
 
@@ -13,24 +13,43 @@ export const FULL_SHARE = 0.7;
 
 type Readable = Pick<Storage, "length" | "key" | "getItem">;
 
-export type StorageUse = { app: number; all: number; free: number; almostFull: boolean };
+/**
+ * `saved` is false while the data on screen is the seed: nothing is stored until the first
+ * change. Under Snaptic a fresh device writes nothing either (`snaptic-runtime.md`, "What happens
+ * at start"), so a packed seed of real data showed as "0 B used".
+ */
+export type StorageUse = {
+  app: number;
+  all: number;
+  free: number;
+  almostFull: boolean;
+  saved: boolean;
+};
 
 export function storageUse(storage: Readable): StorageUse {
   const mine: readonly string[] = APP_KEYS;
   let app = 0;
   let all = 0;
+  let saved = false;
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i) ?? "";
     const n = key.length + (storage.getItem(key) ?? "").length;
     all += n;
     if (mine.includes(key)) app += n;
+    if (key === STORAGE_KEY) saved = true;
   }
   return {
     app,
     all,
     free: Math.max(0, STORAGE_QUOTA - all),
     almostFull: all / STORAGE_QUOTA >= FULL_SHARE,
+    saved,
   };
+}
+
+/** "12.0 KB used", or that nothing is saved yet while the app shows its seed. */
+export function usedLine(use: StorageUse): string {
+  return use.saved ? `${fmtSize(use.app)} used` : "Not saved on this device yet";
 }
 
 /** 900 → "900 B", 2048 → "2.0 KB", 3 MB → "3.0 MB". */

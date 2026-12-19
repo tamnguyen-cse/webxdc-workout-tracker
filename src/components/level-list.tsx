@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
-import { CloseIcon } from "@/components/icons";
+import { PANE_PLACE } from "@/components/pane";
 import {
   COLOURS,
   addLevel,
@@ -14,23 +14,107 @@ import {
 import type { AppState, Level } from "@/lib/types";
 import { plural } from "@/lib/units";
 import {
-  BackPopover,
+  ChevronIcon,
   GlassButton,
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogFooter,
+  GlassDialogTitle,
   GlassInput,
-  GlassPopoverClose,
-  GlassPopoverContent,
-  GlassPopoverTitle,
-  GlassPopoverTrigger,
+  PANE_GLASS,
   TINTED,
   toast,
+  useBackScreen,
 } from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
 
-/* The level pills on Workout, Plan and Log. Each level's button unfolds its ten colours; the
-   rows themselves are plain. Changes apply at once, with no Save. */
+const PILL_SHAPE = "truncate rounded-full px-2.5 py-0.5 text-xs font-semibold";
+
+/* One level's pane: its colour and Remove. A colour applies at once, with no Save. */
+function LevelSheet({
+  data,
+  change,
+  id,
+  onClose,
+}: {
+  data: AppState;
+  change: Change;
+  id: number | null;
+  onClose: () => void;
+}) {
+  const live = id === null ? undefined : data.settings.levels.find((l) => l.id === id);
+  // The last level shown stays on the pane while it closes, so its title does not blank.
+  const [last, setLast] = useState<Level | undefined>(live);
+  if (live && live !== last) setLast(live);
+  const level = live ?? last;
+  const open = live !== undefined;
+  useBackScreen(open, onClose);
+
+  const remove = async () => {
+    if (!live) return;
+    const used = levelUse(data, live.id);
+    if (used) {
+      const agreed = await ask({
+        title: `Remove “${live.name}”?`,
+        description: `${plural(used, "exercise")} use it and keep it.`,
+        confirm: "Remove",
+      });
+      if (!agreed) return;
+    }
+    change((current) => removeLevel(current, live.id));
+    onClose();
+  };
+
+  return (
+    <GlassDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
+        <GlassDialogTitle>{level?.name ?? ""}</GlassDialogTitle>
+        {level && (
+          <div className="-mx-[22px] flex min-h-0 flex-col gap-4 overflow-y-auto px-[22px] pb-1">
+            {/* Each choice reads "Text" in its colour, the current one ringed: the colour is
+                for a label, so it is seen as one. */}
+            <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
+              {COLOURS.map((colour) => (
+                <button
+                  key={colour}
+                  type="button"
+                  role="radio"
+                  aria-checked={level.color === colour}
+                  aria-label={colour}
+                  title={colour}
+                  onClick={() => change((current) => setLevelColour(current, level.id, colour))}
+                  className="grid h-11 max-w-full place-items-center rounded-full px-1.5 ring-current/60 aria-checked:ring-2"
+                >
+                  <span className={`${PILL_SHAPE} ${PILL[colour]}`}>Text</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              className="h-11 rounded-2xl bg-current/5 text-[15px] font-medium text-red-600 dark:text-red-400"
+            >
+              Remove level
+            </button>
+            <p className="text-sm text-neutral-500">
+              Removing it keeps it on exercises that already use it.
+            </p>
+          </div>
+        )}
+        <GlassDialogFooter>
+          <GlassDialogClose variant="solid">Done</GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  );
+}
+
+/* The level pills on Workout, Plan and Log, as plain rows. A row opens its level's pane. */
 export function LevelList({ data, change }: { data: AppState; change: Change }) {
   const [name, setName] = useState("");
+  const [picked, setPicked] = useState<number | null>(null);
   const levels = data.settings.levels;
 
   const add = (event: FormEvent) => {
@@ -45,76 +129,29 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
     setName("");
   };
 
-  const remove = async (level: Level) => {
-    const used = levelUse(data, level.id);
-    if (used) {
-      const agreed = await ask({
-        title: `Remove “${level.name}”?`,
-        description: `${plural(used, "exercise")} use it and keep it.`,
-        confirm: "Remove",
-      });
-      if (!agreed) return;
-    }
-    change((current) => removeLevel(current, level.id));
-  };
-
   return (
     <section className="rounded-2xl bg-white p-4 dark:bg-neutral-900">
       <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
         Exercise levels <span className="tabular-nums">{levels.length}</span>
       </h2>
       <p className="mt-1 text-sm text-neutral-500">
-        The level pills on Workout, Plan and Log. Pick a colour for each. Removing one keeps it on
-        exercises that already use it.
+        The level pills on Workout, Plan and Log. Tap a level to change its colour or remove it.
       </p>
       <ul className="mt-3 flex flex-col divide-y divide-black/5 dark:divide-white/10">
         {levels.map((level) => (
-          <li key={level.id} className="flex items-center gap-3 py-2">
-            <BackPopover>
-              <GlassPopoverTrigger
-                aria-label={`${level.name}: ${level.color}. Change colour`}
-                className="h-10 min-w-0 px-4 text-sm"
-              >
-                <span
-                  className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[level.color]}`}
-                >
-                  {level.id} · {level.name}
-                </span>
-              </GlassPopoverTrigger>
-              <GlassPopoverContent>
-                <GlassPopoverTitle>Colour of “{level.name}”</GlassPopoverTitle>
-                {/* Each colour shows as the pill it makes, with this level's name in it: the
-                    colour is for a label, so the choice is seen as that label. */}
-                <div role="group" className="mt-3 grid grid-cols-2 gap-2">
-                  {COLOURS.map((colour) => (
-                    <GlassPopoverClose
-                      key={colour}
-                      aria-label={`${colour}${colour === level.color ? " (current)" : ""}`}
-                      aria-pressed={colour === level.color}
-                      title={colour}
-                      onClick={() => change((current) => setLevelColour(current, level.id, colour))}
-                      className="min-w-0 !justify-start !px-2"
-                    >
-                      <span
-                        className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[colour]} ${
-                          colour === level.color ? "ring-2 ring-current" : ""
-                        }`}
-                      >
-                        {level.name}
-                      </span>
-                    </GlassPopoverClose>
-                  ))}
-                </div>
-              </GlassPopoverContent>
-            </BackPopover>
+          <li key={level.id}>
             <button
               type="button"
-              aria-label={`Remove ${level.name}`}
-              title={`Remove ${level.name}`}
-              onClick={() => void remove(level)}
-              className="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:size-4"
+              aria-label={`${level.name}, ${level.color}. Edit`}
+              onClick={() => setPicked(level.id)}
+              className="flex min-h-11 w-full items-center justify-between gap-2 py-1.5 text-left"
             >
-              <CloseIcon />
+              <span className={`min-w-0 ${PILL_SHAPE} ${PILL[level.color]}`}>
+                {level.id} · {level.name}
+              </span>
+              <span className="shrink-0 text-neutral-400 [&_svg]:size-4">
+                <ChevronIcon />
+              </span>
             </button>
           </li>
         ))}
@@ -139,6 +176,7 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
           Add
         </GlassButton>
       </form>
+      <LevelSheet data={data} change={change} id={picked} onClose={() => setPicked(null)} />
     </section>
   );
 }

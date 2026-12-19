@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { addLevel, levelNameError, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
 import { upgrade } from "@/lib/migrations";
-import { STORAGE_KEY, TIMERS_KEY } from "@/lib/store";
+import { STORAGE_KEY, THEME_KEY, TIMERS_KEY } from "@/lib/store";
 import {
   EraseCancelled,
   STORAGE_QUOTA,
@@ -10,6 +10,7 @@ import {
   eraseOutcome,
   fmtSize,
   storageUse,
+  usedLine,
 } from "@/lib/storage-use";
 import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
@@ -72,6 +73,16 @@ describe("storage use", () => {
     expect(use.all).toBe(STORAGE_KEY.length + 3 + 10);
     expect(use.free).toBe(STORAGE_QUOTA - use.all);
     expect(use.almostFull).toBe(false);
+  });
+
+  it("says nothing is saved while the app shows its seed", () => {
+    const fresh = storageUse(fakeStorage({ [THEME_KEY]: "dark", other: "12345" }));
+    expect(fresh.saved).toBe(false);
+    expect(usedLine(fresh)).toBe("Not saved on this device yet");
+    const stored = storageUse(fakeStorage({ [STORAGE_KEY]: "abc" }));
+    expect(stored.saved).toBe(true);
+    expect(usedLine(stored)).toBe(`${STORAGE_KEY.length + 3} B used`);
+    expect(usedLine(storageUse(fakeStorage({})))).toBe("Not saved on this device yet");
   });
 
   it("warns past 70% of the quota", () => {
