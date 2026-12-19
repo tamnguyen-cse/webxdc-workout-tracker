@@ -1,6 +1,10 @@
-/** The one-line live summary under each page's title, as the Prism app wrote it. */
-import { latestSession, rangeLabel, rangeSessions } from "@/lib/analytics";
-import { defaultTpl, live, sessionCount } from "@/lib/model";
+/**
+ * The one-line summary under each page's title: the tab's inventory. What is happening now
+ * goes on the tab's hero card (`heroes.ts`, Analytics' `rangeFigures`), so no figure appears in
+ * both places.
+ */
+import { latestSession } from "@/lib/analytics";
+import { live, sessionCount } from "@/lib/model";
 import { bmiCategory, personalResults } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
@@ -14,12 +18,9 @@ function logSummary(s: AppState): string {
   const cs = live(s.cycles);
   if (!s.cycles.length) return "Start a cycle from your default plan";
   const sess = sessionCount({ cycles: cs });
-  const dates = cs.flatMap((c) => c.sessions.map((x) => x.date)).sort();
-  const last = dates[dates.length - 1];
   return (
     plural(cs.length, "cycle") +
     (sess ? ` · ${plural(sess, "session")}` : "") +
-    (last ? ` · latest ${last}` : "") +
     archivedTail(s.cycles.length, cs.length)
   );
 }
@@ -27,12 +28,7 @@ function logSummary(s: AppState): string {
 function planSummary(s: AppState): string {
   const ts = live(s.templates);
   if (!s.templates.length) return "Reusable sets of days and exercises";
-  const dt = defaultTpl(s);
-  return (
-    plural(ts.length, "plan") +
-    (dt ? ` · default: ${dt.name}` : "") +
-    archivedTail(s.templates.length, ts.length)
-  );
+  return plural(ts.length, "plan") + archivedTail(s.templates.length, ts.length);
 }
 
 function workoutSummary(s: AppState): string {
@@ -50,17 +46,17 @@ function personalSummary(s: AppState): string {
   return parts.length ? parts.join(" · ") : "Body metrics, BMI, BMR & TDEE calculators";
 }
 
-function statsSummary(s: AppState, range: string, now: Date): string {
-  const flat = rangeSessions(s, range, now);
-  const label = rangeLabel(range);
-  if (!flat.length) {
-    const latest = latestSession(s);
-    return `${label} · no sessions${latest ? ` · latest ${latest.s.date}` : ""}`;
-  }
-  return `${label} · ${plural(flat.length, "session")} · latest ${flat[flat.length - 1].s.date}`;
+/* The range and its session count sit on the Analytics hero card; the heading keeps the date. */
+function statsSummary(s: AppState): string {
+  const latest = latestSession(s);
+  return latest ? `Latest session ${latest.s.date}` : "No sessions logged yet";
 }
 
-export function pageSummary(s: AppState, page: Page, statRange = "2w", now = new Date()): string {
+/**
+ * The page's heading line. `_statRange` is unread since the range's figures moved to the
+ * Analytics hero card; it goes once `app.tsx` stops passing it.
+ */
+export function pageSummary(s: AppState, page: Page, _statRange?: string): string {
   switch (page) {
     case "log":
       return logSummary(s);
@@ -71,7 +67,7 @@ export function pageSummary(s: AppState, page: Page, statRange = "2w", now = new
     case "personal":
       return personalSummary(s);
     case "stats":
-      return statsSummary(s, statRange, now);
+      return statsSummary(s);
     case "settings":
       return "Exercise levels, data on this device, about";
   }

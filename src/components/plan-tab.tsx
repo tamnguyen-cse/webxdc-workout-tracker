@@ -19,6 +19,7 @@ import {
   restoreRecord,
   tplById,
 } from "@/lib/model";
+import { planHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import {
   badDay,
@@ -218,13 +219,15 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
     <div className="flex flex-col gap-3">
       <TabHero
         tone="green"
-        kicker={archived ? "Plans · Archive" : "Plans"}
-        stats={[
-          archived
-            ? { value: String(data.templates.length - activeCount), label: "archived" }
-            : { value: String(activeCount), label: activeCount === 1 ? "plan" : "plans" },
-          { value: defaultTpl(data)?.name ?? "None", label: "default plan" },
-        ]}
+        {...(archived
+          ? {
+              kicker: "Plans · Archive",
+              stats: [
+                { value: String(data.templates.length - activeCount), label: "archived" },
+                { value: defaultTpl(data)?.name ?? "None", label: "default plan" },
+              ],
+            }
+          : planHero(data))}
       >
         <ListTools
           archived={archived}
