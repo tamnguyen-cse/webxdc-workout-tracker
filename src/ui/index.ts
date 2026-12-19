@@ -9,7 +9,15 @@
 // House layer
 export { goBack, useBackScreen, useGlassBar } from "@/ui/back";
 export { BackDropdownMenu, BackMenu, BackPopover } from "@/ui/back-popups";
-export { AFTER_DIALOG_MS, startGlass, useWarmToasts } from "@/ui/glass";
+export {
+  AFTER_DIALOG_MS,
+  PANE_GLASS,
+  startGlass,
+  TAB_HIGHLIGHT,
+  TINTED,
+  TINTED_FILL,
+  useWarmToasts,
+} from "@/ui/glass";
 export {
   BackIcon,
   ChevronIcon,
@@ -21,6 +29,7 @@ export {
   PlusIcon,
   SearchIcon,
 } from "@/ui/icons";
+export { usePageLock } from "@/ui/page";
 export { type HeroTone, ListTools, TabHero } from "@/ui/tab-hero";
 export { chooseTheme, currentTheme, type Theme, THEMES } from "@/ui/theme";
 export { TitleBar } from "@/ui/title-bar";

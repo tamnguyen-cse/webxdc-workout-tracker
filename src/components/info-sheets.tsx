@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { PANE_GLASS } from "@/components/ask-dialog";
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { sessionCount } from "@/lib/model";
@@ -15,6 +14,7 @@ import {
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
+  PANE_GLASS,
   useBackScreen,
   webxdc,
 } from "@/ui";

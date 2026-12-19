@@ -17,7 +17,7 @@ and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout tim
 
 - style: liquid-glass
 - library: bilalgursen/liquid-glass@f938e12
-- stamp: 2026-12-18
+- stamp: 2026-12-19.2
 
 The `sync-app-style` skill's liquid-glass style (`styles/liquid-glass/` there): the kit in
 `src/components/liquid-glass/`, the house adapter in `src/ui/`. To update, run that skill's

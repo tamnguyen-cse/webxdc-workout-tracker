@@ -25,7 +25,7 @@ import {
   type Timer,
 } from "@/lib/timer";
 import type { AppState } from "@/lib/types";
-import { GlassButtonGroup, GlassButtonGroupItem } from "@/ui";
+import { GlassButtonGroup, GlassButtonGroupItem, TINTED } from "@/ui";
 
 type WorkoutTimer = {
   timer: Timer | null;
@@ -145,11 +145,7 @@ export function TimerPill({ onJump }: { onJump: () => void }) {
     <GlassButtonGroup
       aria-label="Workout timer"
       material="tinted"
-      className={
-        run
-          ? "bg-blue-600 text-white"
-          : "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
-      }
+      className={run ? "bg-blue-600 text-white" : TINTED}
     >
       <GlassButtonGroupItem title={`Open ${act.c.name} · ${act.day.name}`} onClick={onJump}>
         <ClockIcon />

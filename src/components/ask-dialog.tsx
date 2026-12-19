@@ -1,20 +1,15 @@
 import { useState, useSyncExternalStore } from "react";
 import {
+  createAlertDialogController,
   GlassDialog,
   GlassDialogClose,
   GlassDialogContent,
   GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
-  createAlertDialogController,
+  PANE_GLASS,
   useBackScreen,
 } from "@/ui";
-
-/**
- * The glass of every dialog in the app. The kit's defaults (tint 0.6, a 10 px frost, the page
- * dimmed 30 %) left the cards and the hero behind an alert readable through its text.
- */
-export const PANE_GLASS = { tint: 0.85, blur: 20, dim: 0.45 } as const;
 
 /**
  * One answer besides Cancel: a verb or two ("Delete", "Archive"). `destructive` words it in red,

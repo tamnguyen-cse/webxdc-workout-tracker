@@ -6,13 +6,15 @@
 import type { ReactNode } from "react";
 
 import { BackMenu } from "@/ui/back-popups";
+import { TINTED, TINTED_FILL } from "@/ui/glass";
 import { FilterIcon, PlusIcon, SearchIcon } from "@/ui/icons";
 import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { GlassMenuContent, GlassMenuTrigger } from "@/components/liquid-glass/glass-menu";
 
-/* One flat colour, no shapes: the clear glass still has colour to bend, and a plain band keeps
-   the card's figures easy to read. Give each tab its own tone. */
+/* One flat colour, no shapes, a different tone per tab. The card and the tools are tinted
+   glass in the theme's colours: clear glass takes its tone from what is behind it, so on these
+   bands it went dark on indigo and emerald but light on orange, one theme with two looks. */
 const TONE = {
   indigo: "bg-indigo-600",
   emerald: "bg-emerald-600",
@@ -36,7 +38,10 @@ export function TabHero({
 }) {
   return (
     <section className={`mb-4 flex flex-col gap-3 rounded-3xl p-3 sm:p-4 ${TONE[tone]}`}>
-      <GlassCard className="w-full p-4">
+      <GlassCard
+        material="tinted"
+        className="w-full bg-white/85 p-4 text-neutral-900 dark:bg-neutral-900/75 dark:text-white"
+      >
         <p className="mb-2 truncate text-xs font-semibold tracking-wide uppercase opacity-70">
           {kicker}
         </p>
@@ -87,12 +92,14 @@ export function ListTools({
         start={<SearchIcon />}
         value={query}
         onValueChange={onQuery}
-        className="min-w-0 flex-1"
+        material="tinted"
+        className={`min-w-0 flex-1 ${TINTED}`}
       />
       <BackMenu>
         <GlassMenuTrigger
           aria-label={menuChanged ? "Options (changed)" : "Options"}
-          className="w-12 !px-0"
+          data-glass-fill=""
+          className={`w-12 !px-0 ${TINTED_FILL}`}
         >
           <span className="relative">
             <FilterIcon />
@@ -109,7 +116,8 @@ export function ListTools({
         size="lg"
         aria-label={newLabel}
         icon={<PlusIcon />}
-        className="w-12 !px-0"
+        material="tinted"
+        className={`w-12 !px-0 ${TINTED}`}
         onClick={onNew}
       />
     </div>

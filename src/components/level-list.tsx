@@ -21,6 +21,7 @@ import {
   GlassPopoverContent,
   GlassPopoverTitle,
   GlassPopoverTrigger,
+  TINTED,
   toast,
 } from "@/ui";
 
@@ -128,7 +129,7 @@ export function LevelList({ data, change }: { data: AppState; change: Change }) 
             placeholder="Name a new level"
             maxLength={40}
             material="tinted"
-            className="w-full min-w-0 bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
+            className={`w-full min-w-0 ${TINTED}`}
             inputClassName="placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
             value={name}
             onValueChange={setName}

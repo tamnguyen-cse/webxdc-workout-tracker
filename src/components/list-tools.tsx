@@ -9,7 +9,7 @@ import {
 
 import { CloseIcon } from "@/components/icons";
 import { createViewStore, pageNumbers, type View, type ViewStore } from "@/lib/paging";
-import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText } from "@/ui";
+import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText, TINTED } from "@/ui";
 
 let views: ViewStore | null = null;
 
@@ -84,10 +84,7 @@ export function Pager({
   return (
     <nav aria-label={label} className="mt-4 flex justify-center">
       {/* Tinted glass shows the kit's white unless it has a background of its own. */}
-      <GlassButtonGroup
-        aria-label={label}
-        className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
-      >
+      <GlassButtonGroup aria-label={label} className={TINTED}>
         <GlassButtonGroupItem
           data-key="prev"
           title="Previous page (←)"

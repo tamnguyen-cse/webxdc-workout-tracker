@@ -8,7 +8,7 @@ import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-t
 import { PlanEditorBody } from "@/components/plan-editor";
 import { PlanBody } from "@/components/plan-page";
 import { Pill } from "@/components/pills";
-import { BAR_BUTTON, BAR_MENU, RecordPage } from "@/components/record-page";
+import { RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
 import {
   archiveRecord,
@@ -51,6 +51,8 @@ import {
   GlassDropdownMenuItem,
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
+  TINTED,
+  TINTED_FILL,
   toast,
 } from "@/ui";
 
@@ -326,7 +328,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
               <>
                 <GlassButton
                   material="tinted"
-                  className={BAR_BUTTON}
+                  className={TINTED}
                   onClick={() => void remove(viewed.id, null)}
                 >
                   Delete Forever
@@ -347,7 +349,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
               <>
                 <GlassButton
                   material="tinted"
-                  className={BAR_BUTTON}
+                  className={TINTED}
                   onClick={() => openEditor(viewed, screen.ver, false, true)}
                 >
                   Edit
@@ -356,7 +358,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                   <GlassDropdownMenuTrigger
                     aria-label="More actions"
                     data-glass-fill=""
-                    className={`w-10 !px-0 ${BAR_MENU}`}
+                    className={`w-10 !px-0 ${TINTED_FILL}`}
                   >
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>

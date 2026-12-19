@@ -26,6 +26,7 @@ import {
   GlassButton,
   GlassTabs,
   GlassToaster,
+  TAB_HIGHLIGHT,
   TitleBar,
   useBackScreen,
   useGlassBar,
@@ -172,7 +173,7 @@ function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => v
         aria-label="Tabs"
         size="lg"
         className="w-full max-w-md justify-between border border-white/70 !bg-white p-1.5 shadow-lg shadow-black/10 dark:border-white/10 dark:!bg-neutral-900 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
-        highlightClassName="bg-[#ededed] dark:bg-[#333333]"
+        highlightClassName={TAB_HIGHLIGHT}
         value={value}
         onValueChange={onPick}
         options={TABS.map((t) => ({

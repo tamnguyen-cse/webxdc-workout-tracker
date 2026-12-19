@@ -9,8 +9,6 @@ import { VIEWS, type View } from "@/lib/paging";
 import {
   BackMenu,
   FilterIcon,
-  PlusIcon,
-  SearchIcon,
   GlassButton,
   GlassCard,
   GlassInput,
@@ -21,6 +19,10 @@ import {
   GlassMenuRadioItem,
   GlassMenuSeparator,
   GlassMenuTrigger,
+  PlusIcon,
+  SearchIcon,
+  TINTED,
+  TINTED_FILL,
 } from "@/ui";
 
 /* One flat colour per tab, the tab's tint, framing the card and the tools. */
@@ -36,11 +38,6 @@ export type HeroTone = keyof typeof TONE;
    from what is behind it, so on these bands it went dark on blue and green but light on orange:
    one theme, two looks. Tinted glass takes the colour of its own background instead. */
 const CARD = "bg-white/85 text-neutral-900 dark:bg-neutral-900/75 dark:text-white";
-const TOOL = "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white";
-/* The menu's button has no `material`: `data-glass-fill` has its glass, and the menu it opens,
-   take the button's own background, as a tinted button's does. The kit's default background
-   must lose, hence the `!`. */
-const MENU_TOOL = "!bg-white dark:!bg-neutral-800";
 
 export function TabHero({
   tone,
@@ -115,7 +112,7 @@ export function ListTools({
           value={search.query}
           onValueChange={search.onQuery}
           material="tinted"
-          className={`min-w-0 flex-1 ${TOOL}`}
+          className={`min-w-0 flex-1 ${TINTED}`}
         />
       ) : (
         <span className="flex-1" />
@@ -124,7 +121,7 @@ export function ListTools({
         <GlassMenuTrigger
           aria-label={shifted ? "Show and layout (changed)" : "Show and layout"}
           data-glass-fill=""
-          className={`w-12 !px-0 ${MENU_TOOL}`}
+          className={`w-12 !px-0 ${TINTED_FILL}`}
         >
           <span className="relative">
             <FilterIcon />
@@ -168,7 +165,7 @@ export function ListTools({
           data-key="new"
           icon={<PlusIcon />}
           material="tinted"
-          className={`w-12 !px-0 ${TOOL}`}
+          className={`w-12 !px-0 ${TINTED}`}
           disabled={!onNew}
           onClick={onNew}
         />

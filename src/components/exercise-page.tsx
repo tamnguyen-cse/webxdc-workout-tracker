@@ -15,7 +15,7 @@ import { isTime } from "@/lib/migrations";
 import { cyclesUsing, usedIn } from "@/lib/model";
 import type { AppState, Exercise } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
-import { GlassButton } from "@/ui";
+import { GlassButton, TINTED } from "@/ui";
 
 const CYCLES_PER_PAGE = 5;
 
@@ -106,7 +106,7 @@ function Logged({
         <GlassButton
           size="sm"
           material="tinted"
-          className="bg-white text-neutral-900 normal-case dark:bg-neutral-800 dark:text-white"
+          className={`normal-case ${TINTED}`}
           onClick={onAnalytics}
         >
           View in Analytics ↗

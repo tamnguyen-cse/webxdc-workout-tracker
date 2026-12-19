@@ -6,7 +6,7 @@ import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
 import { OVER_PAGE, anyOpen } from "@/lib/over-page";
 import { lockPage } from "@/lib/page-lock";
 import { isTyping, pageRoute, viewAction, type ViewAction } from "@/lib/shortcuts";
-import { BackIcon, GlassButton, TitleBar, useBackScreen, useGlassBar } from "@/ui";
+import { BackIcon, GlassButton, TINTED, TitleBar, useBackScreen, useGlassBar } from "@/ui";
 
 type Props = {
   /** Where the page sits: "Workout", "Plan / Edit v2". */
@@ -23,19 +23,6 @@ type Props = {
   keys?: Partial<Record<Exclude<ViewAction, "continue">, () => void>>;
   children: ReactNode;
 };
-
-/**
- * The page bar's own buttons (Back, Edit, Delete Forever) are tinted in the page's colours.
- * Clear glass there pictured what lay around it: the app's top bar under the page (the logo,
- * the Settings gear) and the page's own text, mirrored in the button's rim.
- */
-export const BAR_BUTTON = "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white";
-
-/**
- * The ⋯ menu's trigger takes no `material`: with `data-glass-fill` its glass, and the menu it
- * opens, take this background instead, as a tinted button's do. The `!` beats the kit's own.
- */
-export const BAR_MENU = "!bg-white text-neutral-900 dark:!bg-neutral-800 dark:text-white";
 
 /**
  * A record's own page over the tab: its view or its editor. A plain panel (the glass is on
@@ -110,7 +97,6 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
         // Snaptic's own Back leaves the page; the crumb and actions join its row.
         <TitleBar>
           <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
-          <TimerPill onJump={nav.jumpToTimer} />
           <div className="flex shrink-0 items-center gap-2">{actions}</div>
         </TitleBar>
       ) : (
@@ -121,11 +107,10 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
               title="Back (Esc)"
               icon={<BackIcon />}
               material="tinted"
-              className={`w-10 shrink-0 !px-0 ${BAR_BUTTON}`}
+              className={`w-10 shrink-0 !px-0 ${TINTED}`}
               onClick={onClose}
             />
             <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>
-            <TimerPill onJump={nav.jumpToTimer} />
             <div className="flex shrink-0 items-center gap-2">{actions}</div>
           </div>
         </header>
@@ -138,14 +123,26 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
         <div
           // Clips the glass canvases' bleed past each control. On the scroller itself
           // `overflow-x-hidden` still lets focus scroll it sideways (opening a picker did).
-          className={`mx-auto max-w-3xl overflow-x-clip px-4 pb-[calc(32px+env(safe-area-inset-bottom))] ${
-            glassBar ? "pt-[calc(env(safe-area-inset-top)+12px)]" : "pt-2"
-          }`}
+          className={`mx-auto max-w-3xl overflow-x-clip px-4 ${
+            timer.act
+              ? "pb-[calc(96px+env(safe-area-inset-bottom))]"
+              : "pb-[calc(32px+env(safe-area-inset-bottom))]"
+          } ${glassBar ? "pt-[calc(env(safe-area-inset-top)+12px)]" : "pt-2"}`}
         >
           <div className="mb-4">{title}</div>
           {children}
         </div>
       </div>
+      {timer.act && (
+        // The timer floats at the bottom, where a record page has no tab dock. In the bar's
+        // row it crowded the page's actions: under Snaptic's bar the row is 44 px between
+        // Snaptic's own buttons, and the pill and Save melted into one and slid under ⋯.
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] z-10 flex justify-center px-4">
+          <div className="pointer-events-auto">
+            <TimerPill onJump={nav.jumpToTimer} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
