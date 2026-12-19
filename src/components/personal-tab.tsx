@@ -15,10 +15,10 @@ import {
 } from "@/components/icons";
 import { Pill } from "@/components/pills";
 import { BlockHeading, Panel, Prop, RecordPage } from "@/components/record-page";
+import { TabHero } from "@/components/tab-hero";
 import {
   PD_FIELDS,
   bmiCategory,
-  loggedPerWeek,
   outOfRange,
   pdNum,
   personalDirty,
@@ -28,6 +28,8 @@ import {
   type NumericField,
   type PersonalDraft,
 } from "@/lib/personal";
+import { personalHero } from "@/lib/heroes";
+import { pageSummary } from "@/lib/summary";
 import type { AppState } from "@/lib/types";
 import { GlassButton, GlassTabs, GlassInput } from "@/ui";
 
@@ -220,18 +222,18 @@ export function PersonalTab({ data, change }: { data: AppState; change: Change }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <GlassButton
-          size="lg"
-          material="tinted"
-          className="bg-blue-600 text-white"
-          title="Edit (E)"
-          data-key="edit"
-          onClick={() => setDraft(personalDraft(p))}
-        >
-          Edit
-        </GlassButton>
-      </div>
+      <TabHero page="personal" summary={pageSummary(data, "personal")} {...personalHero(data)}>
+        <div className="flex justify-end">
+          <GlassButton
+            size="lg"
+            title="Edit (E)"
+            data-key="edit"
+            onClick={() => setDraft(personalDraft(p))}
+          >
+            Edit
+          </GlassButton>
+        </div>
+      </TabHero>
       <Panel>
         {PD_FIELDS.map((f) => {
           const v = pdNum(p, f.key);
@@ -244,9 +246,6 @@ export function PersonalTab({ data, change }: { data: AppState; change: Change }
         <Prop label="Gender" icon={<GenderIcon />}>
           {p.gender === "f" ? "Female" : "Male"}
         </Prop>
-        <p className="mt-2 text-sm text-neutral-500">
-          Logged in the last 4 weeks: {loggedPerWeek(data)} sessions per week.
-        </p>
       </Panel>
       <BlockHeading>Calculations</BlockHeading>
       <Calculations data={data} />

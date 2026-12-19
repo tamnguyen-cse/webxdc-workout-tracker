@@ -8,6 +8,7 @@ import { exHistory, type HistoryRow } from "@/lib/history";
 import { entryEx } from "@/lib/migrations";
 import { curV, defaultTpl, durOf, exCount, live } from "@/lib/model";
 import { cyclesFrom } from "@/lib/plans";
+import { bmiCategory, loggedPerWeek, personalResults } from "@/lib/personal";
 import type { AppState, Cycle } from "@/lib/types";
 import { isoDate, plural } from "@/lib/units";
 
@@ -166,6 +167,24 @@ export function workoutHero(s: AppState, now: Date = new Date()): HeroCard {
       { value: String(xs.filter((x) => !logged.has(x.id)).length), label: "not logged yet" },
       levels,
       { value: logged.size ? String(bests) : NONE, label: "new bests · 30 days" },
+    ],
+  };
+}
+
+/**
+ * Personal: the calculators' headline numbers. Daily calories are TDEE when the workouts per week
+ * are set, else BMR, labelled as such. Sessions a week count the last four weeks.
+ */
+export function personalHero(s: AppState, now: Date = new Date()): HeroCard {
+  const r = personalResults(s.personal);
+  const kcal = r.tdee ?? r.bmr;
+  return {
+    kicker: r.bmi ? `Body data · ${bmiCategory(r.bmi).label}` : "Add height and weight",
+    stats: [
+      { value: r.bmi ? r.bmi.toFixed(1) : NONE, label: "BMI" },
+      { value: kcal ? String(kcal) : NONE, label: r.tdee ? "kcal a day" : "kcal at rest" },
+      { value: r.protein ? `${r.protein[0]}–${r.protein[1]} g` : NONE, label: "protein a day" },
+      { value: String(loggedPerWeek(s, now)), label: "sessions a week · 4 weeks" },
     ],
   };
 }

@@ -6,6 +6,7 @@ import {
   daysBetween,
   hasNewBest,
   logHero,
+  personalHero,
   planHero,
   sinceLastSession,
   weekStart,
@@ -213,5 +214,33 @@ describe("new best", () => {
     expect(hasNewBest(historyOf([old, sess("2026-12-10", "d1", [12], 5)]), since)).toBe(true);
     expect(hasNewBest(historyOf([old, sess("2026-12-10", "d1", [10], 5)]), since)).toBe(false);
     expect(hasNewBest(historyOf([old, sess("2026-12-10", "d1", [20], 0)]), since)).toBe(false);
+  });
+});
+
+const withBody = (personal: AppState["personal"]): AppState => ({ ...empty(), personal });
+
+describe("personal hero", () => {
+  it("shows BMI, daily calories, protein and sessions a week", () => {
+    const s = withBody({ height: 180, weight: 75, age: 30, gender: "m", freq: 3 });
+    const card = personalHero(s, NOW);
+    expect(card.kicker).toBe("Body data · Normal");
+    expect(card.stats).toEqual([
+      { value: "23.1", label: "BMI" },
+      { value: "2379", label: "kcal a day" },
+      { value: "120–165 g", label: "protein a day" },
+      { value: "0", label: "sessions a week · 4 weeks" },
+    ]);
+  });
+
+  it("falls back to calories at rest without workouts per week", () => {
+    const s = withBody({ height: 180, weight: 75, age: 30, gender: "m", freq: "" });
+    expect(personalHero(s, NOW).stats[1]).toEqual({ value: "1730", label: "kcal at rest" });
+  });
+
+  it("shows dashes and asks for height and weight when nothing is filled in", () => {
+    const s = withBody({ height: "", weight: "", age: "", gender: "m", freq: "" });
+    const card = personalHero(s, NOW);
+    expect(card.kicker).toBe("Add height and weight");
+    expect(card.stats.slice(0, 3).map((x) => x.value)).toEqual(["—", "—", "—"]);
   });
 });

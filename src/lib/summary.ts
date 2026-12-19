@@ -5,7 +5,7 @@
  */
 import { latestSession } from "@/lib/analytics";
 import { live, sessionCount } from "@/lib/model";
-import { bmiCategory, personalResults } from "@/lib/personal";
+import { PD_FIELDS, pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
 
@@ -37,13 +37,13 @@ function workoutSummary(s: AppState): string {
   return plural(xs.length, "exercise") + archivedTail(s.exercises.length, xs.length);
 }
 
+/* BMI, calories and protein sit on the Personal hero card; the heading says what is filled in. */
 function personalSummary(s: AppState): string {
-  const r = personalResults(s.personal);
-  const parts: string[] = [];
-  if (r.bmi) parts.push(`BMI ${r.bmi.toFixed(1)} (${bmiCategory(r.bmi).label.toLowerCase()})`);
-  if (r.tdee) parts.push(`TDEE ${r.tdee} kcal/day`);
-  else if (r.bmr) parts.push(`BMR ${r.bmr} kcal/day`);
-  return parts.length ? parts.join(" · ") : "Body metrics, BMI, BMR & TDEE calculators";
+  const set = PD_FIELDS.filter((f) => pdNum(s.personal, f.key) !== null).length;
+  if (!set) return "Body data and calculators";
+  return set === PD_FIELDS.length
+    ? "Body data complete"
+    : `${set} of ${PD_FIELDS.length} body details`;
 }
 
 /* The range and its session count sit on the Analytics hero card; the heading keeps the date. */

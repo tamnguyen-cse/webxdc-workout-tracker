@@ -230,10 +230,6 @@ function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps
     <main className="relative">
       {TABS.map((t) => (
         <section key={t.value} hidden={tab !== t.value}>
-          {/* A tab with a band draws its heading inside the band (`TabHero`). */}
-          {t.value === "personal" && (
-            <PageHeading page={t.value} summary={pageSummary(data, t.value)} />
-          )}
           <VisibleContext.Provider value={tab === t.value}>
             {t.value === "log" ? (
               <LogTab data={data} change={change} request={cycleRequest} />

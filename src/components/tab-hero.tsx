@@ -48,6 +48,12 @@ const TONES = {
     "bg-yellow-300 dark:bg-amber-700",
     "bg-violet-500 dark:bg-violet-800",
   ],
+  personal: [
+    "bg-pink-500 dark:bg-pink-900",
+    "bg-rose-400 dark:bg-rose-800",
+    "bg-fuchsia-400 dark:bg-fuchsia-800",
+    "bg-amber-300 dark:bg-amber-800",
+  ],
   stats: [
     "bg-violet-600 dark:bg-violet-900",
     "bg-fuchsia-500 dark:bg-fuchsia-800",
