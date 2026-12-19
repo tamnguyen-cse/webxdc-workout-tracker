@@ -13,12 +13,10 @@ import {
   TargetIcon,
   WorkoutIcon,
 } from "@/components/icons";
-import { Pill } from "@/components/pills";
 import { BlockHeading, Panel, Prop, RecordPage } from "@/components/record-page";
 import { TabHero } from "@/components/tab-hero";
 import {
   PD_FIELDS,
-  bmiCategory,
   outOfRange,
   pdNum,
   personalDirty,
@@ -43,7 +41,8 @@ const FIELD_ICON: Record<NumericField, ReactNode> = {
   freq: <WorkoutIcon />,
 };
 
-/* A calculator: its name and result, then how it is worked out. */
+/* A calculator: its name and result, then how it is worked out. A result the band's card
+   already shows is left out here (no children); the row still says how it is worked out. */
 function Calc({
   label,
   icon,
@@ -53,7 +52,7 @@ function Calc({
   label: string;
   icon: ReactNode;
   desc: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="border-b border-black/5 py-2.5 last:border-0 dark:border-white/10">
@@ -76,7 +75,6 @@ const Needs = ({ what }: { what: string }) => (
 
 function Calculations({ data }: { data: AppState }) {
   const r = personalResults(data.personal);
-  const cat = r.bmi ? bmiCategory(r.bmi) : null;
   return (
     <Panel className="!py-1">
       <Calc
@@ -84,14 +82,7 @@ function Calculations({ data }: { data: AppState }) {
         icon={<ScaleIcon />}
         desc="Body mass index = weight ÷ height² (m). Under 18.5 underweight, 18.5–24.9 normal, 25–29.9 overweight, 30+ obese. Adults only; muscle mass reads as overweight."
       >
-        {r.bmi && cat ? (
-          <span className="flex items-center gap-2">
-            <b>{r.bmi.toFixed(1)}</b>
-            <Pill color={cat.color}>{cat.label}</Pill>
-          </span>
-        ) : (
-          <Needs what="height and weight" />
-        )}
+        {r.bmi ? null : <Needs what="height and weight" />}
       </Calc>
       <Calc
         label="Healthy range"
@@ -105,7 +96,7 @@ function Calculations({ data }: { data: AppState }) {
         icon={<FlameIcon />}
         desc="Basal metabolic rate (Mifflin–St Jeor): energy burnt at complete rest."
       >
-        {r.bmr ? `${r.bmr} kcal/day` : <Needs what="height, weight and age" />}
+        {r.bmr ? r.tdee ? `${r.bmr} kcal/day` : null : <Needs what="height, weight and age" />}
       </Calc>
       <Calc
         label="TDEE"
@@ -113,7 +104,7 @@ function Calculations({ data }: { data: AppState }) {
         desc="Total daily energy expenditure = BMR × activity factor: 0 workouts/week ×1.2, 1–3 ×1.375, 4–5 ×1.55, 6–7 ×1.725, 8+ ×1.9. Eating this much keeps your weight steady."
       >
         {r.tdee && r.act ? (
-          `${r.tdee} kcal/day · ${r.act.label} (×${r.act.factor})`
+          `${r.act.label} (×${r.act.factor})`
         ) : (
           <Needs what="BMR inputs and workouts/week" />
         )}
@@ -124,7 +115,7 @@ function Calculations({ data }: { data: AppState }) {
         desc="TDEE − 500 kcal loses about 0.5 kg a week (never below BMR); TDEE + 300 kcal is a lean bulk."
       >
         {r.tdee && r.bmr ? (
-          `lose ${Math.max(r.bmr, r.tdee - 500)} · keep ${r.tdee} · gain ${r.tdee + 300} kcal/day`
+          `lose ${Math.max(r.bmr, r.tdee - 500)} · gain ${r.tdee + 300} kcal/day`
         ) : (
           <Needs what="TDEE" />
         )}
@@ -134,7 +125,7 @@ function Calculations({ data }: { data: AppState }) {
         icon={<ProteinIcon />}
         desc="1.6–2.2 g per kg of body weight a day supports muscle gain from training."
       >
-        {r.protein ? `${r.protein[0]}–${r.protein[1]} g/day` : <Needs what="weight" />}
+        {r.protein ? null : <Needs what="weight" />}
       </Calc>
     </Panel>
   );
