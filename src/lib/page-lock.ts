@@ -37,14 +37,26 @@ export const lockedAt = (root: Lockable): number | null => holders.get(root)?.y 
 /** What the window shows now, and how far it can scroll. */
 export type View = { x: number; y: number; max: number; offsetTop: number };
 
+/** Where to scroll the window, and whether to move it a pixel away first. */
+export type Reset = { y: number; nudge: boolean };
+
 /**
  * Where to put the window back once the keyboard is gone, or null when it is already right.
  * iOS scrolls the whole web view to keep a field above the keyboard and does not always scroll
- * it back, which left the fixed dock floating mid-screen and the page under the status bar.
- * Under a locked page the window goes back to where it was locked; otherwise it is clamped to
- * its scroll range. A view still shifted by the keyboard (`offsetTop`) is always re-placed.
+ * it back: the visible area stayed below the page's layout box, so the fixed dock floated
+ * mid-screen over blank space and the page slid under the status bar. Under a locked page the
+ * window goes back to where it was locked, else to where it stood before the keyboard opened
+ * (`before`), else it stays; always within its scroll range. WebKit ignores a scroll to where
+ * the window already is, which leaves a shifted view shifted, so then it is `nudge`d first.
  */
-export function keyboardReset(view: View, locked: number | null): number | null {
-  const y = locked ?? Math.max(0, Math.min(view.y, view.max));
-  return view.y !== y || view.x !== 0 || view.offsetTop > 0 ? y : null;
+export function keyboardReset(
+  view: View,
+  locked: number | null,
+  before: number | null,
+): Reset | null {
+  const max = Math.max(0, view.max);
+  const y = Math.max(0, Math.min(locked ?? before ?? view.y, max));
+  const shifted = view.offsetTop !== 0 || view.x !== 0;
+  if (view.y !== y) return { y, nudge: false };
+  return shifted ? { y, nudge: true } : null;
 }
