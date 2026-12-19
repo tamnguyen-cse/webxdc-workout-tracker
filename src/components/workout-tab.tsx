@@ -22,6 +22,7 @@ import {
 } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
 import { archiveRecord, cyclesUsing, exById, live, restoreRecord, usedIn } from "@/lib/model";
+import { workoutHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import type { AppState, Exercise } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
@@ -151,16 +152,18 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
     <div className="flex flex-col gap-3">
       <TabHero
         tone="orange"
-        kicker={archived ? "Exercise library · Archive" : "Exercise library"}
-        stats={[
-          archived
-            ? { value: String(data.exercises.length - activeCount), label: "archived" }
-            : { value: String(activeCount), label: activeCount === 1 ? "exercise" : "exercises" },
-          {
-            value: String(data.settings.levels.length),
-            label: data.settings.levels.length === 1 ? "level" : "levels",
-          },
-        ]}
+        {...(archived
+          ? {
+              kicker: "Archive",
+              stats: [
+                { value: String(data.exercises.length - activeCount), label: "archived" },
+                {
+                  value: String(data.settings.levels.length),
+                  label: data.settings.levels.length === 1 ? "level" : "levels",
+                },
+              ],
+            }
+          : workoutHero(data))}
       >
         <ListTools
           search={{

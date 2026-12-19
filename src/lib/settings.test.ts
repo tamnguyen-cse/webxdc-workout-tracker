@@ -100,8 +100,8 @@ describe("page summaries", () => {
   const now = new Date(2026, 9, 10);
 
   it("says what each tab holds", () => {
-    expect(pageSummary(state, "log", "2w", now)).toBe("1 cycle · 2 sessions · latest 2026-10-04");
-    expect(pageSummary(state, "plan")).toBe("1 plan · default: Base · 1 archived");
+    expect(pageSummary(state, "log")).toBe("1 cycle · 2 sessions");
+    expect(pageSummary(state, "plan")).toBe("1 plan · 1 archived");
     expect(pageSummary(state, "workout")).toBe("3 exercises");
     expect(pageSummary(state, "personal")).toBe("BMI 23.1 (normal) · TDEE 2674 kcal/day");
     expect(pageSummary(state, "stats", "2w", now)).toBe(

@@ -42,6 +42,7 @@ import {
   tplById,
   volText,
 } from "@/lib/model";
+import { logHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import { isTimerDay, timerSecs } from "@/lib/timer";
 import type { AppState, Cycle } from "@/lib/types";
@@ -257,16 +258,18 @@ export function LogTab({
     <div className="flex flex-col gap-3">
       <TabHero
         tone="blue"
-        kicker={archived ? "Cycles · Archive" : "Cycles"}
-        stats={[
-          archived
-            ? { value: String(data.cycles.length - activeCount), label: "archived" }
-            : { value: String(activeCount), label: activeCount === 1 ? "cycle" : "cycles" },
-          {
-            value: String(sessionCount({ cycles: live(data.cycles) })),
-            label: "sessions logged",
-          },
-        ]}
+        {...(archived
+          ? {
+              kicker: "Cycles · Archive",
+              stats: [
+                { value: String(data.cycles.length - activeCount), label: "archived" },
+                {
+                  value: String(sessionCount({ cycles: live(data.cycles) })),
+                  label: "sessions logged",
+                },
+              ],
+            }
+          : logHero(data))}
       >
         <ListTools
           archived={archived}

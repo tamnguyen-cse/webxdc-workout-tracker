@@ -1,6 +1,9 @@
-/** The one-line live summary under each page's title, as the Prism app wrote it. */
+/**
+ * The one-line summary under each page's title: the tab's inventory. What is happening now
+ * goes on the tab's hero card (`heroes.ts`), so no figure appears in both places.
+ */
 import { latestSession, rangeLabel, rangeSessions } from "@/lib/analytics";
-import { defaultTpl, live, sessionCount } from "@/lib/model";
+import { live, sessionCount } from "@/lib/model";
 import { bmiCategory, personalResults } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
@@ -14,12 +17,9 @@ function logSummary(s: AppState): string {
   const cs = live(s.cycles);
   if (!s.cycles.length) return "Start a cycle from your default plan";
   const sess = sessionCount({ cycles: cs });
-  const dates = cs.flatMap((c) => c.sessions.map((x) => x.date)).sort();
-  const last = dates[dates.length - 1];
   return (
     plural(cs.length, "cycle") +
     (sess ? ` · ${plural(sess, "session")}` : "") +
-    (last ? ` · latest ${last}` : "") +
     archivedTail(s.cycles.length, cs.length)
   );
 }
@@ -27,12 +27,7 @@ function logSummary(s: AppState): string {
 function planSummary(s: AppState): string {
   const ts = live(s.templates);
   if (!s.templates.length) return "Reusable sets of days and exercises";
-  const dt = defaultTpl(s);
-  return (
-    plural(ts.length, "plan") +
-    (dt ? ` · default: ${dt.name}` : "") +
-    archivedTail(s.templates.length, ts.length)
-  );
+  return plural(ts.length, "plan") + archivedTail(s.templates.length, ts.length);
 }
 
 function workoutSummary(s: AppState): string {
