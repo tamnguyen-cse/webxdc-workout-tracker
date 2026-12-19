@@ -33,9 +33,9 @@ import {
   BackIcon,
   GearIcon,
   GlassButton,
-  GlassTabs,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
   GlassToaster,
-  TAB_HIGHLIGHT,
   TINTED,
   TitleBar,
   useBackScreen,
@@ -171,34 +171,50 @@ function usePageScroll(page: Page) {
   return { leave, savedOf };
 }
 
-/* The dock is one wide pill floating over the page, as Instagram's: icons spread evenly, the
-   selected one on a soft grey pill. Its background is opaque, because the clear-glass lens takes
-   its tone from the first visible colour behind it: a translucent dock let the page scrolling
-   under it flip the pill between light and dark and hide the selected icon. The selected pill
-   is opaque too: the moving lens takes the pill's colour without its alpha, so a 12 % white
-   pill travelled as solid white. Its two greys are what 7 % black on white and 12 % white on
-   neutral-900 look like. Icons alone keep all five tabs on the smallest phone; each says its
-   name to a screen reader. */
+/* The dock is one body of clear glass floating over the page, like a video app's dark dock: the
+   page shows bent through it and mirrored along its rim. That is wanted here, because the bar is
+   part of the main pages; overlays keep tinted glass so the page never shows through them. The
+   kit has no tab bar, so this is a `GlassButtonGroup` (a toolbar of plain buttons in one glass
+   body), not `GlassTabs`, whose glass is only the travelling lens. Its selected pill is a span
+   of our own that slides under the icons. Clear glass is light or dark by what lies behind it,
+   not by the theme, and the kit marks which on the group as `data-glass-tone`: the pill and the
+   icons follow that mark (a white pill and white icons on dark glass, a faint black pill and
+   near-black icons on light glass), and the theme only until the glass first draws. Icons alone
+   keep all five tabs on the smallest phone; each says its name to a screen reader. */
+const DOCK_PILL =
+  "bg-black/8 dark:bg-white/18 group-data-[glass-tone=dark]/dock:bg-white/18 group-data-[glass-tone=light]/dock:bg-black/8";
+
 function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
+  const at = TABS.findIndex((t) => t.value === value);
   return (
     <nav
       aria-label="Tabs"
       className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
     >
-      <GlassTabs
+      <GlassButtonGroup
         aria-label="Tabs"
         size="lg"
-        className="w-full max-w-md justify-between border border-white/70 !bg-white p-1.5 shadow-lg shadow-black/10 dark:border-white/10 dark:!bg-neutral-900 dark:shadow-black/40 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
-        highlightClassName={TAB_HIGHLIGHT}
-        value={value}
-        onValueChange={onPick}
-        options={TABS.map((t) => ({
-          value: t.value,
-          label: "",
-          icon: t.icon,
-          "aria-label": t.label,
-        }))}
-      />
+        material="clear"
+        tint={0.8}
+        className="group/dock w-full max-w-md shadow-lg shadow-black/10 dark:shadow-black/40"
+      >
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/5)] rounded-full transition-[translate,opacity] duration-250 ease-out motion-reduce:transition-none ${DOCK_PILL} ${at < 0 ? "opacity-0" : ""}`}
+          style={{ translate: `${Math.max(at, 0) * 100}% 0` }}
+        />
+        {TABS.map((t) => (
+          <GlassButtonGroupItem
+            key={t.value}
+            aria-label={t.label}
+            aria-current={value === t.value ? "page" : undefined}
+            className="relative h-12 flex-1 !px-0 opacity-60 transition-opacity aria-[current=page]:opacity-100 [&_svg]:!size-6"
+            onClick={() => onPick(t.value)}
+          >
+            {t.icon}
+          </GlassButtonGroupItem>
+        ))}
+      </GlassButtonGroup>
     </nav>
   );
 }
