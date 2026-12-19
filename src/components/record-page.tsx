@@ -25,6 +25,19 @@ type Props = {
 };
 
 /**
+ * The page bar's own buttons (Back, Edit, Delete Forever) are tinted in the page's colours.
+ * Clear glass there pictured what lay around it: the app's top bar under the page (the logo,
+ * the Settings gear) and the page's own text, mirrored in the button's rim.
+ */
+export const BAR_BUTTON = "bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white";
+
+/**
+ * The ⋯ menu's trigger takes no `material`: with `data-glass-fill` its glass, and the menu it
+ * opens, take this background instead, as a tinted button's do. The `!` beats the kit's own.
+ */
+export const BAR_MENU = "!bg-white text-neutral-900 dark:!bg-neutral-800 dark:text-white";
+
+/**
  * A record's own page over the tab: its view or its editor. A plain panel (the glass is on
  * its controls), the bar at the top and the page scrolling under it. Phones see it full
  * screen; wider screens a centred column.
@@ -103,14 +116,12 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
       ) : (
         <header className="shrink-0 pt-[env(safe-area-inset-top)]">
           <div className="mx-auto flex h-14 max-w-3xl items-center gap-2 px-4">
-            {/* Tinted, so it bends nothing: clear glass here pictured the app's top bar under the
-                page, and smeared its logo behind the chevron. */}
             <GlassButton
               aria-label="Back"
               title="Back (Esc)"
               icon={<BackIcon />}
               material="tinted"
-              className="w-10 shrink-0 bg-white !px-0 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+              className={`w-10 shrink-0 !px-0 ${BAR_BUTTON}`}
               onClick={onClose}
             />
             <span className="min-w-0 flex-1 truncate text-sm text-neutral-500">{crumb}</span>

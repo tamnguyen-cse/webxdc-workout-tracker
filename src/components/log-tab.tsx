@@ -7,7 +7,7 @@ import { TitleField } from "@/components/exercise-editor";
 import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import type { CycleRequest } from "@/components/nav";
 import { Pill } from "@/components/pills";
-import { RecordPage } from "@/components/record-page";
+import { BAR_BUTTON, BAR_MENU, RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
 import { SessionEditorBody, dayClock } from "@/components/session-editor";
 import { useWorkoutTimer } from "@/components/workout-timer";
@@ -356,7 +356,13 @@ export function LogTab({
           actions={
             viewed.archived ? (
               <>
-                <GlassButton onClick={() => void remove(viewed.id)}>Delete Forever</GlassButton>
+                <GlassButton
+                  material="tinted"
+                  className={BAR_BUTTON}
+                  onClick={() => void remove(viewed.id)}
+                >
+                  Delete Forever
+                </GlassButton>
                 <GlassButton
                   material="tinted"
                   className="bg-blue-600 text-white"
@@ -372,10 +378,20 @@ export function LogTab({
             ) : (
               <>
                 {!viewed.done && (
-                  <GlassButton onClick={() => openEditor(viewed.id)}>Edit</GlassButton>
+                  <GlassButton
+                    material="tinted"
+                    className={BAR_BUTTON}
+                    onClick={() => openEditor(viewed.id)}
+                  >
+                    Edit
+                  </GlassButton>
                 )}
                 <BackDropdownMenu over="edge">
-                  <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
+                  <GlassDropdownMenuTrigger
+                    aria-label="More actions"
+                    data-glass-fill=""
+                    className={`w-10 !px-0 ${BAR_MENU}`}
+                  >
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>
                   <GlassDropdownMenuContent align="end">

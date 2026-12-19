@@ -8,7 +8,7 @@ import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-t
 import { PlanEditorBody } from "@/components/plan-editor";
 import { PlanBody } from "@/components/plan-page";
 import { Pill } from "@/components/pills";
-import { RecordPage } from "@/components/record-page";
+import { BAR_BUTTON, BAR_MENU, RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
 import {
   archiveRecord,
@@ -324,7 +324,11 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
           actions={
             viewed.archived ? (
               <>
-                <GlassButton onClick={() => void remove(viewed.id, null)}>
+                <GlassButton
+                  material="tinted"
+                  className={BAR_BUTTON}
+                  onClick={() => void remove(viewed.id, null)}
+                >
                   Delete Forever
                 </GlassButton>
                 <GlassButton
@@ -341,11 +345,19 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
               </>
             ) : (
               <>
-                <GlassButton onClick={() => openEditor(viewed, screen.ver, false, true)}>
+                <GlassButton
+                  material="tinted"
+                  className={BAR_BUTTON}
+                  onClick={() => openEditor(viewed, screen.ver, false, true)}
+                >
                   Edit
                 </GlassButton>
                 <BackDropdownMenu over="edge">
-                  <GlassDropdownMenuTrigger aria-label="More actions" className="w-10 !px-0">
+                  <GlassDropdownMenuTrigger
+                    aria-label="More actions"
+                    data-glass-fill=""
+                    className={`w-10 !px-0 ${BAR_MENU}`}
+                  >
                     <DotsIcon />
                   </GlassDropdownMenuTrigger>
                   <GlassDropdownMenuContent align="end">
