@@ -47,6 +47,7 @@ import { PAGE_ROWS, paginate } from "@/lib/paging";
 import { isTimerDay, timerSecs } from "@/lib/timer";
 import type { AppState, Cycle } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
+import { pageSummary } from "@/lib/summary";
 import {
   BackDropdownMenu,
   DotsIcon,
@@ -257,7 +258,8 @@ export function LogTab({
   return (
     <div className="flex flex-col gap-3">
       <TabHero
-        tone="blue"
+        page="log"
+        summary={pageSummary(data, "log")}
         {...(archived
           ? {
               kicker: "Cycles · Archive",

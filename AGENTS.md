@@ -63,7 +63,9 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/workout-timer.tsx` | The one workout timer's provider and its pill in every bar |
 | `src/components/nav.tsx` | Open a cycle or Analytics from another tab; which tab is on screen |
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
-| `src/components/tab-hero.tsx` | The top of a list tab: flat-colour band, glass summary card, tools row (search, Show and layout menu, +) |
+| `src/components/tab-hero.tsx` | The top of a list tab: colour band with circles holding the page heading, a clear glass summary card and the tools row (search, Show and layout menu, +) |
+| `src/components/pages.tsx` | Each page's title, tint and icon |
+| `src/components/tab-title-bar.tsx` | The main tabs' row in Snaptic's bar, over a soft blurred fade; record pages keep `@/ui`'s solid `TitleBar` |
 | `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
 | `src/components/icons.tsx`, `colours.ts` | The app's own line icons (drawn with `Line` from `@/ui`); the ten value-list colours as classes |

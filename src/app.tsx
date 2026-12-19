@@ -12,6 +12,8 @@ import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
 import { LogIcon, PersonalIcon, PlanIcon, StatsIcon, WorkoutIcon } from "@/components/icons";
+import { PAGE } from "@/components/pages";
+import { TabTitleBar } from "@/components/tab-title-bar";
 import { InfoSheets, type Sheet } from "@/components/info-sheets";
 import { LogTab } from "@/components/log-tab";
 import { NavContext, VisibleContext, type CycleRequest, type Nav } from "@/components/nav";
@@ -26,7 +28,6 @@ import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/w
 import { defaultStatFilter } from "@/lib/analytics";
 import { lockedAt, onPageLock } from "@/lib/page-lock";
 import { pageSummary, type Page } from "@/lib/summary";
-import type { Colour } from "@/lib/types";
 import { useAppData } from "@/lib/use-app-data";
 import {
   AFTER_DIALOG_MS,
@@ -37,7 +38,6 @@ import {
   GlassButtonGroupItem,
   GlassToaster,
   TINTED,
-  TitleBar,
   useBackScreen,
   useGlassBar,
   useWarmToasts,
@@ -52,15 +52,6 @@ const TABS: readonly { value: Tab; label: string; icon: ReactNode }[] = [
   { value: "personal", label: "Personal", icon: <PersonalIcon /> },
   { value: "stats", label: "Analytics", icon: <StatsIcon /> },
 ];
-
-const PAGE: Record<Page, { title: string; tint: Colour; icon: ReactNode }> = {
-  log: { title: "Log", tint: "blue", icon: <LogIcon /> },
-  plan: { title: "Plan", tint: "green", icon: <PlanIcon /> },
-  workout: { title: "Workout", tint: "orange", icon: <WorkoutIcon /> },
-  personal: { title: "Personal", tint: "pink", icon: <PersonalIcon /> },
-  stats: { title: "Analytics", tint: "purple", icon: <StatsIcon /> },
-  settings: { title: "Settings", tint: "gray", icon: <GearIcon /> },
-};
 
 const afterDialog = (show: () => void) => void setTimeout(show, AFTER_DIALOG_MS);
 
@@ -92,14 +83,14 @@ function TopBar({
   if (glassBar)
     // Brand in the middle of the bar's row, the timer and Settings before the messenger's ⋯.
     return (
-      <TitleBar>
+      <TabTitleBar>
         <span className="flex-1" />
         {brand}
         <span className="flex flex-1 items-center justify-end gap-2">
           <TimerPill onJump={onTimer} />
           {gear}
         </span>
-      </TitleBar>
+      </TabTitleBar>
     );
   return (
     <header className="flex h-14 items-center justify-between gap-2">
@@ -235,12 +226,14 @@ type ViewsProps = Omit<ReturnType<typeof useAppData>, "error"> & {
    heading, so a swipe shows a neighbouring tab whole beside the page (`swipe-stage.ts`), and
    `main` is positioned for it. */
 function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps) {
-  const range = rest.statFilter.range;
   return (
     <main className="relative">
       {TABS.map((t) => (
         <section key={t.value} hidden={tab !== t.value}>
-          <PageHeading page={t.value} summary={pageSummary(data, t.value, range)} />
+          {/* A tab with a band draws its heading inside the band (`TabHero`). */}
+          {t.value === "personal" && (
+            <PageHeading page={t.value} summary={pageSummary(data, t.value)} />
+          )}
           <VisibleContext.Provider value={tab === t.value}>
             {t.value === "log" ? (
               <LogTab data={data} change={change} request={cycleRequest} />
@@ -259,7 +252,7 @@ function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps
       <section hidden={tab !== null}>
         <PageHeading
           page="settings"
-          summary={pageSummary(data, "settings", range)}
+          summary={pageSummary(data, "settings")}
           onBack={rest.onSettingsBack}
         />
         <SettingsView
@@ -364,7 +357,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
           screen made the phone widen the layout, which dropped the fixed dock off screen. */}
       <div
         className={`mx-auto min-h-dvh max-w-3xl overflow-x-clip px-4 pb-[calc(112px+env(safe-area-inset-bottom))] ${
-          // Under Snaptic's bar the page starts below TitleBar's solid strip.
+          // Under Snaptic's bar the page starts below the bar's row, under its soft fade.
           glassBar ? "pt-[calc(env(safe-area-inset-top)+20px)]" : "pt-[env(safe-area-inset-top)]"
         }`}
       >

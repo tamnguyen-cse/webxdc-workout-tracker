@@ -44,6 +44,7 @@ import {
 } from "@/lib/plans";
 import type { AppState, Template } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
+import { pageSummary } from "@/lib/summary";
 import {
   BackDropdownMenu,
   DotsIcon,
@@ -218,7 +219,8 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
   return (
     <div className="flex flex-col gap-3">
       <TabHero
-        tone="green"
+        page="plan"
+        summary={pageSummary(data, "plan")}
         {...(archived
           ? {
               kicker: "Plans · Archive",

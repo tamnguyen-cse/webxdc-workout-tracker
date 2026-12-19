@@ -52,11 +52,8 @@ function statsSummary(s: AppState): string {
   return latest ? `Latest session ${latest.s.date}` : "No sessions logged yet";
 }
 
-/**
- * The page's heading line. `_statRange` is unread since the range's figures moved to the
- * Analytics hero card; it goes once `app.tsx` stops passing it.
- */
-export function pageSummary(s: AppState, page: Page, _statRange?: string): string {
+/** The page's heading line: what the page holds. The band's card shows what is happening now. */
+export function pageSummary(s: AppState, page: Page): string {
   switch (page) {
     case "log":
       return logSummary(s);

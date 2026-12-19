@@ -23,6 +23,7 @@ import { sessionDays } from "@/lib/calendar";
 import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
+import { pageSummary } from "@/lib/summary";
 import { GlassSelect, GlassTabs } from "@/ui";
 
 const RANGE_TABS = STAT_RANGES.map((r) => ({
@@ -61,7 +62,8 @@ export function AnalyticsTab({
   return (
     <div className="flex flex-col gap-3">
       <TabHero
-        tone="purple"
+        page="stats"
+        summary={pageSummary(data, "stats")}
         kicker={`${rangeLabel(filter.range)} · ${plural(flat.length, "session")}`}
         stats={rangeFigureStats(figures)}
       >
