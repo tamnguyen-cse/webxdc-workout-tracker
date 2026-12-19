@@ -4,6 +4,7 @@ import { VisibleContext, useNav } from "@/components/nav";
 import { useSheetSwipe } from "@/components/use-sheet-swipe";
 import { TimerPill, useWorkoutTimer } from "@/components/workout-timer";
 import { OVER_PAGE, anyOpen } from "@/lib/over-page";
+import { lockPage } from "@/lib/page-lock";
 import { isTyping, pageRoute, viewAction, type ViewAction } from "@/lib/shortcuts";
 import { BackIcon, GlassButton, TitleBar, useBackScreen, useGlassBar } from "@/ui";
 
@@ -39,6 +40,9 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
   const root = useRef<HTMLDivElement>(null);
   // a view closes on a swipe down; an editor never does, so a stray drag loses no edits
   useSheetSwipe(root, scroller, visible && !onSave, onClose);
+  // Only the page on screen holds the lock: one left open in a hidden tab must not freeze the
+  // tab the user switched to.
+  useEffect(() => (visible ? lockPage(document.documentElement) : undefined), [visible]);
 
   const handlers = useRef({ onClose, onSave, keys, playing, jump: nav.jumpToTimer });
   useEffect(() => {
