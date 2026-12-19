@@ -140,7 +140,9 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
     >;
     expect(Object.keys(mine).sort()).toEqual(Object.keys(old).sort());
     for (const [date, rows] of Object.entries(mine)) {
-      expect(rows.map((r) => [r.label, r.right])).toEqual(old[date].map((r) => [r.label, r.right]));
+      // The port shows the time with a line clock, so its row keeps it apart; Prism's text joins it.
+      const asPrism = rows.map((r) => [r.label, r.right + (r.dur ? ` · ⏱ ${r.dur}` : "")]);
+      expect(asPrism).toEqual(old[date].map((r) => [r.label, r.right]));
       const month = date.slice(0, 7);
       expect(lastDayIn(mine, month)).toBe(prism["lastDayIn"](old, month));
     }

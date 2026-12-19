@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { PILL } from "@/components/colours";
-import { BodyweightIcon, WorkoutIcon } from "@/components/icons";
+import { BodyweightIcon, ClockIcon, WorkoutIcon } from "@/components/icons";
 import { levelOf } from "@/lib/levels";
 import type { Colour, Level } from "@/lib/types";
 
@@ -74,3 +74,25 @@ export const VideoLink = ({
       {label}
     </a>
   ) : null;
+
+/** " · 🕓 52 min": a workout time after other figures, the clock drawn as a line icon. */
+export const DurTag = ({ text }: { text: string }) =>
+  text ? (
+    <>
+      {" · "}
+      <span
+        title="Workout time"
+        className="inline-flex items-center gap-1 align-[-2px] [&_svg]:size-3.5"
+      >
+        <ClockIcon />
+        {text}
+      </span>
+    </>
+  ) : null;
+
+/** The active timer's mark: the line clock, named for a screen reader. */
+export const TimerMark = () => (
+  <span aria-label="active timer" className="inline-flex [&_svg]:size-3.5">
+    <ClockIcon />
+  </span>
+);

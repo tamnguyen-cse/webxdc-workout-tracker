@@ -2,6 +2,16 @@
 export type Lockable = { style: { overflow: string } };
 
 const holders = new WeakMap<Lockable, { count: number; before: string; y: number }>();
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const listener of listeners) listener();
+};
+
+/** Calls `listener` whenever a page locks or the last lock goes; returns the unsubscribe. */
+export function onPageLock(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 /**
  * Stops the page behind a record page from scrolling: a wheel or drag over the page's bar, or
@@ -17,6 +27,7 @@ export function lockPage(root: Lockable, y: number): () => void {
   else {
     holders.set(root, { count: 1, before: root.style.overflow, y });
     root.style.overflow = "hidden";
+    changed();
   }
   let released = false;
   return () => {
@@ -28,6 +39,7 @@ export function lockPage(root: Lockable, y: number): () => void {
     if (now.count > 0) return;
     holders.delete(root);
     root.style.overflow = now.before;
+    changed();
   };
 }
 

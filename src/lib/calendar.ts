@@ -4,14 +4,15 @@
  * the chart date range.
  */
 import { flatSessions } from "@/lib/analytics";
-import { dayName, durTag, volText } from "@/lib/model";
+import { dayName, durOf, volText } from "@/lib/model";
 import type { AppState } from "@/lib/types";
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
-export type CalRow = { id: string; cycleId: string; label: string; right: string };
+/** `dur`: the session's workout time, shown with a clock after `right`; "" when untimed. */
+export type CalRow = { id: string; cycleId: string; label: string; right: string; dur: string };
 
-/** Every session across all cycles, by date: "Cycle 3 · Push", "120 reps · ⏱ 45 min". */
+/** Every session across all cycles, by date: "Cycle 3 · Push", "120 reps", "45 min". */
 export function sessionDays(s: AppState): Record<string, CalRow[]> {
   const days: Record<string, CalRow[]> = {};
   for (const { c, s: sess } of flatSessions(s)) {
@@ -19,7 +20,8 @@ export function sessionDays(s: AppState): Record<string, CalRow[]> {
       id: `${c.id}:${sess.dayId}`,
       cycleId: c.id,
       label: `${c.name} · ${dayName(c, sess.dayId)}`,
-      right: volText(s, sess) + durTag(sess),
+      right: volText(s, sess),
+      dur: durOf(sess),
     });
   }
   return days;

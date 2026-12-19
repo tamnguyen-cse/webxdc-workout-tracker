@@ -11,6 +11,7 @@ import {
 } from "@/lib/calendar";
 import { plural, today } from "@/lib/units";
 import { GlassButton } from "@/ui";
+import { DurTag } from "@/components/pills";
 
 /* Workout days tinted by how busy they were, 1–3 against the month's busiest. */
 const LEVEL = [
@@ -50,7 +51,10 @@ function DayList({
           className="flex w-full items-baseline justify-between gap-3 border-t border-black/5 py-2 text-left text-sm hover:bg-black/[0.02] dark:border-white/10 dark:hover:bg-white/[0.03]"
         >
           <span className="min-w-0 font-medium">{r.label}</span>
-          <span className="shrink-0 text-neutral-500 tabular-nums">{r.right}</span>
+          <span className="shrink-0 text-neutral-500 tabular-nums">
+            {r.right}
+            <DurTag text={r.dur} />
+          </span>
         </button>
       ))}
     </>

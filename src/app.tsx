@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
 import { AskDialog } from "@/components/ask-dialog";
@@ -16,6 +24,7 @@ import { useShortcuts } from "@/components/use-shortcuts";
 import { useTabSwipe } from "@/components/use-tab-swipe";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
 import { defaultStatFilter } from "@/lib/analytics";
+import { lockedAt, onPageLock } from "@/lib/page-lock";
 import { pageSummary, type Page } from "@/lib/summary";
 import type { Colour } from "@/lib/types";
 import { useAppData } from "@/lib/use-app-data";
@@ -27,6 +36,7 @@ import {
   GlassTabs,
   GlassToaster,
   TAB_HIGHLIGHT,
+  TINTED,
   TitleBar,
   useBackScreen,
   useGlassBar,
@@ -74,7 +84,8 @@ function TopBar({
       aria-label="Settings"
       title="Settings"
       icon={<GearIcon />}
-      className="w-10 !px-0"
+      material="tinted"
+      className={`w-10 !px-0 ${TINTED}`}
       onClick={onSettings}
     />
   );
@@ -132,6 +143,11 @@ function PageHeading({
       </div>
     </div>
   );
+}
+
+/** Whether a record page is over the tab now (it holds the page lock). */
+function usePageOpen(): boolean {
+  return useSyncExternalStore(onPageLock, () => lockedAt(document.documentElement) !== null);
 }
 
 /**
@@ -280,6 +296,7 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
   const glassBar = useGlassBar();
   useWarmToasts();
   useKeyboardReset();
+  const pageOpen = usePageOpen();
 
   const timer = useWorkoutTimer();
   const [cycleRequest, setCycleRequest] = useState<CycleRequest | null>(null);
@@ -329,8 +346,18 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
     <NavContext.Provider value={nav}>
       {/* Clipped sideways: a swipe's neighbours sit beside the page, and any width past the
           screen made the phone widen the layout, which dropped the fixed dock off screen. */}
-      <div className="mx-auto min-h-dvh max-w-3xl overflow-x-clip px-4 pt-[env(safe-area-inset-top)] pb-[calc(112px+env(safe-area-inset-bottom))]">
-        <TopBar glassBar={glassBar} onSettings={() => go("settings")} onTimer={nav.jumpToTimer} />
+      <div
+        className={`mx-auto min-h-dvh max-w-3xl overflow-x-clip px-4 pb-[calc(112px+env(safe-area-inset-bottom))] ${
+          // Under Snaptic's bar the page starts below TitleBar's solid strip.
+          glassBar ? "pt-[calc(env(safe-area-inset-top)+20px)]" : "pt-[env(safe-area-inset-top)]"
+        }`}
+      >
+        {/* Hidden while a record page is over the tab: its glass (the timer pill, Settings) sat
+            under the page's own bar buttons, and glass that close melts into one body, which
+            smeared Save and Edit. */}
+        <div hidden={pageOpen}>
+          <TopBar glassBar={glassBar} onSettings={() => go("settings")} onTimer={nav.jumpToTimer} />
+        </div>
 
         {/* A swipe slides this whole block: each page's heading slides with its page. */}
         <div ref={sliding}>

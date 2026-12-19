@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { keyboardReset, lockPage, lockedAt, type Lockable } from "@/lib/page-lock";
+import { keyboardReset, lockPage, lockedAt, onPageLock, type Lockable } from "@/lib/page-lock";
 
 const root = (overflow = ""): Lockable => ({ style: { overflow } });
 
@@ -38,6 +38,24 @@ describe("lockPage", () => {
     expect(html.style.overflow).toBe("hidden");
     second();
     expect(html.style.overflow).toBe("");
+  });
+});
+
+describe("onPageLock", () => {
+  it("tells only when the page locks and when the last lock goes", () => {
+    const html = root();
+    let calls = 0;
+    const off = onPageLock(() => (calls += 1));
+    const first = lockPage(html, 0);
+    const second = lockPage(html, 0);
+    expect(calls).toBe(1);
+    first();
+    expect(calls).toBe(1);
+    second();
+    expect(calls).toBe(2);
+    off();
+    lockPage(html, 0)();
+    expect(calls).toBe(2);
   });
 });
 

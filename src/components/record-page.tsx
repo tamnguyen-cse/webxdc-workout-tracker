@@ -127,7 +127,7 @@ export function RecordPage({ crumb, title, actions, onClose, onSave, keys, child
             timer.act
               ? "pb-[calc(96px+env(safe-area-inset-bottom))]"
               : "pb-[calc(32px+env(safe-area-inset-bottom))]"
-          } ${glassBar ? "pt-[calc(env(safe-area-inset-top)+12px)]" : "pt-2"}`}
+          } ${glassBar ? "pt-[calc(env(safe-area-inset-top)+20px)]" : "pt-2"}`}
         >
           <div className="mb-4">{title}</div>
           {children}

@@ -11,7 +11,7 @@ import {
   ResetIcon,
   UpIcon,
 } from "@/components/icons";
-import { LevelPill, LoadIcon, Pill, VideoLink } from "@/components/pills";
+import { DurTag, LevelPill, LoadIcon, Pill, TimerMark, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
@@ -31,7 +31,7 @@ import {
 import { calcClean, clockText } from "@/lib/formula";
 import { colourOf } from "@/lib/levels";
 import { isTime, slotOf } from "@/lib/migrations";
-import { dayName, durTag, exById, tplById, volText } from "@/lib/model";
+import { dayName, durOf, exById, tplById, volText } from "@/lib/model";
 import {
   clockFace,
   commitsTypedTime,
@@ -295,7 +295,7 @@ function DayChips({ c, dayId, timer, onPickDay, onMoveDay }: ChipsProps) {
                 />
                 {d.name}
                 {daySession(c, d.id) && <span aria-label="logged">✓</span>}
-                {isTimerDay(timer, c.id, d.id) && <span aria-label="active timer">⏱</span>}
+                {isTimerDay(timer, c.id, d.id) && <TimerMark />}
               </button>
             );
           })}
@@ -465,7 +465,7 @@ function SessionLog({
           >
             <span className="min-w-0 flex-1">
               {s.date} · {dayName(c, s.dayId)}: {volText(data, s)}
-              {durTag(s)}
+              <DurTag text={durOf(s)} />
               {daySession(c, s.dayId) !== s && (
                 <span className="text-neutral-500">
                   {" "}

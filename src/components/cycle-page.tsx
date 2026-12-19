@@ -1,10 +1,10 @@
 import { DayHeading } from "@/components/plan-page";
-import { LoadIcon, Pill } from "@/components/pills";
+import { DurTag, LoadIcon, Pill } from "@/components/pills";
 import { Panel, Prop } from "@/components/record-page";
 import { orderedEntries, orderedSessions } from "@/lib/cycles";
 import { entryText } from "@/lib/history";
 import { entryEx, isTime } from "@/lib/migrations";
-import { durTag, exById, exName, itemLoad, tplById, volText } from "@/lib/model";
+import { durOf, exById, exName, itemLoad, tplById, volText } from "@/lib/model";
 import type { AppState, Cycle } from "@/lib/types";
 import { plural } from "@/lib/units";
 
@@ -34,9 +34,12 @@ export function CycleBody({ data, c }: { data: AppState; c: Cycle }) {
         </Prop>
         <Prop label="Days">{c.days.map((d) => d.name).join(", ")}</Prop>
         <Prop label="Sessions">
-          {ss.length
-            ? `${plural(ss.length, "session")} · ${volText(data, ss)} total${durTag(ss)}`
-            : ""}
+          {ss.length > 0 && (
+            <>
+              {`${plural(ss.length, "session")} · ${volText(data, ss)} total`}
+              <DurTag text={durOf(ss)} />
+            </>
+          )}
         </Prop>
         <Prop label="Last session">{last}</Prop>
       </Panel>
@@ -47,7 +50,7 @@ export function CycleBody({ data, c }: { data: AppState; c: Cycle }) {
           <section key={`${s.dayId}-${s.date}`}>
             <DayHeading
               day={day ?? { name: "?", color: "gray" }}
-              note={`${s.date} · ${volText(data, s)}${durTag(s)}`}
+              note={[s.date, volText(data, s), durOf(s)].filter(Boolean).join(" · ")}
             />
             <Panel className="!py-1">
               {orderedEntries(day, s.entries).map(([slot, en]) => {

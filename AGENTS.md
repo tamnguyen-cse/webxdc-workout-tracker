@@ -16,8 +16,8 @@ and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout tim
 ## Style
 
 - style: liquid-glass
-- library: bilalgursen/liquid-glass@f938e12
-- stamp: 2026-12-19.2
+- library: bilalgursen/liquid-glass@eb79ea7
+- stamp: 2026-12-19.3
 
 The `sync-app-style` skill's liquid-glass style (`styles/liquid-glass/` there): the kit in
 `src/components/liquid-glass/`, the house adapter in `src/ui/`. To update, run that skill's
@@ -97,7 +97,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   `src/components/tab-hero.tsx` keeps the app's own `TabHero` / `ListTools` (Archive shelf and
   layout in the menu), built from `@/ui` parts.
 - **Check upstream `bilalgursen/liquid-glass` fixes on future kit updates** (tracked against
-  `f938e12`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
+  `eb79ea7`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
   `glass-layer.tsx`) should follow theme mode (`dark` | `light`) rather than flipping on
   translucent ancestors — keep translucent backgrounds off ancestors of clear glass until fixed;
   (2) `engine.ts` `webglcontextlost` should tear down global listeners and `MutationObserver`s

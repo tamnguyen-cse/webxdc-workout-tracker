@@ -6,7 +6,8 @@ import { CycleBody, StatusPill } from "@/components/cycle-page";
 import { TitleField } from "@/components/exercise-editor";
 import { CardGrid, Pager, RowCard, focusRow, useView } from "@/components/list-tools";
 import type { CycleRequest } from "@/components/nav";
-import { Pill } from "@/components/pills";
+import { ClockIcon } from "@/components/icons";
+import { DurTag, Pill } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
 import { SessionEditorBody, dayClock } from "@/components/session-editor";
@@ -33,7 +34,7 @@ import {
   archiveRecord,
   cycById,
   defaultTpl,
-  durTag,
+  durOf,
   live,
   restoreRecord,
   sessionCount,
@@ -83,7 +84,14 @@ function CycleCard({
       <span className="truncate font-semibold">{c.name}</span>
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusPill c={c} />
-        {timerDay && <Pill color="blue">⏱ {timerDay}</Pill>}
+        {timerDay && (
+          <Pill color="blue">
+            <span className="inline-flex items-center gap-1 [&_svg]:size-3.5">
+              <ClockIcon />
+              {timerDay}
+            </span>
+          </Pill>
+        )}
         {!c.archived && (
           <button
             type="button"
@@ -98,9 +106,15 @@ function CycleCard({
         From {t ? t.name : "a deleted plan"} v{c.templateV ?? "?"} · started {c.created}
       </p>
       <p className="text-sm text-neutral-500">
-        {c.sessions.length
-          ? `${plural(c.sessions.length, "session")} · ${volText(data, c.sessions)} total${durTag(c.sessions)} · last ${last}`
-          : "No sessions yet"}
+        {c.sessions.length ? (
+          <>
+            {`${plural(c.sessions.length, "session")} · ${volText(data, c.sessions)} total`}
+            <DurTag text={durOf(c.sessions)} />
+            {` · last ${last}`}
+          </>
+        ) : (
+          "No sessions yet"
+        )}
         {c.archived ? ` · archived ${c.archived}` : ""}
       </p>
     </>

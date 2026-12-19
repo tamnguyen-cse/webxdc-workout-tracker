@@ -100,11 +100,20 @@ export function volText(s: AppState, sessions: Session | readonly Session[]): st
   return out.join(" · ") || "0 reps";
 }
 
-/** " · ⏱ 52 min": the workout time of one session or several summed; "" when none timed. */
-export function durTag(sessions: Session | readonly Session[]): string {
+/** "52 min": the workout time of one session or several summed; "" when none timed. */
+export function durOf(sessions: Session | readonly Session[]): string {
   const list = Array.isArray(sessions) ? sessions : [sessions as Session];
   const secs = list.reduce((n, x) => n + (Number(x.dur) || 0), 0);
-  return secs ? ` · ⏱ ${durText(secs)}` : "";
+  return secs ? durText(secs) : "";
+}
+
+/**
+ * " · ⏱ 52 min", the Prism build's text, kept for the parity test until `prism/` goes. The app
+ * shows the time with its line clock instead (`DurTag`).
+ */
+export function durTag(sessions: Session | readonly Session[]): string {
+  const dur = durOf(sessions);
+  return dur ? ` · ⏱ ${dur}` : "";
 }
 
 /** What a logged set shows: its formula as typed, else its value (seconds as 45s / 1:30). */
