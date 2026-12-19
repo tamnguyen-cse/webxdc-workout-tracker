@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PANE_PLACE } from "@/components/pane";
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { sessionCount } from "@/lib/model";
@@ -126,7 +127,8 @@ function HelpBody() {
   );
 }
 
-/* About and Help: read-only panes over Settings. The pane never scrolls; its body does. */
+/* About and Help: read-only panes over Settings, kept clear of Snaptic's bar (PANE_PLACE).
+   The pane never scrolls; its body does. */
 export function InfoSheets({
   sheet,
   onClose,
@@ -139,7 +141,7 @@ export function InfoSheets({
   useBackScreen(sheet !== null, onClose);
   return (
     <GlassDialog open={sheet !== null} onOpenChange={(open) => !open && onClose()}>
-      <GlassDialogContent {...PANE_GLASS}>
+      <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
         <GlassDialogTitle>{sheet === "help" ? "Help" : "Workout Tracker"}</GlassDialogTitle>
         {sheet === "about" && <GlassDialogDescription>{ABOUT.summary}</GlassDialogDescription>}
         <div className="min-h-0 overflow-y-auto">
