@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { PANE_PLACE } from "@/components/pane";
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { sessionCount } from "@/lib/model";
@@ -16,6 +15,7 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
   PANE_GLASS,
+  PANE_PLACE,
   useBackScreen,
   webxdc,
 } from "@/ui";

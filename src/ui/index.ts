@@ -12,6 +12,7 @@ export { BackDropdownMenu, BackMenu, BackPopover } from "@/ui/back-popups";
 export {
   AFTER_DIALOG_MS,
   PANE_GLASS,
+  PANE_PLACE,
   startGlass,
   TAB_HIGHLIGHT,
   TINTED,

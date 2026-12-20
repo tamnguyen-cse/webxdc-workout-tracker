@@ -17,7 +17,7 @@ and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout tim
 
 - style: liquid-glass
 - library: bilalgursen/liquid-glass@eb79ea7
-- stamp: 2026-12-19.3
+- stamp: 2026-12-20
 
 The `sync-app-style` skill's liquid-glass style (`styles/liquid-glass/` there): the kit in
 `src/components/liquid-glass/`, the house adapter in `src/ui/`. To update, run that skill's
@@ -65,7 +65,6 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/record-page.tsx` | A record's page over the tab (view or editor), its rows and panels |
 | `src/components/tab-hero.tsx` | The top of a list tab: colour band with circles holding the page heading, a clear glass summary card and the tools row (search, Show and layout menu, +) |
 | `src/components/pages.tsx` | Each page's title, tint and icon |
-| `src/components/tab-title-bar.tsx` | The main tabs' row in Snaptic's bar, over a soft blurred fade; record pages keep `@/ui`'s solid `TitleBar` |
 | `src/components/list-tools.tsx`, `choice-popover.tsx`, `pills.tsx`, `confirm-delete.ts` | Layout, pager, cards; a popover choice; pills; Delete or Archive |
 | `src/components/ask-dialog.tsx` | `ask()`: the one alert every confirm goes through |
 | `src/components/icons.tsx`, `colours.ts` | The app's own line icons (drawn with `Line` from `@/ui`); the ten value-list colours as classes |

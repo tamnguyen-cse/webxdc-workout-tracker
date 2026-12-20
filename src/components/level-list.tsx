@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 
 import { ask } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
-import { PANE_PLACE } from "@/components/pane";
 import {
   COLOURS,
   addLevel,
@@ -23,6 +22,7 @@ import {
   GlassDialogTitle,
   GlassInput,
   PANE_GLASS,
+  PANE_PLACE,
   TINTED,
   toast,
   useBackScreen,

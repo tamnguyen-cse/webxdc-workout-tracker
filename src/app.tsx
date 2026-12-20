@@ -13,7 +13,6 @@ import { AskDialog } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
 import { LogIcon, PersonalIcon, PlanIcon, StatsIcon, WorkoutIcon } from "@/components/icons";
 import { PAGE } from "@/components/pages";
-import { TabTitleBar } from "@/components/tab-title-bar";
 import { InfoSheets, type Sheet } from "@/components/info-sheets";
 import { LogTab } from "@/components/log-tab";
 import { NavContext, VisibleContext, type CycleRequest, type Nav } from "@/components/nav";
@@ -38,6 +37,7 @@ import {
   GlassToaster,
   TAB_HIGHLIGHT,
   TINTED,
+  TitleBar,
   useBackScreen,
   useGlassBar,
   useWarmToasts,
@@ -83,14 +83,14 @@ function TopBar({
   if (glassBar)
     // Brand in the middle of the bar's row, the timer and Settings before the messenger's ⋯.
     return (
-      <TabTitleBar>
+      <TitleBar soft>
         <span className="flex-1" />
         {brand}
         <span className="flex flex-1 items-center justify-end gap-2">
           <TimerPill onJump={onTimer} />
           {gear}
         </span>
-      </TabTitleBar>
+      </TitleBar>
     );
   return (
     <header className="flex h-14 items-center justify-between gap-2">

@@ -47,6 +47,18 @@ export function useWarmToasts(): void {
 export const PANE_GLASS = { tint: 0.85, blur: 20, dim: 0.45 } as const;
 
 /**
+ * Where a tall pane sits: `<GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>`. The kit
+ * centres a dialog in the whole viewport with 1rem to spare, so a tall pane (About, Help, a
+ * value's editor) reached the top of the screen, where Snaptic's Back and ⋯ covered its title.
+ * This keeps the pane between the top inset (which under Snaptic's minimal bar includes the bar)
+ * and the bottom one, 12 px clear of each; a short pane still centres in that space. Outside
+ * Snaptic the top inset is the status bar or 0. The `!` beats the kit's `inset-0` and `max-h-*`.
+ */
+export const PANE_PLACE =
+  "top-[calc(env(safe-area-inset-top)+12px)]! bottom-[max(12px,env(safe-area-inset-bottom))]! " +
+  "max-h-[calc(100dvh_-_env(safe-area-inset-top)_-_12px_-_max(12px,env(safe-area-inset-bottom)))]!";
+
+/**
  * Tinted glass in the page's own colours, with `material="tinted"`. Clear glass pictures what
  * lies around it: over a coloured band it took the band's tone (dark on blue, light on
  * orange), in a page's bar it bent the app's top bar and mirrored page text in its rim. A
