@@ -72,7 +72,7 @@ function LevelSheet({
       <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
         <GlassDialogTitle>{level?.name ?? ""}</GlassDialogTitle>
         {level && (
-          <div className="-mx-[22px] flex min-h-0 flex-col gap-4 overflow-y-auto px-[22px] pb-1">
+          <div className="-mx-[22px] flex min-h-0 flex-col gap-4 overflow-y-auto px-[22px] pt-1 pb-1">
             {/* Each choice reads "Text" in its colour, the current one ringed: the colour is
                 for a label, so it is seen as one. */}
             <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
