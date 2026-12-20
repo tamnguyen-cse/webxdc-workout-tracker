@@ -25,6 +25,13 @@
   color-scheme: dark;
 }
 
+/* No rubber-band at the page's ends. iOS's bounce moves the page on screen without moving
+   its layout, so glass that pictures the page from its layout (the band's card, the dock's lens)
+   showed text from further down, and a pull past the top left a gap under Snaptic's bar. */
+html {
+  overscroll-behavior-y: none;
+}
+
 body {
   @apply bg-neutral-100 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;

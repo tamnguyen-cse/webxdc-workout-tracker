@@ -34,9 +34,9 @@ import {
   BackIcon,
   GearIcon,
   GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
+  GlassTabs,
   GlassToaster,
+  TAB_HIGHLIGHT,
   TINTED,
   useBackScreen,
   useGlassBar,
@@ -162,50 +162,35 @@ function usePageScroll(page: Page) {
   return { leave, savedOf };
 }
 
-/* The dock is one body of clear glass floating over the page, like a video app's dark dock: the
-   page shows bent through it and mirrored along its rim. That is wanted here, because the bar is
-   part of the main pages; overlays keep tinted glass so the page never shows through them. The
-   kit has no tab bar, so this is a `GlassButtonGroup` (a toolbar of plain buttons in one glass
-   body), not `GlassTabs`, whose glass is only the travelling lens. Its selected pill is a span
-   of our own that slides under the icons. Clear glass is light or dark by what lies behind it,
-   not by the theme, and the kit marks which on the group as `data-glass-tone`: the pill and the
-   icons follow that mark (a white pill and white icons on dark glass, a faint black pill and
-   near-black icons on light glass), and the theme only until the glass first draws. Icons alone
-   keep all five tabs on the smallest phone; each says its name to a screen reader. */
-const DOCK_PILL =
-  "bg-black/8 dark:bg-white/18 group-data-[glass-tone=dark]/dock:bg-white/18 group-data-[glass-tone=light]/dock:bg-black/8";
-
+/* The dock is one wide frosted pill floating over the page, icons alone, and the selection
+   slides as the kit's glass lens (`GlassTabs`). A bar of clear glass (`GlassButtonGroup`) bent
+   the page through it, but the kit takes a new picture of the page on nearly every scroll frame
+   for glass that stays put while the page moves, which stuttered on a phone; and a lens cannot
+   travel inside a glass body, so it cost the lens. The frost is plain CSS, so it costs nothing
+   while scrolling. The selected pill stays opaque (`TAB_HIGHLIGHT`): the moving lens takes the
+   pill's colour without its alpha, so a see-through pill travelled as solid white, and a white
+   pill on a near-white bar vanished. Icons alone keep all five tabs on the smallest phone; each
+   says its name to a screen reader. */
 function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
-  const at = TABS.findIndex((t) => t.value === value);
   return (
     <nav
       aria-label="Tabs"
       className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
     >
-      <GlassButtonGroup
+      <GlassTabs
         aria-label="Tabs"
         size="lg"
-        material="clear"
-        tint={0.8}
-        className="group/dock w-full max-w-md shadow-lg shadow-black/10 dark:shadow-black/40"
-      >
-        <span
-          aria-hidden
-          className={`pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/5)] rounded-full transition-[translate,opacity] duration-250 ease-out motion-reduce:transition-none ${DOCK_PILL} ${at < 0 ? "opacity-0" : ""}`}
-          style={{ translate: `${Math.max(at, 0) * 100}% 0` }}
-        />
-        {TABS.map((t) => (
-          <GlassButtonGroupItem
-            key={t.value}
-            aria-label={t.label}
-            aria-current={value === t.value ? "page" : undefined}
-            className="relative h-12 flex-1 !px-0 opacity-60 transition-opacity aria-[current=page]:opacity-100 [&_svg]:!size-6"
-            onClick={() => onPick(t.value)}
-          >
-            {t.icon}
-          </GlassButtonGroupItem>
-        ))}
-      </GlassButtonGroup>
+        className="w-full max-w-md justify-between !bg-white/70 p-1.5 shadow-lg ring-1 shadow-black/10 ring-black/5 backdrop-blur-xl backdrop-saturate-150 dark:!bg-neutral-900/70 dark:shadow-black/40 dark:ring-white/10 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
+        highlightClassName={TAB_HIGHLIGHT}
+        value={value}
+        onValueChange={onPick}
+        options={TABS.map((t) => ({
+          value: t.value,
+          label: "",
+          icon: t.icon,
+          "aria-label": t.label,
+        }))}
+      />
     </nav>
   );
 }
