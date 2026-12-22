@@ -1,0 +1,260 @@
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import {
+  addSet,
+  badDayId,
+  cycleDirty,
+  daysToSave,
+  deleteCycle,
+  deleteSession,
+  draftAfterDelete,
+  duplicateCycle,
+  editDay,
+  logList,
+  moveCycleDay,
+  moveCycleItem,
+  newCycle,
+  openCycleDraft,
+  orderedEntries,
+  pickDay,
+  planLine,
+  removeSet,
+  saveCycle,
+  setNote,
+  setSkip,
+  setWeight,
+  typeSet,
+} from "@/lib/cycles";
+import { upgrade } from "@/lib/migrations";
+import { setCycleDone } from "@/lib/model";
+import { setDefault } from "@/lib/plans";
+import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import {
+  activeTimer,
+  clockFace,
+  commitsTypedTime,
+  isTimerDay,
+  liveStartedAt,
+  loadTimer,
+  orphaned,
+  parseDur,
+  saveTimer,
+  settledTimer,
+  timerSecs,
+  toggled,
+  type Timer,
+} from "@/lib/timer";
+import { TIMERS_KEY } from "@/lib/store";
+
+const state = setDefault(upgrade(LEGACY_LIBRARY), "t1");
+const DAY = "2026-12-10";
+
+describe("cycles", () => {
+  it("starts a numbered cycle from the default plan, newest listed first", () => {
+    const made = newCycle(state, "c2", DAY);
+    expect(made?.state.cycles.at(-1)).toMatchObject({
+      id: "c2",
+      n: 1,
+      name: "Cycle 1",
+      templateId: "t1",
+      templateV: 1,
+    });
+    const again = newCycle(made!.state, "c3", DAY);
+    expect(logList(again!.state.cycles).map((c) => c.id)[0]).toBe("c3");
+    expect(newCycle(upgrade({ templates: [], cycles: [] }), "x")).toBeNull();
+  });
+
+  it("duplicates a cycle's days without its sessions", () => {
+    const made = duplicateCycle(state, "c1", "c9", DAY);
+    const copy = made.state.cycles.at(-1)!;
+    expect(copy).toMatchObject({ name: "Cycle 1 (copy)", sessions: [], created: DAY });
+    expect(copy.days[0].items.map((i) => i.key)).toEqual([undefined, undefined, "p~2"]);
+  });
+
+  it("opens the requested day, else the first one not logged", () => {
+    const d = openCycleDraft(state, "c1");
+    expect(d?.dayId).toBe("d1");
+    const entry = d!.days["d1"].entries["p"];
+    expect(entry.sets).toEqual([12, 11, ""]);
+    expect(entry.skip).toBe(true);
+    expect(d!.days["d1"].date).toBe("2026-10-04");
+    expect(
+      openCycleDraft({ ...state, cycles: [{ ...state.cycles[0], done: DAY }] }, "c1"),
+    ).toBeNull();
+  });
+
+  it("reads typed sets: a formula keeps its text, bad text marks the field", () => {
+    let d = openCycleDraft(state, "c1")!;
+    d = editDay(d, (day) => typeSet(day, "p", 0, "8+2", false));
+    expect(d.days["d1"].entries["p"].sets[0]).toBe(10);
+    expect(d.days["d1"].entries["p"].expr).toEqual({ "sets.0": "8+2" });
+    d = editDay(d, (day) => typeSet(day, "p", 0, "8+", false));
+    expect(d.days["d1"].bad).toEqual({ "p.0": "8+" });
+    expect(badDayId(d)).toBe("d1");
+    expect(() => saveCycle(state, d, { d1: 0 })).toThrow("can't be worked out");
+    d = editDay(d, (day) => typeSet(day, "p", 0, "", false));
+    expect(d.days["d1"].entries["p"].sets[0]).toBe("");
+    expect(d.days["d1"].bad).toEqual({});
+    d = editDay(d, (day) => typeSet(day, "h", 0, "1:30", true));
+    expect(d.days["d1"].entries["h"].sets[0]).toBe(90);
+  });
+
+  it("adds and removes sets, keeping at least one", () => {
+    let day = openCycleDraft(state, "c1")!.days["d1"];
+    day = addSet(day, "h");
+    expect(day.entries["h"].sets).toHaveLength(3);
+    day = removeSet(removeSet(removeSet(day, "h"), "h"), "h");
+    expect(day.entries["h"].sets).toHaveLength(1);
+    expect(day.entries["h"].expr).toBeUndefined();
+  });
+
+  it("saves edited days over their session, with the workout time", () => {
+    let d = openCycleDraft(state, "c1")!;
+    expect(cycleDirty(state, d)).toBe(false);
+    expect(daysToSave(d)).toEqual(["d1"]);
+    d = editDay(d, (day) =>
+      setNote(setWeight(setSkip(day, "h", true), "p", "12.5"), "p", "felt good"),
+    );
+    expect(cycleDirty(state, d)).toBe(true);
+    const s = saveCycle(state, { ...d, name: "  Block A " }, { d1: 1800 });
+    const c = s.cycles[0];
+    expect(c.name).toBe("Block A");
+    expect(c.sessions).toHaveLength(2);
+    const saved = c.sessions.find((x) => x.date === "2026-10-04")!;
+    expect(saved).toMatchObject({ dur: 1800 });
+    expect(saved.entries["p"]).toMatchObject({ wt: 12.5, note: "felt good" });
+    expect(saved.entries["h"].skip).toBe(true);
+    const untimed = saveCycle(state, d, { d1: 0 }).cycles[0].sessions.find(
+      (x) => x.date === "2026-10-04",
+    );
+    expect(untimed).not.toHaveProperty("dur");
+  });
+
+  it("logs a new day as a new session, weights carried from another cycle", () => {
+    // openCycleDraft dates its drafts today; pin the clock so the test passes on any day
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${DAY}T12:00:00`));
+    onTestFinished(() => void vi.useRealTimers());
+    const two = duplicateCycle(state, "c1", "c2", DAY).state;
+    const d = pickDay(two, openCycleDraft(two, "c2")!, "d1", DAY);
+    expect(d.days["d1"].entries["p"]).toMatchObject({ sets: ["", "", ""], wt: 5 });
+    const s = saveCycle(two, d, { d1: 0 });
+    expect(s.cycles[1].sessions).toEqual([
+      { date: DAY, dayId: "d1", entries: d.days["d1"].entries },
+    ]);
+  });
+
+  it("deletes a session or a cycle, and moves days and exercises at once", () => {
+    expect(deleteSession(state, "c1", "2026-10-02", "d1").cycles[0].sessions).toHaveLength(1);
+    expect(deleteCycle(state, "c1").cycles).toEqual([]);
+    const moved = moveCycleItem(state, "c1", "d1", 0, 2).cycles[0].days[0].items.map(
+      (i) => i.key ?? i.ex,
+    );
+    expect(moved).toEqual(["h", "p~2", "p"]);
+    expect(moveCycleDay(state, "c1", 0, 3)).toEqual(state);
+    expect(() => deleteSession(state, "zz", "", "")).toThrow('No cycle with id "zz"');
+  });
+
+  it("reopens the open day after its session is deleted, with a newer version", () => {
+    const d = openCycleDraft(state, "c1", "d1")!;
+    expect(d.days["d1"].date).toBe("2026-10-04");
+    const after = deleteSession(state, "c1", "2026-10-04", "d1");
+    const next = draftAfterDelete(after, d, "d1", DAY);
+    expect(next.days["d1"].version).toBeGreaterThan(d.days["d1"].version);
+    expect(next.days["d1"].date).toBe("2026-10-02");
+    expect(next.days["d1"].entries["p"].sets).toEqual([10, 10, 8]);
+    const edited = editDay(d, (day) => typeSet(day, "p", 0, "9", false));
+    expect(draftAfterDelete(after, edited, "d1", DAY)).toBe(edited);
+    const elsewhere = { ...d, dayId: null };
+    expect(draftAfterDelete(after, elsewhere, "d1", DAY).days["d1"]).toBeUndefined();
+  });
+
+  it("reads a plan line and orders a session's entries by the day", () => {
+    expect(planLine({ ex: "h", sets: 3, reps: 45 }, state.exercises[1])).toBe("Target: 45s");
+    expect(planLine({ ex: "p", sets: 3, reps: 10, notes: "slow" }, null)).toBe("Target: 10 · slow");
+    const c = state.cycles[0];
+    const order = orderedEntries(c.days[0], {
+      h: { sets: [] },
+      extra: { sets: [] },
+      p: { sets: [] },
+    });
+    expect(order.map(([slot]) => slot)).toEqual(["p", "h", "extra"]);
+  });
+});
+
+const memory = () => {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+    map,
+  };
+};
+
+describe("workout timer", () => {
+  const t: Timer = { cycleId: "c1", dayId: "d1", secs: 60, since: 1_000_000 };
+
+  it("counts running time on top of the paused seconds", () => {
+    expect(timerSecs(t, 1_000_000 + 30_500)).toBe(90);
+    expect(timerSecs({ secs: 60, since: null }, 9e12)).toBe(60);
+  });
+
+  it("pauses and resumes", () => {
+    const paused = toggled(t, 1_000_000 + 10_000);
+    expect(paused).toEqual({ ...t, secs: 70, since: null });
+    expect(toggled(paused, 5)).toEqual({ ...paused, since: 5 });
+  });
+
+  it("saves only a timer that holds time, and reads the old per-day format", () => {
+    const s = memory();
+    saveTimer(s, { ...t, secs: 0, since: null });
+    expect(s.map.has(TIMERS_KEY)).toBe(false);
+    saveTimer(s, t);
+    expect(loadTimer(s)).toEqual(t);
+    s.setItem(TIMERS_KEY, JSON.stringify({ "c1:d1": { secs: 5 }, "c1:d2": { secs: 0, since: 7 } }));
+    expect(loadTimer(s)).toEqual({ cycleId: "c1", dayId: "d2", secs: 0, since: 7 });
+    s.setItem(TIMERS_KEY, "{bad");
+    expect(loadTimer(s)).toBeNull();
+  });
+
+  it("belongs to a live cycle day, or is orphaned", () => {
+    expect(activeTimer(state, t)?.day.name).toBe("Push");
+    expect(isTimerDay(t, "c1", "d1")).toBe(true);
+    const done = { ...state, cycles: [{ ...state.cycles[0], done: DAY }] };
+    expect(activeTimer(done, t)).toBeNull();
+    expect(orphaned(done, t)).toBe(true);
+    expect(orphaned(done, null)).toBe(false);
+  });
+
+  it("drops the timer of a cycle marked done, so reopening it shows none", () => {
+    const s = memory();
+    saveTimer(s, t);
+    const done = setCycleDone(state, "c1", true, DAY);
+    const kept = settledTimer(done, t);
+    saveTimer(s, kept);
+    expect(kept).toBeNull();
+    expect(s.map.has(TIMERS_KEY)).toBe(false);
+    const reopened = setCycleDone(done, "c1", false);
+    expect(activeTimer(reopened, kept)).toBeNull();
+    expect(settledTimer(reopened, t)).toBe(t);
+  });
+
+  it("commits a typed time on Enter only when stopped and something was typed", () => {
+    expect(commitsTypedTime("Enter", false, "1:30")).toBe(true);
+    expect(commitsTypedTime("Enter", true, "1:30")).toBe(false);
+    expect(commitsTypedTime("Enter", false, null)).toBe(false);
+    expect(commitsTypedTime("Tab", false, "1:30")).toBe(false);
+  });
+
+  it("reads typed times and shows a stopwatch face", () => {
+    expect([parseDur("1:30"), parseDur("2"), parseDur(""), parseDur("x")]).toEqual([
+      90,
+      120,
+      0,
+      Number.NaN,
+    ]);
+    expect([clockFace(5), clockFace(90)]).toEqual(["0:05", "1:30"]);
+    expect(liveStartedAt(t, 2_000_000)).toBe(1_000_000 - 60_000);
+  });
+});

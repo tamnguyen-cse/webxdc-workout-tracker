@@ -32,12 +32,22 @@ as a `.json` file.
 
 ## Build
 
+The app is moving from plain HTML/JS (`prism/`) to a React + Vite app with Liquid Glass UI (the
+repository root). Until the move is finished, the released app is the one in `prism/`:
+
 ```sh
-./build.sh
+prism/build.sh   # writes prism/workout-tracker.xdc
 ```
 
-This writes `workout-tracker.xdc` with the app files only. To release, tag a version and attach
-the `.xdc` file to the release.
+The React app (Node 22, pnpm):
+
+```sh
+pnpm install
+pnpm check       # typecheck, lint, format check, tests
+pnpm xdc         # writes workout-tracker.xdc
+```
+
+To release, tag a version and attach the `.xdc` file to the release.
 
 ## License
 

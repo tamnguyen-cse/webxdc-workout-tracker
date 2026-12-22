@@ -3,10 +3,10 @@
    back. Loaded by index.html as `window.WT_SEED`.
 */
 window.WT_SEED = {
-  "exercises": [],
-  "templates": [],
-  "cycles": [],
-  "_lvlV": 2,
-  "_repsV": 1,
-  "_planDoseV": 2
+  exercises: [],
+  templates: [],
+  cycles: [],
+  _lvlV: 2,
+  _repsV: 1,
+  _planDoseV: 2,
 };

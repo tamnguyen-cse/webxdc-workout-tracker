@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+
+import { slotKeys, upgrade } from "@/lib/migrations";
+import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import type { Day } from "@/lib/types";
+
+describe("upgrade", () => {
+  it("leaves its input untouched", () => {
+    const before = JSON.stringify(LEGACY_EMBEDDED);
+    upgrade(LEGACY_EMBEDDED);
+    expect(JSON.stringify(LEGACY_EMBEDDED)).toBe(before);
+  });
+
+  it("changes nothing on a second run", () => {
+    const once = upgrade(LEGACY_LIBRARY);
+    expect(upgrade(once)).toEqual(once);
+  });
+
+  it("folds embedded exercises into one library, deduped by name", () => {
+    const s = upgrade(LEGACY_EMBEDDED);
+    expect(s.exercises.map((x) => x.name)).toEqual(["Pull-up", "Core Endurance", "Dip"]);
+    expect(s.cycles[0].days[0].items.map((i) => i.ex)).toEqual(["a", "c"]);
+    expect(Object.keys(s.cycles[0].sessions[0].entries)).toEqual(["a", "c"]);
+  });
+
+  it("keeps a target that was more than a count in the notes", () => {
+    const pull = upgrade(LEGACY_EMBEDDED).exercises[0];
+    expect(pull.notes).toBe("slow · ring");
+    const core = upgrade(LEGACY_EMBEDDED).exercises[1];
+    expect(core.notes).toBe("target 30s");
+  });
+
+  it("remaps v1 levels, sending endurance exercises to endurance", () => {
+    const [pull, core, dip] = upgrade(LEGACY_EMBEDDED).exercises;
+    expect([pull.level, core.level, dip.level]).toEqual([2, 1, 3]);
+  });
+
+  it("turns text sets into numbers and keeps formulas and unreadable text", () => {
+    const [first, second] = upgrade(LEGACY_LIBRARY).cycles[0].sessions;
+    expect(first.entries["p"].sets).toEqual([10, 10, 8]);
+    expect(first.entries["p"].expr).toEqual({ "sets.1": "9+1" });
+    expect(first.entries["h"].sets).toEqual([45, 90, 45, 3723, 0]);
+    expect(first.entries["h"].note).toBe("set 5 was nope");
+    expect(second.entries["h"].expr).toEqual({ "sets.1": "30+30" });
+  });
+
+  it("moves the plan dose from the library onto plan items, and bodyweight onto the library", () => {
+    const s = upgrade(LEGACY_LIBRARY);
+    const [push, hold, row] = s.templates[0].versions[0].days[0].items;
+    expect(push).toEqual({ ex: "p", sets: 4, reps: 15, wt: 5 });
+    expect(hold).toEqual({ ex: "h", sets: 3, reps: 45 });
+    expect(row).toEqual({ ex: "r", sets: 3 });
+    expect(s.exercises.find((x) => x.id === "r")?.bw).toBe(true);
+    expect(s.exercises[0]).not.toHaveProperty("sets");
+  });
+
+  it("adds default levels and blank body data once", () => {
+    const s = upgrade(LEGACY_EMBEDDED);
+    expect(s.settings.levels.map((l) => l.name)).toEqual([
+      "mobility",
+      "endurance",
+      "strength",
+      "cardio",
+      "skill",
+    ]);
+    expect(s.personal).toEqual({ height: "", weight: "", gender: "m", age: "", freq: "" });
+    const emptied = upgrade({ ...s, settings: { levels: [] } });
+    expect(emptied.settings.levels).toEqual([]);
+  });
+
+  it("cleans the level list: bad entries out, unknown colours gray, duplicate ids once", () => {
+    const s = upgrade({
+      ...upgrade(LEGACY_LIBRARY),
+      settings: {
+        levels: [
+          { id: "2.7", name: " heavy ", color: "teal" },
+          { id: 2, name: "again", color: "red" },
+          { id: 5, name: "  " },
+          null,
+        ],
+      },
+    });
+    expect(s.settings.levels).toEqual([{ id: 2, name: "heavy", color: "gray" }]);
+  });
+
+  it("drops the old seed-sync stamp", () => {
+    expect(upgrade(LEGACY_EMBEDDED)).not.toHaveProperty("_synced");
+  });
+
+  it("keeps a day's existing items when exercises is absent", () => {
+    const s = upgrade({
+      templates: [
+        {
+          id: "t",
+          name: "P",
+          versions: [
+            { v: 1, days: [{ id: "d", name: "A", items: [{ ex: "x1", sets: 3, reps: 5 }] }] },
+          ],
+        },
+      ],
+      cycles: [
+        {
+          id: "c",
+          name: "C1",
+          days: [{ id: "d", name: "A", items: [{ ex: "x1", sets: 3, reps: 5 }] }],
+          sessions: [],
+        },
+      ],
+    });
+    expect(s.templates[0].versions[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
+    expect(s.cycles[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
+  });
+});
+
+describe("slotKeys", () => {
+  it("keys every repeat of an exercise in a day, keeping keys already set", () => {
+    const days: Day[] = [
+      {
+        id: "d",
+        name: "D",
+        items: [
+          { ex: "a", sets: 3 },
+          { ex: "a", sets: 3, key: "a~2" },
+          { ex: "a", sets: 3 },
+          { ex: "b", sets: 3 },
+        ],
+      },
+    ];
+    const keys = slotKeys(days)[0].items.map((i) => i.key);
+    expect(keys).toEqual([undefined, "a~2", "a~3", undefined]);
+  });
+});

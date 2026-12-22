@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Dark follows the OS unless Settings → Appearance picked one: index.html sets
+   data-theme="light" or "dark" on <html> before first paint. The kit's glass reads the same
+   classes, so it needs no theme switch of its own. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* No rubber-band at the page's ends. iOS's bounce moves the page on screen without moving
+   its layout, so glass that pictures the page from its layout (the band's card, the dock's lens)
+   showed text from further down, and a pull past the top left a gap under Snaptic's bar. */
+html {
+  overscroll-behavior-y: none;
+}
+
+body {
+  @apply bg-neutral-100 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* iOS zooms into any field under 16px. In the base layer, so a field's own text size (a
+   bigger title field) still wins. */
+@layer base {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* A record's page comes up from a little below, as a sheet does. */
+@keyframes record-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}

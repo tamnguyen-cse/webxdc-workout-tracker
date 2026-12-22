@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  deleteExercise,
+  draftOf,
+  duplicateExercise,
+  exerciseDirty,
+  libraryList,
+  normaliseLink,
+  pickable,
+  planDayRefs,
+  saveExercise,
+} from "@/lib/library";
+import { upgrade } from "@/lib/migrations";
+import { archiveRecord } from "@/lib/model";
+import { COLS_KEY, createViewStore, pageNumbers, paginate } from "@/lib/paging";
+import {
+  addDay,
+  addItem,
+  deletePlan,
+  deleteVersion,
+  duplicatePlan,
+  itemKeys,
+  moveItem,
+  newPlan,
+  nextVersion,
+  openPlanDraft,
+  pickItem,
+  planDirty,
+  quickCreate,
+  removeDay,
+  renamePlanDraft,
+  replacePlanDraft,
+  savePlan,
+  setDefault,
+  setItemField,
+  setQuick,
+  showPlanDay,
+} from "@/lib/plans";
+import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+
+const state = upgrade(LEGACY_LIBRARY);
+const DAY = "2026-12-10";
+/* The fixture's plan leaves Ring row without a target; savable plans need one on every item. */
+const valid = savePlan(
+  state,
+  setItemField(openPlanDraft(state.templates[0]), "d1", 2, "reps", "8"),
+  "2026-10-01",
+).state;
+
+describe("exercise library", () => {
+  it("lists by level then name, searching names and notes", () => {
+    expect(libraryList(state.exercises, "").map((x) => x.id)).toEqual(["h", "p", "r"]);
+    expect(libraryList(state.exercises, "ROW").map((x) => x.id)).toEqual(["r"]);
+  });
+
+  it("saves a new exercise and an edit, adding https:// to a bare link", () => {
+    const draft = { ...draftOf(state.exercises[0]), name: "  Dip ", video: "youtu.be/x" };
+    const made = saveExercise(state, null, draft, "new");
+    expect(made.state.exercises.at(-1)).toMatchObject({
+      id: "new",
+      name: "Dip",
+      video: "https://youtu.be/x",
+    });
+    const edited = saveExercise(state, "p", { ...draftOf(state.exercises[0]), name: "Push" });
+    expect(edited.state.exercises[0].name).toBe("Push");
+    expect(normaliseLink("  ")).toBe("");
+  });
+
+  it("refuses a blank name or a missing exercise", () => {
+    expect(() => saveExercise(state, null, { ...draftOf(state.exercises[0]), name: " " })).toThrow(
+      "Give the exercise a name first.",
+    );
+    expect(() => saveExercise(state, "zz", draftOf(state.exercises[0]))).toThrow(
+      'No exercise with id "zz"',
+    );
+  });
+
+  it("tells an unchanged draft from a changed one", () => {
+    const x = state.exercises[1];
+    expect(exerciseDirty(draftOf(x), x)).toBe(false);
+    expect(exerciseDirty({ ...draftOf(x), bw: true }, x)).toBe(true);
+    expect(
+      exerciseDirty({ ...draftOf(x), name: "", notes: "", video: "", by: "reps", bw: false }, null),
+    ).toBe(false);
+  });
+
+  it("duplicates under a free copy name", () => {
+    const once = duplicateExercise(state, "p", "c1");
+    const twice = duplicateExercise(once.state, "p", "c2");
+    expect(twice.state.exercises.slice(-2).map((x) => x.name)).toEqual([
+      "Push-up (copy)",
+      "Push-up (copy 2)",
+    ]);
+  });
+
+  it("deletes an exercise from the library and every day, keeping logged sets", () => {
+    expect(planDayRefs(state, "p")).toBe(1);
+    const s = deleteExercise(state, "p");
+    expect(s.exercises.map((x) => x.id)).toEqual(["h", "r"]);
+    expect(s.templates[0].versions[0].days[0].items.map((i) => i.ex)).toEqual(["h", "r"]);
+    expect(s.cycles[0].days[0].items.map((i) => i.ex)).toEqual(["h"]);
+    expect(s.cycles[0].sessions[0].entries["p"]).toBeDefined();
+  });
+
+  it("offers active exercises, plus an archived one a day already uses", () => {
+    const s = archiveRecord(state, "ex", "r");
+    expect(pickable(s).map((x) => x.id)).toEqual(["h", "p"]);
+    expect(pickable(s, "r").map((x) => x.id)).toEqual(["h", "p", "r"]);
+  });
+});
+
+describe("plans", () => {
+  it("makes the first plan the default, and later ones not", () => {
+    const empty = upgrade({ templates: [], cycles: [] });
+    const first = newPlan(empty, DAY, { plan: "a", day: "d" });
+    expect(first.state.templates[0]).toMatchObject({ isDefault: true, name: "New plan" });
+    expect(newPlan(first.state, DAY, { plan: "b", day: "e" }).state.templates[1].isDefault).toBe(
+      false,
+    );
+  });
+
+  it("duplicates one version as a new plan, never the default", () => {
+    const s = setDefault(state, "t1");
+    const copy = duplicatePlan(s, "t1", 1, DAY, "t9");
+    expect(copy.state.templates.at(-1)).toMatchObject({
+      id: "t9",
+      name: "Base (copy)",
+      isDefault: false,
+    });
+    expect(copy.state.templates.at(-1)?.versions).toHaveLength(1);
+  });
+
+  it("deletes a version but never the last one, and moves the default with a deleted plan", () => {
+    const draft = { ...openPlanDraft(valid.templates[0], 1, true) };
+    const two = savePlan(valid, draft, DAY).state;
+    expect(deleteVersion(two, "t1", 1, DAY).templates[0].versions.map((v) => v.v)).toEqual([2]);
+    expect(() => deleteVersion(valid, "t1", 1)).toThrow("has one version");
+    const plans = setDefault(newPlan(valid, DAY, { plan: "n", day: "d" }).state, "t1");
+    expect(deletePlan(plans, "t1").templates.find((t) => t.id === "n")?.isDefault).toBe(true);
+  });
+
+  it("saves a new version even unchanged, and an edit only when changed", () => {
+    const t = valid.templates[0];
+    const fresh = savePlan(valid, openPlanDraft(t, 1, true), DAY);
+    expect(fresh.savedV).toBe(2);
+    expect(fresh.state.templates[0].versions.map((v) => v.v)).toEqual([1, 2]);
+    const same = savePlan(valid, openPlanDraft(t, 1), DAY);
+    expect(same).toEqual({ state: valid, savedV: null });
+    const renamed = savePlan(valid, { ...openPlanDraft(t, 1), name: "Base 2" }, DAY);
+    expect(renamed.state.templates[0]).toMatchObject({ name: "Base 2", updated: DAY });
+  });
+
+  it("never reuses a deleted version number that a cycle still names", () => {
+    const v2 = savePlan(valid, openPlanDraft(valid.templates[0], 1, true), DAY).state;
+    const v3 = savePlan(v2, openPlanDraft(v2.templates[0], 2, true), DAY).state;
+    const withCycles = {
+      ...v3,
+      cycles: [
+        ...v3.cycles,
+        { ...v3.cycles[0], id: "c3", templateId: "t1", templateV: 3 },
+        { ...v3.cycles[0], id: "c-other", templateId: "t2", templateV: 9 },
+      ],
+    };
+    const trimmed = deleteVersion(withCycles, "t1", 3, DAY);
+    expect(nextVersion(trimmed, trimmed.templates[0])).toBe(4);
+    const saved = savePlan(trimmed, openPlanDraft(trimmed.templates[0], 2, true), DAY);
+    expect(saved.savedV).toBe(4);
+    expect(saved.state.templates[0].versions.map((v) => v.v)).toEqual([1, 2, 4]);
+  });
+
+  it("refuses to save a day whose exercise lacks sets or a target", () => {
+    const d = openPlanDraft(state.templates[0]);
+    const bad = setItemField(d, "d1", 0, "reps", "");
+    expect(planDirty(state, bad)).toBe(true);
+    expect(() => savePlan(state, bad)).toThrow('for every exercise in "Push"');
+  });
+
+  it("edits a draft's days and items", () => {
+    let d = openPlanDraft(state.templates[0]);
+    d = addDay(d, "d2");
+    expect(d.days.at(-1)).toEqual({ id: "d2", name: "Day 2", color: "blue", items: [] });
+    d = addItem(d, "d2", "p");
+    d = setItemField(d, "d2", 0, "sets", "3.7");
+    d = setItemField(d, "d2", 0, "wt", "-2");
+    d = setItemField(d, "d2", 0, "notes", " slow ");
+    expect(d.days[1].items[0]).toEqual({ ex: "p", sets: 3, wt: 0, notes: " slow " });
+    d = setItemField(d, "d2", 0, "sets", "0");
+    expect(d.days[1].items[0]).not.toHaveProperty("sets");
+    d = pickItem(d, "d2", 0, "h");
+    expect(d.days[1].items[0]).toEqual({ ex: "h" });
+    d = moveItem(d, "d1", 0, 2);
+    expect(d.days[0].items.map((i) => i.ex)).toEqual(["h", "r", "p"]);
+    expect(moveItem(d, "d1", 0, 9)).toEqual(d);
+    expect(removeDay(d, "d2").days).toHaveLength(1);
+  });
+
+  it("quick-creates an exercise in the library and adds it to the draft day", () => {
+    const d = openPlanDraft(state.templates[0]);
+    const made = quickCreate(state, d, "d1", { name: " Face pull ", bw: true, notes: " x " }, "q");
+    expect(made.state.exercises.at(-1)).toMatchObject({
+      id: "q",
+      name: "Face pull",
+      bw: true,
+      notes: "x",
+      level: 2,
+    });
+    expect(made.draft.days[0].items.at(-1)).toEqual({ ex: "q" });
+    expect(() => quickCreate(state, d, "d1", { name: "", bw: false, notes: "" })).toThrow(
+      "a name first",
+    );
+  });
+
+  it("keys repeated exercises apart", () => {
+    expect(
+      itemKeys([
+        { ex: "a", sets: 1 },
+        { ex: "a", sets: 1 },
+        { ex: "", sets: 1 },
+      ]),
+    ).toEqual(["a", "a~2", "none"]);
+  });
+});
+
+describe("paging", () => {
+  const list = Array.from({ length: 45 }, (_, i) => ({ id: `r${i}` }));
+
+  it("holds ten lines of cards a page", () => {
+    expect(paginate(list, 1, 0).rows).toHaveLength(10);
+    expect(paginate(list, 2, 0)).toMatchObject({ pages: 3, start: 0 });
+    expect(paginate(list, 1, 44)).toMatchObject({ page: 4, start: 40 });
+  });
+
+  it("turns to the page of a revealed record, and clamps past the end", () => {
+    expect(paginate(list, 1, 0, "r23").page).toBe(2);
+    expect(paginate(list, 1, 999).page).toBe(4);
+    expect(paginate([], 1, 5)).toMatchObject({ page: 0, pages: 1, rows: [] });
+  });
+
+  it("shows the first, last and nearby page numbers", () => {
+    expect(pageNumbers(0, 3)).toEqual([0, 1, 2]);
+    expect(pageNumbers(5, 10)).toEqual([0, null, 4, 5, 6, null, 9]);
+    expect(pageNumbers(2, 10)).toEqual([0, 1, 2, 3, null, 9]);
+  });
+});
+
+describe("list layout", () => {
+  it("tells every subscriber of a new layout and saves it", () => {
+    const map = new Map<string, string>([[COLS_KEY, "2"]]);
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+      removeItem: (k: string) => void map.delete(k),
+    };
+    const views = createViewStore(storage);
+    expect(views.get()).toBe("2");
+    const heard: string[] = [];
+    views.subscribe(() => heard.push(`plan:${views.get()}`));
+    const stop = views.subscribe(() => heard.push(`log:${views.get()}`));
+    views.set("3");
+    stop();
+    views.set("");
+    expect(heard).toEqual(["plan:3", "log:3", "plan:"]);
+    expect(map.has(COLS_KEY)).toBe(false);
+    expect(createViewStore(storage).get()).toBe("");
+  });
+});
+
+describe("plan editor screen", () => {
+  const draft = openPlanDraft(state.templates[0]);
+  const open = { draft, dayId: "d1", quick: { name: "Dip", bw: true, notes: "" } };
+
+  it("keeps the quick form closed when a day is picked after closing it", () => {
+    const next = showPlanDay(setQuick(open, null), "d2");
+    expect(next.quick).toBeNull();
+    expect(next.dayId).toBe("d2");
+  });
+
+  it("renames, and replaces the draft keeping the day unless one is given", () => {
+    expect(renamePlanDraft(open, "Rings").draft.name).toBe("Rings");
+    expect(replacePlanDraft(open, draft).dayId).toBe("d1");
+    expect(replacePlanDraft(open, draft, null).dayId).toBeNull();
+  });
+});
