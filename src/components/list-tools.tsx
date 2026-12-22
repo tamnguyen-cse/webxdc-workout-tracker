@@ -7,9 +7,14 @@ import {
   type RefObject,
 } from "react";
 
-import { CloseIcon } from "@/components/icons";
 import { createViewStore, pageNumbers, type View, type ViewStore } from "@/lib/paging";
-import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupText, TINTED } from "@/ui";
+import {
+  CloseIcon,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupText,
+  TINTED,
+} from "@/ui";
 
 let views: ViewStore | null = null;
 

@@ -22,6 +22,7 @@ export {
 export {
   BackIcon,
   ChevronIcon,
+  CloseIcon,
   DotsIcon,
   FilterIcon,
   GearIcon,
@@ -88,6 +89,9 @@ export {
   GlassMenuRadioGroup,
   GlassMenuRadioItem,
   GlassMenuSeparator,
+  GlassMenuSub,
+  GlassMenuSubContent,
+  GlassMenuSubTrigger,
   GlassMenuTrigger,
 } from "@/components/liquid-glass/glass-menu";
 export {

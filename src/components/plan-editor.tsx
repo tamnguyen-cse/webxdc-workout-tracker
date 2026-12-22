@@ -1,6 +1,6 @@
 import { ChoicePopover } from "@/components/choice-popover";
 import { PILL, SWATCH } from "@/components/colours";
-import { CloseIcon, DownIcon, UpIcon } from "@/components/icons";
+import { DownIcon, UpIcon } from "@/components/icons";
 import { BwPill, LevelPill } from "@/components/pills";
 import { Panel } from "@/components/record-page";
 import { COLOURS, colourOf } from "@/lib/levels";
@@ -24,7 +24,7 @@ import {
   type QuickDraft,
 } from "@/lib/plans";
 import type { AppState, Colour, DayItem } from "@/lib/types";
-import { PlusIcon, GlassButton, GlassTabs } from "@/ui";
+import { CloseIcon, PlusIcon, GlassButton, GlassTabs } from "@/ui";
 
 const FIELD =
   "h-10 w-full min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 dark:bg-neutral-800";

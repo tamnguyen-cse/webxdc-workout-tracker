@@ -38,12 +38,6 @@ export const StatsIcon = () => (
   </Line>
 );
 
-export const CloseIcon = () => (
-  <Line>
-    <path d="M6 6l12 12M18 6L6 18" />
-  </Line>
-);
-
 export const SavedIcon = () => (
   <Line>
     <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />

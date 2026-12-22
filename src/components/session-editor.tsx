@@ -2,15 +2,7 @@ import { useState } from "react";
 
 import { choose } from "@/components/ask-dialog";
 import { SWATCH } from "@/components/colours";
-import {
-  CheckIcon,
-  CloseIcon,
-  DownIcon,
-  PlayIcon,
-  PauseIcon,
-  ResetIcon,
-  UpIcon,
-} from "@/components/icons";
+import { CheckIcon, DownIcon, PlayIcon, PauseIcon, ResetIcon, UpIcon } from "@/components/icons";
 import { DurTag, LevelPill, LoadIcon, Pill, TimerMark, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { useWorkoutTimer } from "@/components/workout-timer";
@@ -41,7 +33,7 @@ import {
   type Clock,
 } from "@/lib/timer";
 import type { AppState, Cycle, Entry } from "@/lib/types";
-import { GlassButton } from "@/ui";
+import { CloseIcon, GlassButton } from "@/ui";
 
 const FIELD =
   "h-10 min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 dark:bg-neutral-800";
