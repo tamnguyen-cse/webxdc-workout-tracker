@@ -31,6 +31,17 @@
   .modal-body {
     padding-top: 84px;
   }
+  /* the backdrop covers only the screen above the keyboard, wherever iOS pans the web view
+     (js/scroll-bars.js sets --vv-top / --vv-h), so a focused field scrolls into view inside
+     .modal-body, clear of the bar that sits over its top */
+  .modal-bg {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--vv-h, 100%);
+  }
+  .modal-body :is(input, select, textarea, [contenteditable]) {
+    scroll-margin: 84px 0 16px;
+  }
   .modal.sm .modal-body {
     padding-top: 76px;
   }

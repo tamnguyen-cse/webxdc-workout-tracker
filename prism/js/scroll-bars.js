@@ -17,11 +17,34 @@ function bindKeyboardReset() {
     if (!sheetOpen()) return;
     if (window.scrollY !== pageY || window.scrollX) window.scrollTo(0, pageY);
   };
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", reset);
   // moving to the next field keeps the keyboard up, and iOS must keep that field in view
   const typing = () =>
     document.activeElement?.matches("input, select, textarea, [contenteditable]");
   document.addEventListener("focusout", () => setTimeout(() => typing() || reset(), 50));
+  const vv = window.visualViewport;
+  if (!vv) return;
+  // each field opens its own keypad (decimal, phone pad, letters), so the keyboard's height
+  // changes from field to field: scrolling the page back then would fight iOS's pan to the field
+  vv.addEventListener("resize", () => typing() || reset());
+  vv.addEventListener("resize", () => pinSheetToScreen(vv, typing()));
+  vv.addEventListener("scroll", () => pinSheetToScreen(vv, typing()));
+}
+/* While the keyboard is up, moving to the next field (the keyboard's ⌃ ⌄ or a tap) makes iOS
+   pan the web view to show it, and the reset above must not undo that pan. The pan alone slid
+   the sheet up under the status bar and the messenger's buttons, over its own bar. So the
+   sheet's backdrop follows the visual viewport (the screen above the keyboard; css/phone.css),
+   and the field is brought into view by scrolling .modal-body, the sheet's one scroll box. */
+function pinSheetToScreen(vv, typing) {
+  const root = document.documentElement;
+  const top = Math.round(vv.offsetTop) + "px";
+  const h = Math.round(vv.height) + "px";
+  if (root.style.getPropertyValue("--vv-top") !== top) root.style.setProperty("--vv-top", top);
+  if (root.style.getPropertyValue("--vv-h") !== h) root.style.setProperty("--vv-h", h);
+  if (!typing || !root.classList.contains("modal-open")) return;
+  const field = document.activeElement;
+  requestAnimationFrame(() => {
+    if (field.closest(".modal-body")) field.scrollIntoView({ block: "nearest" });
+  });
 }
 /* On phones and tablets, the page top bar (.hdr) and the dialog bar (.modal-bar) slide out
    of the way on scroll-down and return on scroll-up, so the scrolling page or dialog gets
