@@ -63,6 +63,7 @@ function init() {
   bindKeyboardReset();
   bindBarScroll();
   bindTitleBar();
+  bindLiquidGlass();
   bindSwipe();
   bindViewSwipe();
   bindPagers();

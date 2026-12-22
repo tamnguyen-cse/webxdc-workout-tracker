@@ -52,3 +52,7 @@ To release, tag a version and attach the `.xdc` file to the release.
 ## License
 
 [MIT](LICENSE)
+
+`js/liquid-glass.js` ports the refraction map of
+[Liquid Glass UI](https://github.com/bilalgursen/liquid-glass), MIT License,
+Copyright (c) 2026 Bilal Abdullah Gürşen.
