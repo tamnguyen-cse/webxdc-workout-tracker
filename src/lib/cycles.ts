@@ -170,8 +170,8 @@ export function blankEntries(s: AppState, day: Day | undefined): Record<string, 
 
 /**
  * A day's draft: its logged session to edit, or new entries whose weight carries over from the
- * newest log of this day in another cycle of its plan (else the plan's). Entries logged for exercises the
- * day no longer lists stay out of the draft; `saveCycle` keeps them.
+ * newest log of this day in another cycle of its plan (else the plan's). Entries logged for
+ * exercises the day no longer lists stay out of the draft; `saveCycle` keeps them.
  */
 export function openDay(s: AppState, c: Cycle, dayId: string, day = today()): DayDraft {
   const existing = daySession(c, dayId);

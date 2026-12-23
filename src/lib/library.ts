@@ -79,10 +79,13 @@ export function saveExercise(
 ): { state: AppState; id: string } {
   const name = d.name.trim();
   if (!name) throw new Error("Give the exercise a name first.");
+  // A level removed while the editor was open has moved its exercises on: keep where this one went.
+  const listed = s.settings.levels.some((l) => l.id === d.level);
+  const kept = id ? libraryEx(s, id)?.level : undefined;
   const fields = {
     name,
     by: d.by,
-    level: Number(d.level) || 0,
+    level: listed ? d.level : (kept ?? defaultLevelId(s)),
     bw: d.bw,
     notes: d.notes,
     video: normaliseLink(d.video),

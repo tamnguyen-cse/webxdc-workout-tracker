@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { exerciseOptions } from "@/lib/analytics";
 import { workoutHero } from "@/lib/heroes";
-import { levelUse } from "@/lib/levels";
+import { levelUse, removeLevel } from "@/lib/levels";
 import {
   deleteExercise,
   draftOf,
@@ -61,6 +61,15 @@ describe("exercise library", () => {
   it("lists by level then name, searching names and notes", () => {
     expect(libraryList(state.exercises, "").map((x) => x.id)).toEqual(["h", "p", "r"]);
     expect(libraryList(state.exercises, "ROW").map((x) => x.id)).toEqual(["r"]);
+  });
+
+  it("keeps where a level's removal moved an exercise open in the editor", () => {
+    const x = state.exercises[0];
+    const moved = removeLevel(state, x.level, 3);
+    const saved = saveExercise(moved, x.id, { ...draftOf(x), name: "Renamed" }).state;
+    expect(libraryEx(saved, x.id)).toMatchObject({ name: "Renamed", level: 3 });
+    const made = saveExercise(moved, null, { ...draftOf(x), level: 99 }, "new").state;
+    expect(levelUse(made, 99)).toBe(0);
   });
 
   it("saves a new exercise and an edit, adding https:// to a bare link", () => {

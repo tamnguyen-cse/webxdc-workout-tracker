@@ -1,7 +1,7 @@
 # Migration note: log entries reference exercises by id only
 
-Written 2026-12-23 against `01d8081`. **Status: approved 2026-12-23, being
-implemented** on `feat/exercise-refs`, one commit per step (see Steps).
+Written 2026-12-23 against `01d8081`. **Status: implemented** on
+`feat/exercise-refs`; checks in Snaptic, Delta Chat and on a device are still open.
 Read `AGENTS.md` first; its invariants on stored data apply to every step.
 
 ## Problem
