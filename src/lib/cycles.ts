@@ -1,8 +1,7 @@
 /**
  * The Log tab: cycles (a copy of a plan version's days) and their logged sessions. A cycle
  * logs each of its days once: picking a logged day edits that session and Save overwrites it.
- * Every change returns a new state. Ported from the Prism app's js/log-tab.js and
- * js/cycle-modal.js.
+ * Every change returns a new state.
  */
 import { keepExpr, readCalc } from "@/lib/formula";
 import { copyName } from "@/lib/library";

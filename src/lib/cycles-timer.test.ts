@@ -85,6 +85,16 @@ describe("cycles", () => {
     ).toBeNull();
   });
 
+  it("opens a logged day as it was saved, blank sets for what it did not log", () => {
+    const { date, entries } = openCycleDraft(state, "c1", "d1")!.days["d1"];
+    expect(date).toBe("2026-10-04");
+    expect(entries).toEqual({
+      p: { sets: [12, 11, ""], note: "", skip: true, wt: 5 },
+      h: { sets: [30, 60], expr: { "sets.1": "30+30" }, note: "", skip: false, wt: 0 },
+      "p~2": { ex: "p", sets: ["", ""], note: "", skip: false, wt: 10 },
+    });
+  });
+
   it("reads typed sets: a formula keeps its text, bad text marks the field", () => {
     let d = openCycleDraft(state, "c1")!;
     d = editDay(d, (day) => typeSet(day, "p", 0, "8+2", false));
@@ -314,14 +324,32 @@ describe("workout timer", () => {
     expect(commitsTypedTime("Tab", false, "1:30")).toBe(false);
   });
 
-  it("reads typed times and shows a stopwatch face", () => {
-    expect([parseDur("1:30"), parseDur("2"), parseDur(""), parseDur("x")]).toEqual([
-      90,
-      120,
-      0,
-      Number.NaN,
+  it.each([
+    ["", 0],
+    ["45", 2700],
+    ["0.5", 30],
+    ["2+3", 300],
+    ["1:30", 90],
+    ["1:02:03", 3723],
+    ["1:00+30", 90],
+    ["-5", Number.NaN],
+    ["abc", Number.NaN],
+  ])("reads the typed time %j as %d seconds, a plain number being minutes", (text, secs) => {
+    expect(parseDur(text)).toBe(secs);
+  });
+
+  it("shows a stopwatch face", () => {
+    expect([0, 5, 59, 60, 3120, 4500].map(clockFace)).toEqual([
+      "0:00",
+      "0:05",
+      "0:59",
+      "1:00",
+      "52:00",
+      "1:15:00",
     ]);
-    expect([clockFace(5), clockFace(90)]).toEqual(["0:05", "1:30"]);
+  });
+
+  it("starts the messenger's timer earlier by the paused seconds", () => {
     expect(liveStartedAt(t, 2_000_000)).toBe(1_000_000 - 60_000);
   });
 });

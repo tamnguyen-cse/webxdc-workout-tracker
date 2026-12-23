@@ -6,6 +6,7 @@ import {
   flatSessions,
   niceTicks,
   strengthCharts,
+  strengthFormulaDesc,
   timeByDayPoints,
 } from "@/lib/analytics";
 import {
@@ -43,6 +44,18 @@ describe("strength charts", () => {
     expect(sc.byTime).toBe(true);
     expect(sc.reps.map((p) => p.label)).toEqual(["10-02", "10-04"]);
     expect(sc.strength[0].tip).toContain("kg·s");
+  });
+
+  it("says how strength is worked out", () => {
+    expect(strengthFormulaDesc(false, false, null)).toBe("Strength = avg reps × avg weight.");
+    expect(strengthFormulaDesc(false, true, 80)).toBe("Strength = avg time (s) × avg weight.");
+    expect(strengthFormulaDesc(true, false, 75)).toBe(
+      "Strength = avg reps × avg (bodyweight 75 kg + added weight).",
+    );
+    expect(strengthFormulaDesc(true, true, null)).toBe(
+      "Strength = avg time (s) × avg (bodyweight + added weight). " +
+        "Set your weight in Personal to include bodyweight (currently 0 kg).",
+    );
   });
 
   it("has no points for an exercise never logged", () => {
@@ -114,6 +127,25 @@ describe("time charts", () => {
 });
 
 describe("niceTicks", () => {
+  it.each([
+    [0, [0, 1], [0, 1]],
+    [0.4, [0, 0.1, 0.2, 0.3, 0.4], [0, 5]],
+    [1, [0, 0.3, 0.5, 0.8, 1], [0, 5]],
+    [7, [0, 2, 4, 6, 8], [0, 5, 10]],
+    [12, [0, 5, 10, 15], [0, 5, 10, 15]],
+    [59, [0, 20, 40, 60], [0, 15, 30, 45, 60]],
+    [61, [0, 20, 40, 60, 80], [0, 30, 60, 90]],
+    [99, [0, 25, 50, 75, 100], [0, 30, 60, 90, 120]],
+    [101, [0, 50, 100, 150], [0, 30, 60, 90, 120]],
+    [1234, [0, 500, 1000, 1500], [0, 600, 1200, 1800]],
+    [3599, [0, 1000, 2000, 3000, 4000], [0, 900, 1800, 2700, 3600]],
+    [7300, [0, 2000, 4000, 6000, 8000], [0, 3600, 7200, 10800]],
+    [50000, [0, 20000, 40000, 60000], [0, 14400, 28800, 43200, 57600]],
+  ])("reaches %d in even steps, and in clock steps for time", (max, plain, clock) => {
+    expect(niceTicks(max)).toEqual(plain);
+    expect(niceTicks(max, true)).toEqual(clock);
+  });
+
   it("never produces duplicate ticks for small maxima", () => {
     for (const m of [0.05, 0.1, 0.2, 0.25]) {
       const ticks = niceTicks(m);
@@ -129,7 +161,10 @@ describe("history calendar", () => {
 
   it("groups sessions by date", () => {
     expect(Object.keys(days)).toEqual(["2026-10-02", "2026-10-04"]);
-    expect(days["2026-10-02"][0]).toMatchObject({ cycleId: "c1", label: "Cycle 1 · Push" });
+    expect(Object.values(days).flat()).toMatchObject([
+      { cycleId: "c1", label: "Cycle 1 · Push", right: "28 reps · 1:05:03", dur: "52 min" },
+      { cycleId: "c1", label: "Cycle 1 · Push", right: "1:30", dur: "" },
+    ]);
   });
 
   it("opens on the newest session's month and day", () => {
@@ -142,6 +177,7 @@ describe("history calendar", () => {
   it("steps months across years", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-06", -18)).toBe("2024-12");
   });
 
   it("starts weeks on Monday and counts the month", () => {

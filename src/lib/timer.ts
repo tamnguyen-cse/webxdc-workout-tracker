@@ -2,8 +2,7 @@
  * One global workout stopwatch, tied to one cycle day at a time. The clock lives in its own
  * localStorage key, not in the data, so it keeps running through closed pages, tab switches,
  * reloads and a locked phone, and never lands in a backup. Save copies its time into the
- * session's `dur`; a paused clock is then cleared, a running one keeps ticking. Ported from the
- * Prism app's js/workout-timer.js.
+ * session's `dur`; a paused clock is then cleared, a running one keeps ticking.
  */
 import { calc, clockCalc } from "@/lib/formula";
 import { TIMERS_KEY } from "@/lib/store";

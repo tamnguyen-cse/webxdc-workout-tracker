@@ -1,7 +1,7 @@
 /**
  * An exercise's logged history, as its view shows it: every logged session newest first, with
  * the change from the session before, the Best / Latest / Sessions summary, and the sessions
- * grouped by cycle. Ported from the Prism app's js/view-dialog.js.
+ * grouped by cycle.
  */
 import { round1 } from "@/lib/analytics";
 import { colourOf } from "@/lib/levels";

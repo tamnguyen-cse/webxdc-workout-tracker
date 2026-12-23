@@ -137,15 +137,6 @@ export function durOf(sessions: Session | readonly Session[]): string {
   return secs ? durText(secs) : "";
 }
 
-/**
- * " · ⏱ 52 min", the Prism build's text, kept for the parity test until `prism/` goes. The app
- * shows the time with its line clock instead (`DurTag`).
- */
-export function durTag(sessions: Session | readonly Session[]): string {
-  const dur = durOf(sessions);
-  return dur ? ` · ⏱ ${dur}` : "";
-}
-
 /** What a logged set shows: its formula as typed, else its value (seconds as 45s / 1:30). */
 export function setText(en: Entry, i: number, byTime: boolean): string {
   const v = en.sets[i];

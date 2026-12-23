@@ -6,7 +6,177 @@ import { exName } from "@/lib/model";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Day } from "@/lib/types";
 
+const LEVELS = [
+  { id: 0, name: "mobility", color: "gray" },
+  { id: 1, name: "endurance", color: "green" },
+  { id: 2, name: "strength", color: "blue" },
+  { id: 3, name: "cardio", color: "orange" },
+  { id: 4, name: "skill", color: "purple" },
+];
+const FLAGS = { _lvlV: 2, _repsV: 1, _setsV: 3, _planDoseV: 2, _settingsV: 1 };
+
 describe("upgrade", () => {
+  it("upgrades data with exercises embedded in days", () => {
+    expect(upgrade(LEGACY_EMBEDDED)).toEqual({
+      exercises: [
+        {
+          id: "a",
+          name: "Pull-up",
+          level: 2,
+          notes: "slow · ring",
+          video: "https://example.com/v",
+        },
+        { id: "b", name: "Core Endurance", level: 1, notes: "target 30s", video: "" },
+        { id: "c", name: "Dip", level: 3, notes: "", video: "" },
+      ],
+      templates: [
+        {
+          id: "t1",
+          name: "Rings",
+          isDefault: true,
+          versions: [
+            {
+              v: 1,
+              updated: "2026-09-01",
+              days: [
+                {
+                  id: "d1",
+                  name: "Pull",
+                  color: "blue",
+                  items: [
+                    { ex: "a", sets: 4, reps: 12 },
+                    { ex: "b", sets: 3 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      cycles: [
+        {
+          id: "c1",
+          n: 1,
+          name: "Cycle 1",
+          templateId: "t1",
+          templateV: 1,
+          created: "2026-09-02",
+          days: [
+            {
+              id: "d1",
+              name: "Pull",
+              items: [
+                { ex: "a", sets: 3, reps: 12 },
+                { ex: "c", sets: 3 },
+              ],
+            },
+          ],
+          sessions: [
+            {
+              date: "2026-09-03",
+              dayId: "d1",
+              entries: {
+                a: { sets: [18, 12, ""], note: "", expr: { "sets.0": "16+2" } },
+                c: {
+                  sets: [8, 21, 0],
+                  note: "set 3 was oops · tired",
+                  expr: { "sets.1": "7*3" },
+                },
+              },
+            },
+          ],
+        },
+      ],
+      personal: { height: "", weight: "", gender: "m", age: "", freq: "" },
+      settings: { levels: LEVELS },
+      ...FLAGS,
+    });
+  });
+
+  it("upgrades data with a library, text sets and the plan dose on exercises", () => {
+    expect(upgrade(LEGACY_LIBRARY)).toEqual({
+      exercises: [
+        { id: "p", name: "Push-up", level: 2, notes: "", video: "" },
+        { id: "h", name: "Hollow hold", level: 1, notes: "", video: "", by: "time" },
+        { id: "r", name: "Ring row", level: 2, notes: "", video: "", bw: true },
+      ],
+      templates: [
+        {
+          id: "t1",
+          name: "Base",
+          versions: [
+            {
+              v: 1,
+              updated: "2026-10-01",
+              days: [
+                {
+                  id: "d1",
+                  name: "Push",
+                  items: [
+                    { ex: "p", sets: 4, reps: 15, wt: 5 },
+                    { ex: "h", sets: 3, reps: 45 },
+                    { ex: "r", sets: 3 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: "t2",
+          name: "Old",
+          archived: "2026-10-05",
+          versions: [{ v: 1, updated: "", days: [] }],
+        },
+      ],
+      cycles: [
+        {
+          id: "c1",
+          name: "Cycle 1",
+          templateId: "t1",
+          templateV: 1,
+          days: [
+            {
+              id: "d1",
+              name: "Push",
+              items: [
+                { ex: "p", sets: 3, reps: 10, wt: 5 },
+                { ex: "h", sets: 3, reps: 45 },
+                { ex: "p", key: "p~2", sets: 2, reps: 15, wt: 10 },
+              ],
+            },
+          ],
+          sessions: [
+            {
+              date: "2026-10-02",
+              dayId: "d1",
+              dur: 3120,
+              entries: {
+                p: { sets: [10, 10, 8], note: "", wt: 5, expr: { "sets.1": "9+1" } },
+                h: {
+                  sets: [45, 90, 45, 3723, 0],
+                  note: "set 5 was nope",
+                  expr: { "sets.2": "40+5" },
+                },
+              },
+            },
+            {
+              date: "2026-10-04",
+              dayId: "d1",
+              entries: {
+                p: { sets: [12, 11, ""], note: "", skip: true },
+                h: { sets: [30, 60], note: "", expr: { "sets.1": "30+30" } },
+              },
+            },
+          ],
+        },
+      ],
+      personal: { height: 180, weight: 75, gender: "m", age: 31, freq: 4 },
+      settings: { levels: LEVELS },
+      ...FLAGS,
+    });
+  });
+
   it("leaves its input untouched", () => {
     const before = JSON.stringify(LEGACY_EMBEDDED);
     upgrade(LEGACY_EMBEDDED);

@@ -1,5 +1,5 @@
 /**
- * The stored data model: the same JSON shape the Prism app saved under `workout-tracker-v5`,
+ * The stored data model: the JSON shape every release has saved under `workout-tracker-v5`,
  * so data already on a device and every backup file load. Migration flags (`_lvlV`, `_repsV`,
  * `_setsV`, `_planDoseV`, `_settingsV`) mark one-time upgrades that ran. Plans, cycles and logs
  * name an exercise by id only.

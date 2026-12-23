@@ -171,7 +171,7 @@ describe("exercise library", () => {
 });
 
 describe("a deleted exercise", () => {
-  // `archived` gone too, as after a restore in the Prism build, which does not know `deleted`.
+  // `archived` gone too, as after a restore in release 1.0.0, which does not know `deleted`.
   const archivedToo = deleteExercise(state, "p", DAY);
   const { archived: _gone, ...bare } = archivedToo.exercises[0];
   const restored = { ...archivedToo, exercises: [bare, ...archivedToo.exercises.slice(1)] };

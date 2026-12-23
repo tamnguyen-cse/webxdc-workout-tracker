@@ -194,11 +194,14 @@ Port from these Prism files: `personal-tab.js`, `analytics.js`, `history-calenda
 
 ## Phase 6: what is left
 
+Step 3 was done on 2026-12-23, before the device checks (owner's decision). Steps 1 and 2 are
+still open: nothing has been checked on a device in Snaptic or Delta Chat.
+
 1. Build the `.xdc` (`pnpm xdc`) and test on devices: Snaptic on iOS (glass title bar, Back
    button, live timer on the lock screen), Delta Chat (iOS and desktop), typing on a phone
    number pad, swipes by finger, paging with the real data set.
 2. Fix what turns up; report each logic difference to the user.
-3. Delete `prism/` (with `git rm`, never `rm -rf`) and `src/lib/prism-parity.test.ts`, drop the
+3. (Done 2026-12-23) Delete `prism/` (with `git rm`, never `rm -rf`) and `src/lib/prism-parity.test.ts`, drop the
    `prism/` ignores in `.oxlintrc.json` and `.oxfmtrc.json`, drop the parity invariant and the
    phase paragraph in `AGENTS.md`, the `prism/build.sh` line in Commands, and update
    `README.md`.

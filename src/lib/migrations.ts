@@ -2,9 +2,7 @@
  * One-time upgrades of stored data, each marked by a version flag, chained in upgrade(), and
  * two steps that run on every load: the settings clean-up and the log entries' references.
  * Every path that brings in outside data (first load, the seed, a restored backup) runs
- * upgrade(). The flagged steps are ported unchanged in behaviour from the Prism app's
- * js/state.js: data it saved reads the same here, and data saved here still reads in the
- * Prism build.
+ * upgrade(). Data and backups saved by any earlier release load through it.
  */
 import { calc, calcClean, clockCalc, hasOp } from "@/lib/formula";
 import { DEFAULT_LEVELS, LVL_V1_TO_V2, colourOf } from "@/lib/levels";

@@ -1,7 +1,6 @@
 /**
  * The Plan tab: plans (templates) with numbered versions of days of exercises. Cycles copy a
- * version's days, so nothing here changes a cycle. Every change returns a new state. Ported
- * from the Prism app's js/plan-tab.js and js/template-modal.js.
+ * version's days, so nothing here changes a cycle. Every change returns a new state.
  */
 import { copyName, defaultLevelId } from "@/lib/library";
 import { curV, libraryEx, live } from "@/lib/model";

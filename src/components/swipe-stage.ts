@@ -1,8 +1,7 @@
 /**
- * The neighbouring tabs shown beside the page while a swipe drags it, as the Prism build did:
- * without them the drag uncovered an empty screen. Every view stays mounted, so a neighbour is
- * its real, hidden section, shown in place for the drag: no copy to draw, and its glass is the
- * live glass.
+ * The neighbouring tabs shown beside the page while a swipe drags it: without them the
+ * drag uncovered an empty screen. Every view stays mounted, so a neighbour is its real, hidden
+ * section, shown in place for the drag: no copy to draw, and its glass is the live glass.
  */
 export type Stage = { panes: Map<number, HTMLElement>; step: number };
 

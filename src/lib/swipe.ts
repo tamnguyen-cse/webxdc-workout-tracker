@@ -1,6 +1,6 @@
 /**
- * Phone swipes, as the Prism build tuned them: a sideways drag switches tab, a downward drag
- * on a record's read-only page closes it. These are the decisions; the hooks move the page.
+ * Phone swipes: a sideways drag switches tab, a downward drag on a record's
+ * read-only page closes it. These are the decisions; the hooks move the page.
  */
 
 /** Tab swipe: px before a direction locks, how much more sideways than down, edge band, … */

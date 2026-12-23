@@ -90,10 +90,9 @@ changes nothing on clean data. Update the invariant when this lands.
 ## Compatibility
 
 - **Old backups** load: the step runs on restore.
-- **The Prism build** resolves names by id, so it reads the new data. It does not know `deleted`;
-  `archived` keeps those records out of its pickers, and they appear on its Archive shelf.
-- **Prism parity test**: "upgrades to the same stored JSON" compares entries without `name` and
-  `bw`; the comparison of `exerciseNames` goes, as the lists now differ on purpose.
+- **Devices on release 1.0.0** (the Prism build) resolve names by id, so they read the new data.
+  They do not know `deleted`; `archived` keeps those records out of their pickers, and they appear
+  on their Archive shelf.
 - **Rollback**: an older build works on migrated data. The removed copies are not restored, and
   none are needed while the exercise record exists.
 
@@ -149,10 +148,10 @@ Findings, each reproduced in a temporary test unless marked:
    - Finding 3: saving a plan checks that every exercise exists and is not deleted. Otherwise it
      refuses and names the day to fix, and the draft stays open. This holds for an unchanged draft
      too; its row says to pick another exercise, and Back leaves the plan as it was.
-3. **Delete `prism/`** (decided 2026-12-23, ahead of the device checks). The released build stays in
-   the `v1.0.0` tag. The parity test is the one thing of value left: first keep the results it
-   checks, on synthetic data only, as plain tests of this app; then delete `prism/` and
-   `prism-parity.test.ts`. Migrations of older data stay, so every backup still loads.
+3. **Delete `prism/`** (done 2026-12-23, ahead of the device checks). The released build stays in
+   the `v1.0.0` tag. The parity test passed one last time, on synthetic and real data; the results
+   it checked on synthetic data are now plain tests of this app. Migrations of older data stay, so
+   every backup still loads.
 4. **Smaller fixes.**
    - Finding 4: removing a level that exercises use asks which level they move to, then moves
      them and removes it in one change. The only level left cannot be removed while in use.
@@ -175,7 +174,6 @@ Finding 7 stays as it is: add a session id only if one day may be logged twice i
   a copied name gets its record, one without gets none and resolves when its exercise arrives;
   running `upgrade()` twice equals running it once; repeat slots (`x5~2`); a backup with copied
   fields restores clean.
-- Run parity on real data: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
 - Snaptic: `bot.example.toml` lists `templates` and `cycles` as collections, so `exercises` syncs
   as one value and the last device to save wins. Add `exercises` to `collections` in the live
   bot config, after reading what a changed list does to the review base

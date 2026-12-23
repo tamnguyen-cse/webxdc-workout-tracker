@@ -1,5 +1,5 @@
-/* Synthetic stored data in the shapes older Prism builds saved, for the migration and parity
-   tests. Never real data: that lives in ../_data/workout-tracker/, outside this public repo. */
+/* Synthetic stored data in the shapes older builds saved, for the migration tests and as
+   sample data. Never real data: that lives in ../_data/workout-tracker/, outside this public repo. */
 
 /** The oldest shape: every day embeds its exercises, with free-text targets and sets. */
 export const LEGACY_EMBEDDED = {

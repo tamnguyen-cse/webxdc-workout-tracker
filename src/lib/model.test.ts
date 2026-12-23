@@ -5,12 +5,14 @@ import { upgrade } from "@/lib/migrations";
 import {
   archiveRecord,
   defaultTpl,
+  durOf,
   exName,
   itemLoad,
   loadText,
   reorder,
   restoreRecord,
   setCycleDone,
+  setText,
   usedIn,
   volText,
 } from "@/lib/model";
@@ -87,6 +89,25 @@ describe("reading", () => {
     expect(volText(state, first)).toBe("28 reps · 1:05:03");
     expect(volText(state, second)).toBe("1:30");
     expect(volText(state, [])).toBe("0 reps");
+  });
+
+  it("adds up workout time, blank when nothing was timed", () => {
+    const { sessions } = state.cycles[0];
+    expect(durOf(sessions)).toBe("52 min");
+    expect(durOf(sessions[1])).toBe("");
+  });
+
+  it("shows a set as its formula, else its value, seconds as a clock", () => {
+    const { p, h } = state.cycles[0].sessions[0].entries;
+    expect(p.sets.map((_v, i) => setText(p, i, false))).toEqual(["10", "9+1", "8"]);
+    expect(h.sets.map((_v, i) => setText(h, i, true))).toEqual([
+      "45s",
+      "1:30",
+      "40+5",
+      "1:02:03",
+      "0s",
+    ]);
+    expect(setText({ sets: [""] }, 0, true)).toBe("");
   });
 
   it("describes a load", () => {

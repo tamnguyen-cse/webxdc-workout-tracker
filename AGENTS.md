@@ -5,13 +5,9 @@ React 19, Vite 8 and Tailwind CSS v4, wearing
 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) components. It runs offline
 inside the messenger and keeps its data on the device.
 
-**Moving from Prism to liquid glass, in phases.** The released app is still the Prism build in
-`prism/` (plain HTML/CSS/JS, `prism/build.sh`), frozen (no fixes) until phase 6 deletes it. The
-React app at the root replaces it one phase at a time: 1 data model, migrations and calculations
-(done); 2 shell, tab dock, title bar, Settings with backup, restore and erase (done); 3 Workout
-and Plan tabs, with the archive shelf (done); 4 Log tab, cycles, the workout timer (done);
-5 Personal and Analytics, shortcuts, swipes (done); 6 verify on devices, then delete `prism/` and
-`src/lib/prism-parity.test.ts`. Port behaviour from `prism/js/`, not from memory.
+This app replaces release 1.0.0, a plain HTML/CSS/JS build kept only in the `v1.0.0` tag. Devices
+and backups still hold data that build saved. Checks on devices, in Snaptic and Delta Chat, are
+still open (`REFACTOR_NOTES.md`, phase 6).
 
 ## Style
 
@@ -44,7 +40,6 @@ pnpm dev         # local dev server; `pnpm dev --host` to open it on a phone on 
 pnpm check       # typecheck, lint, format:check, test: the pre-commit gate
 pnpm build       # build into dist/, copy index.html, script.js, style.css to root (committed)
 pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LICENSE, data/seed.js
-prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 ```
 
 ## Layout
@@ -70,20 +65,18 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/icons.tsx`, `colours.ts` | The app's own line icons (drawn with `Line` from `@/ui`); the ten value-list colours as classes |
 | `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at the Style block's pin |
 | `src/ui/` | The house adapter (`@/ui`), copied verbatim from the skill: Back, the `Back*` popups, `TitleBar`, theme, `webxdc()`, tempo, toast warm-up, shared icons, and every kit component app code uses |
-| `src/lib/types.ts` | The stored data model (the Prism app's JSON shape) |
+| `src/lib/types.ts` | The stored data model |
 | `src/lib/migrations.ts` | Upgrades chained in `upgrade()`, slot keys |
 | `src/lib/store.ts` | Load (saved copy or seed), save, backup parse |
 | `src/lib/model.ts` | Lookups, totals, archive / restore / Done as pure changes |
 | `src/lib/formula.ts` | The formula input's parser (`8+2`, `1:30`), `expr` bookkeeping |
 | `src/lib/levels.ts`, `personal.ts`, `analytics.ts`, `units.ts` | Levels, calculators, chart data, formatting |
-| `src/lib/prism-parity.test.ts` | Runs `prism/js/` beside the port on the same data; must agree |
 | `src/lib/use-app-data.ts` | React state over localStorage, saving on every change |
 | `src/lib/summary.ts`, `storage-use.ts`, `about.ts` | Page summaries, storage size and erase, About text |
 | `src/lib/library.ts`, `plans.ts`, `history.ts`, `paging.ts` | Exercise and plan changes, an exercise's logged history, list pages |
 | `src/lib/calendar.ts`, `shortcuts.ts`, `swipe.ts` | The calendar's month grid; which action a key asks for and the Help list; swipe thresholds |
 | `src/lib/cycles.ts`, `timer.ts` | Cycles, the session draft and Save; the timer and the messenger's live timer |
 | `data/seed.js` | Synthetic starting data (`window.WT_SEED`), a classic script (`public/data` and `public/icon.png` symlink to the root copies for the dev server) |
-| `prism/` | The Prism build, frozen (no fixes) until phase 6 deletes it |
 | `manifest.toml`, `icon.png` | The `.xdc`'s name and icon; `build.sh` puts them at its root |
 
 ## Domain invariants — do not violate
@@ -117,10 +110,10 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   serves the `.xdc` from its own root, and the Snaptic packer refuses `./`, `/` and `..` in any
   `src` or `href` — only plain relative paths load and pack.
 - **The app is offline.** webxdc blocks the network: no CDN, no web fonts, no remote images.
-- **The stored JSON keeps the Prism app's shape under `workout-tracker-v5`.** Data already on a
-  device and every backup file must load, in this app and in the Prism build. A data model
-  change is a migration in `upgrade()` marked by its own flag (`_setsV`, `_planDoseV`, …);
-  never change `STORAGE_KEY` to reset: the 2026-10-31 bump to `-v6` hid all saved data.
+- **The stored JSON keeps its shape under `workout-tracker-v5`.** Data already on a device and
+  every backup file must load, those saved by release 1.0.0 and before included, so its
+  migrations and their fixtures (`test-fixtures.ts`) stay. A data model change is a migration in
+  `upgrade()` marked by its own flag (`_setsV`, `_planDoseV`, …); never change `STORAGE_KEY` to reset: the 2026-10-31 bump to `-v6` hid all saved data.
   One exception: `referenceExercises`, which strips copied exercise fields from log entries, runs
   on every load with no flag. Snaptic syncs a flag apart from the cycles, so behind one, a cycle
   sent later by a device on an older build would keep its copies for good. Such a step must be
@@ -132,7 +125,8 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 - **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
   fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
   exercises of one name shared their numbers.
-- **An exercise is only ever soft-deleted** (`deleted`, with `archived` for the Prism build); only
+- **An exercise is only ever soft-deleted** (`deleted`, with `archived`: a device still on release
+  1.0.0 knows only that one, and would offer the exercise without it); only
   Erase everything and Restore a backup drop a record. Its logs take their name and unit from it,
   so without the record they lose both. List, pick, open and count exercises through `library()`,
   `libraryEx()`, `live()` and `dayItems()`; `state.exercises` and `exById()` still hold deleted
@@ -149,8 +143,6 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   swap it for real data without a rebuild (`../_docs/platform/snaptic-runtime.md`); the
   `classic-scripts` plugin in `vite.config.ts` injects both `webxdc.js` and `data/seed.js`. The
   seed here is synthetic; the author's real seed is `../_data/workout-tracker/seed.js`.
-- **The Prism parity test must pass until `prism/` is deleted.** Check real data too, without
-  committing it: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
 - **`change()` updaters stay pure and never throw.** React may run them later, twice in
   development, or not before the next line: validate before calling `change`, and make ids
   (`uid()`) outside it and pass them in. An id read back out of an updater is empty, and an
@@ -173,8 +165,8 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   page's actions sit in the bar's row through `TitleBar`, 64 px clear of each end, over a
   soft fade the app draws. The bar is asked for `edge: "none"`: Snaptic's own `soft` edge
   would fade the app's buttons in that row too.
-- **Theme is a per-device choice outside the data** (`THEME_KEY`, `workout-tracker-theme`, the Prism
-  build's key, so a choice made there carries over). `src/index.html` applies it before first
+- **Theme is a per-device choice outside the data** (`THEME_KEY`, `workout-tracker-theme`, release
+  1.0.0's key, so a choice made there carries over). `src/index.html` applies it before first
   paint; `dark:` follows `data-theme` through the `@custom-variant` in `styles.css`.
 - **Lists open at the quick tempo** (`startGlass()` in `main.tsx`). The default
   stretch takes about half a second and drags on a long list such as Analytics' exercises.
