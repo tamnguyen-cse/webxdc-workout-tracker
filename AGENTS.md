@@ -130,6 +130,8 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   would then have no plan. A change that archives, restores, adds or deletes a plan goes through
   `keepDefault()`, or a restored plan would take the default back. `singleDefaultPlan` strips the
   old `isDefault` on every load with no flag, for the reason above.
+- **A level in use is removed only by moving its exercises to another listed level**
+  (`removeLevel`). An exercise left with the old id would show "level 7", its name gone.
 - **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
   fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
   exercises of one name shared their numbers.

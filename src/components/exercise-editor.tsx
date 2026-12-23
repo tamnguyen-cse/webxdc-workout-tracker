@@ -99,7 +99,7 @@ export function ExerciseEditorBody({
   onDraft: (change: (d: ExerciseDraft) => ExerciseDraft) => void;
 }) {
   const levels = data.settings.levels;
-  // a level removed in Settings stays selectable on an exercise that still carries it
+  // a level the list no longer has stays selectable on an exercise that still carries it
   const ids = levels.map((l) => l.id);
   if (!ids.includes(draft.level)) ids.push(draft.level);
   const saved = id ? libraryEx(data, id) : null;
