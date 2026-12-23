@@ -136,7 +136,7 @@ export const dayLabel = (day: Pick<Day, "name"> | null | undefined): string =>
 
 /**
  * The first day Save refuses, and why: a row with no exercise picked, an exercise that is missing
- * or deleted, or one without sets or a target. Null when the draft can be saved.
+ * or deleted, an archived one, or one without sets or a target. Null when the draft can be saved.
  */
 export function planProblem(s: AppState, d: PlanDraft): { day: Day; message: string } | null {
   for (const day of d.days) {
@@ -147,6 +147,12 @@ export function planProblem(s: AppState, d: PlanDraft): { day: Day; message: str
       return {
         day,
         message: `An exercise in "${dayLabel(day)}" is not in the library. Pick another one.`,
+      };
+    const archived = items.map((it) => libraryEx(s, it.ex)).find((x) => x?.archived);
+    if (archived)
+      return {
+        day,
+        message: `"${archived.name}" in "${dayLabel(day)}" is archived. Pick another one.`,
       };
     if (items.some((it) => !(it.sets >= 1) || !((it.reps ?? 0) >= 1)))
       return {

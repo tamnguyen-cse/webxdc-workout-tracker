@@ -98,6 +98,10 @@ changes nothing on clean data. Update the invariant when this lands.
 
 ## Behaviour change
 
+Archiving an exercise takes it out of every plan's current version. Older versions and started
+cycles keep it, restoring does not put it back, and new cycles skip an archived exercise a plan
+still lists. A plan that lists one cannot be saved.
+
 Analytics charts active exercises only. An archived one keeps its history on its own page and gets
 its charts back when restored; a deleted one keeps only its logs in the cycle history.
 

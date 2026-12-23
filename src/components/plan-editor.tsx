@@ -68,10 +68,11 @@ function ItemCard({
   onRemove: () => void;
 }) {
   const x = libraryEx(data, it.ex);
-  const gone = !!it.ex && !x;
+  const active = !!x && !x.archived;
+  const gone = !!it.ex && !active;
   const time = isTime(x);
   const bw = !!x?.bw;
-  const choices = pickable(data, it.ex);
+  const choices = pickable(data);
   const fields: {
     field: ItemField;
     label: string;
@@ -107,11 +108,11 @@ function ItemCard({
         <select
           aria-label="Exercise"
           aria-invalid={gone}
-          value={x ? it.ex : ""}
+          value={active ? it.ex : ""}
           onChange={(e) => onPick(e.target.value)}
           className={`${FIELD} flex-1 font-medium`}
         >
-          {!x && (
+          {!active && (
             <option value="">
               {choices.length ? "— pick an exercise —" : "— add exercises in the Workout tab —"}
             </option>
@@ -119,7 +120,6 @@ function ItemCard({
           {choices.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
-              {c.archived ? " (archived)" : ""}
             </option>
           ))}
         </select>
@@ -153,7 +153,8 @@ function ItemCard({
       </div>
       {gone && (
         <p className="text-sm text-red-600 dark:text-red-400">
-          This exercise is not in the library. Pick another one, or remove this row.
+          {x ? `“${x.name}” is archived.` : "This exercise is not in the library."} Pick another
+          one, or remove this row.
         </p>
       )}
       {x && (

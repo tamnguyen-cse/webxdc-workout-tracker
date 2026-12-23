@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { exerciseOptions } from "@/lib/analytics";
+import { duplicateCycle, newCycle } from "@/lib/cycles";
 import { workoutHero } from "@/lib/heroes";
 import { levelUse, removeLevel } from "@/lib/levels";
 import {
+  archiveExercise,
   deleteExercise,
   draftOf,
   duplicateExercise,
@@ -12,10 +14,19 @@ import {
   normaliseLink,
   pickable,
   planDayRefs,
+  plansUsing,
   saveExercise,
 } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
-import { archiveRecord, dayItems, exCount, library, libraryEx, live } from "@/lib/model";
+import {
+  archiveRecord,
+  dayItems,
+  exCount,
+  library,
+  libraryEx,
+  live,
+  restoreRecord,
+} from "@/lib/model";
 import { COLS_KEY, createViewStore, pageNumbers, paginate } from "@/lib/paging";
 import {
   addDay,
@@ -44,7 +55,7 @@ import {
 } from "@/lib/plans";
 import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
-import type { AppState, Entry, SetValue } from "@/lib/types";
+import type { AppState, Day, Entry, SetValue } from "@/lib/types";
 
 const state = upgrade(LEGACY_LIBRARY);
 const DAY = "2026-12-10";
@@ -56,6 +67,8 @@ const valid = savePlan(
 ).state;
 
 const entry = (sets: SetValue[], more: Partial<Entry> = {}): Entry => ({ sets, ...more });
+
+const items = (days: Day[]) => days.flatMap((d) => d.items.map((i) => i.ex));
 
 describe("exercise library", () => {
   it("lists by level then name, searching names and notes", () => {
@@ -172,10 +185,53 @@ describe("exercise library", () => {
     expect(s.cycles[0].sessions[0].entries["p"]).toBeDefined();
   });
 
-  it("offers active exercises, plus an archived one a day already uses", () => {
+  it("offers active exercises only", () => {
     const s = archiveRecord(state, "ex", "r");
     expect(pickable(s).map((x) => x.id)).toEqual(["h", "p"]);
-    expect(pickable(s, "r").map((x) => x.id)).toEqual(["h", "p", "r"]);
+  });
+});
+
+describe("archiving an exercise", () => {
+  const twoVersions = savePlan(valid, openPlanDraft(valid.templates[0], 1, true), DAY).state;
+  const s = archiveExercise(twoVersions, "h", DAY);
+
+  it("takes it out of each plan's current version only", () => {
+    expect(plansUsing(twoVersions, "h")).toEqual(["Base"]);
+    expect(plansUsing(s, "h")).toEqual([]);
+    expect(s.templates[0].versions.map((v) => items(v.days))).toEqual([
+      ["p", "h", "r"],
+      ["p", "r"],
+    ]);
+    expect(libraryEx(s, "h")?.archived).toBe(DAY);
+  });
+
+  it("leaves started cycles and their logs alone", () => {
+    expect(s.cycles).toEqual(twoVersions.cycles);
+  });
+
+  it("does not come back to plans when restored", () => {
+    const back = restoreRecord(s, "ex", "h");
+    expect(plansUsing(back, "h")).toEqual([]);
+    expect(pickable(back).map((x) => x.id)).toContain("h");
+  });
+
+  // Archived before 2026-12-23, or on a device that has not updated: the plan still lists it.
+  const stale = archiveRecord(valid, "ex", "h", DAY);
+
+  it("is skipped by new and duplicated cycles when a plan still lists it", () => {
+    expect(items(newCycle(stale, "n")?.state.cycles.at(-1)?.days ?? [])).toEqual(["p", "r"]);
+    expect(items(duplicateCycle(stale, "c1", "d").state.cycles.at(-1)?.days ?? [])).toEqual([
+      "p",
+      "p",
+    ]);
+  });
+
+  it("cannot be saved in a plan that still lists it", () => {
+    const draft = openPlanDraft(stale.templates[0]);
+    expect(planProblem(stale, draft)?.message).toBe(
+      '"Hollow hold" in "Push" is archived. Pick another one.',
+    );
+    expect(savePlan(stale, removeItem(draft, "d1", 1), DAY).savedV).toBe(1);
   });
 });
 
@@ -192,7 +248,7 @@ describe("a deleted exercise", () => {
     expect(library(s).map((x) => x.id)).toEqual(["h", "r"]);
     expect(live(s.exercises).map((x) => x.id)).toEqual(["h", "r"]);
     expect(libraryEx(s, "p")).toBeNull();
-    expect(pickable(s, "p").map((x) => x.id)).toEqual(["h", "r"]);
+    expect(pickable(s).map((x) => x.id)).toEqual(["h", "r"]);
     expect(exerciseOptions(s).map((o) => o.value)).toEqual(["h", "r"]);
     expect(pageSummary(s, "workout")).toBe("2 exercises");
     expect(

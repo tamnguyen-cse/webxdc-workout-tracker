@@ -10,6 +10,7 @@ import { BwPill, LevelPill, VideoLink } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
 import {
+  archiveExercise,
   blankDraft,
   deleteExercise,
   draftOf,
@@ -17,12 +18,12 @@ import {
   exerciseDirty,
   libraryList,
   planDayRefs,
+  plansUsing,
   saveExercise,
   type ExerciseDraft,
 } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
 import {
-  archiveRecord,
   cyclesUsing,
   hasLoggedSets,
   library,
@@ -113,13 +114,18 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
     const uses = [refs && plural(refs, "plan day"), cyc && plural(cyc, "cycle")]
       .filter(Boolean)
       .join(" and ");
+    const plans = plansUsing(data, id)
+      .map((name) => `“${name}”`)
+      .join(", ");
+    const archiving =
+      plans && !x.archived ? `It also leaves ${plans}, and restoring does not put it back. ` : "";
     const detail =
-      (uses ? `Deleting removes it from ${uses}. ` : "") +
-      "Sets already logged stay in their cycles under its name, but its page and charts go for " +
-      "good.";
-    const picked = await confirmDelete(x.name, !!x.archived, uses, detail);
+      archiving +
+      (uses ? `Deleting removes it from ${uses}. ` : "Deleting is for good. ") +
+      "Sets already logged stay; its page and charts do not.";
+    const picked = await confirmDelete(x.name, !!x.archived, "", detail);
     if (!picked) return;
-    change((s) => (picked === "archive" ? archiveRecord(s, "ex", id) : deleteExercise(s, id)));
+    change((s) => (picked === "archive" ? archiveExercise(s, id) : deleteExercise(s, id)));
     setScreen(null);
   };
 

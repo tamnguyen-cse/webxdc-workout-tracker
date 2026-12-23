@@ -6,7 +6,7 @@
 import { keepExpr, readCalc } from "@/lib/formula";
 import { copyName } from "@/lib/library";
 import { isTime, slotKeys, slotOf } from "@/lib/migrations";
-import { curV, dayItems, defaultTpl, hasSets } from "@/lib/model";
+import { curV, dayItems, defaultTpl, exById, hasSets } from "@/lib/model";
 import type { AppState, Cycle, Day, DayItem, Entry, Exercise, Session } from "@/lib/types";
 import { fmtSecs, today, uid } from "@/lib/units";
 
@@ -21,9 +21,14 @@ const withCycle = (s: AppState, id: string, change: (c: Cycle) => Cycle): AppSta
   return { ...s, cycles: s.cycles.map((c) => (c.id === id ? change(c) : c)) };
 };
 
-/* A new cycle's own copy of the days, without exercises deleted since. */
+/* A new cycle's own copy of the days, without exercises archived or deleted since. */
 const copyDays = (s: AppState, days: readonly Day[]): Day[] =>
-  slotKeys(days.map((d) => ({ ...d, items: structuredClone(dayItems(s, d)) })));
+  slotKeys(
+    days.map((d) => ({
+      ...d,
+      items: structuredClone(dayItems(s, d).filter((it) => !exById(s, it.ex)?.archived)),
+    })),
+  );
 
 /**
  * A new cycle from the default plan's current version: "Cycle <n>", its days copied, no

@@ -5,7 +5,7 @@
  * returns a new state.
  */
 import { isTime } from "@/lib/migrations";
-import { hasLoggedSets, library, libraryEx } from "@/lib/model";
+import { archiveRecord, curV, hasLoggedSets, library, libraryEx, live } from "@/lib/model";
 import type { AppState, Day, Exercise } from "@/lib/types";
 import { today, uid } from "@/lib/units";
 
@@ -144,6 +144,28 @@ export function planDayRefs(s: AppState, exId: string): number {
 const strip = (days: Day[], exId: string): Day[] =>
   days.map((d) => ({ ...d, items: (d.items || []).filter((i) => i.ex !== exId) }));
 
+/** Names of the plans whose current version lists the exercise. */
+export const plansUsing = (s: AppState, exId: string): string[] =>
+  s.templates
+    .filter((t) => curV(t).days.some((d) => (d.items || []).some((i) => i.ex === exId)))
+    .map((t) => t.name);
+
+/**
+ * Archives an exercise on `day` and takes it out of every plan's current version. Older versions
+ * and cycles already started keep it, so a cycle never changes midway. Restoring it does not put
+ * it back.
+ */
+export function archiveExercise(s: AppState, id: string, day = today()): AppState {
+  const archived = archiveRecord(s, "ex", id, day);
+  return {
+    ...archived,
+    templates: archived.templates.map((t) => ({
+      ...t,
+      versions: t.versions.map((v) => (v === curV(t) ? { ...v, days: strip(v.days, id) } : v)),
+    })),
+  };
+}
+
 /**
  * Deletes an exercise on `day`, for good: it leaves every list, picker, plan and cycle day. Its
  * record stays, marked deleted, because its logged sets take their name and unit from it.
@@ -173,9 +195,6 @@ export function libraryList(list: readonly Exercise[], query: string): Exercise[
     : sorted;
 }
 
-/** Exercises a plan day can pick: the active ones, plus `keep` when it is archived. */
-export function pickable(s: AppState, keep = ""): Exercise[] {
-  return library(s)
-    .filter((x) => !x.archived || x.id === keep)
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
+/** Exercises a plan day can pick: the active ones, by name. */
+export const pickable = (s: AppState): Exercise[] =>
+  live(s.exercises).sort((a, b) => a.name.localeCompare(b.name));

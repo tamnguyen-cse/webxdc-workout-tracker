@@ -145,6 +145,10 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   `libraryEx()`, `live()` and `dayItems()`; `state.exercises` and `exById()` still hold deleted
   ones, which must never be offered again. Save keeps logged entries the day no longer lists
   (`entriesToSave`), or editing a session would erase a deleted exercise's sets.
+- **An archived exercise is in no plan's current version and no new cycle** (`archiveExercise`,
+  `copyDays`, `planProblem`), never `archiveRecord` alone. Otherwise a new cycle logs an exercise
+  that Analytics and the pickers hide. Started cycles keep it: taking it out would change a cycle
+  midway.
 - **"Counted by" is locked once an exercise has a logged set** (`hasLoggedSets`), in any cycle and
   in a skipped entry too. A set stores a bare number and takes its unit from the exercise, so a
   change turns 5 logged reps into 5 seconds; a duplicate is how to count it another way.
