@@ -1,0 +1,167 @@
+# Migration note: log entries reference exercises by id only
+
+Written 2026-12-23 against `01d8081`. **Status: approved 2026-12-23, being
+implemented** on `feat/exercise-refs`, one commit per step (see Steps).
+Read `AGENTS.md` first; its invariants on stored data apply to every step.
+
+## Problem
+
+A log entry already points at its exercise by id (the slot, or `ex` when the slot is a repeat key
+such as `x5~2`), but it also stores copies of two exercise fields:
+
+| Field | Written by | Read by |
+|---|---|---|
+| `Entry.name` | `blankEntries`, `openDay` (`src/lib/cycles.ts`), `migrateLibrary` | `exName`, `latestExercise`, `exerciseNames`, `exSessionStats`, `cycle-page.tsx`, `session-editor.tsx` |
+| `Entry.bw` | `blankEntries`, `openDay` | `itemLoad` (only when the exercise is gone), `session-editor.tsx` |
+
+Consequences:
+
+- Renaming an exercise leaves the old name in its logs. `exerciseNames` merges library names with
+  logged names, so Analytics lists both, and the old one has empty charts.
+- Analytics selects by name, so two exercises with the same name share one choice and their
+  sessions are mixed.
+
+The copies have one real use: naming a log after its exercise was deleted.
+
+## Target shape
+
+```ts
+type Exercise = {
+  // existing fields unchanged
+  archived?: string;
+  /** ISO date it was deleted. The record stays so its logs keep a name; nothing offers it. */
+  deleted?: string;
+};
+
+type Entry = {
+  ex?: string; // only when the slot is a repeat key
+  sets: SetValue[];
+  expr?: Record<string, string>;
+  note?: string;
+  skip?: boolean;
+  wt?: number;
+  // removed: name, bw
+};
+```
+
+Rule: every entry's exercise id resolves to a record in `exercises`.
+
+## Migration
+
+One step at the end of the chain in `upgrade()`, for every cycle's sessions:
+
+1. Resolve the entry's exercise with `entryEx(slot, entry)`.
+2. If no record has that id, add one: that id, the entry's `name` (else "(removed from
+   library)"), `bw` from the entry, level 0, blank notes and video. Set `deleted` and `archived`
+   to the date of the latest session that logs it, never today's date, so two devices migrating
+   the same data write the same record.
+3. Remove `name` and `bw` from the entry.
+
+**It runs on every load and has no version flag.** This departs from the flag rule in
+`AGENTS.md` on purpose: flags are top-level fields that Snaptic syncs apart from the cycles, so a
+device still on the old build can send a cycle with copied fields after the flag is set. The step
+changes nothing on clean data. Update the invariant when this lands.
+
+`STORAGE_KEY` stays `workout-tracker-v5`.
+
+## Code changes
+
+- `types.ts`, `migrations.ts`: the shape and the step above.
+- `cycles.ts`: `blankEntries` and `openDay` stop writing `name` and `bw`.
+- `session-editor.tsx`, `cycle-page.tsx`, `exName`, `itemLoad`: read the exercise record.
+- `library.ts`: `deleteExercise` is always a soft delete: it sets `deleted` and `archived`, and
+  removes the exercise from every plan and cycle day as before. No path removes an exercise
+  record, "Delete Forever" on the Archive shelf included.
+- `analytics.ts`, `analytics-tab.tsx`, `nav.tsx`, `workout-tab.tsx`: choose and match by exercise
+  id; list `exercises` without the deleted ones.
+- **A deleted exercise cannot be selected or reopened anywhere**: the Workout list and its
+  search, the Archive shelf, Restore, Duplicate, the plan editor's picker and its default for a new
+  row, the Analytics picker and its opening choice. Counts (page summaries, hero cards, level
+  use) leave it out. It appears only as a name on sessions already logged.
+- `newCycle` and `duplicateCycle` skip items whose exercise is deleted, so a plan synced from an
+  older copy cannot bring one back.
+- `cycles.ts`: saving a session keeps logged entries its day no longer lists (relationship
+  finding 1). This belongs in the same change: a `deleted` record is useless if the next save
+  drops the logs it names.
+
+## Compatibility
+
+- **Old backups** load: the step runs on restore.
+- **The Prism build** resolves names by id, so it reads the new data. It does not know `deleted`;
+  `archived` keeps those records out of its pickers, and they appear on its Archive shelf.
+- **Prism parity test**: "upgrades to the same stored JSON" compares entries without `name` and
+  `bw`; the comparison of `exerciseNames` goes, as the lists now differ on purpose.
+- **Rollback**: an older build works on migrated data. The removed copies are not restored, and
+  none are needed while the exercise record exists.
+
+## Behaviour change
+
+A deleted exercise no longer has Analytics charts. Its logs stay in the cycle history. Archiving
+keeps the charts.
+
+## Relationships between objects
+
+Reviewed 2026-12-23. "Reference" stores an id; "copy" stores the data again.
+
+| From | To | How | When the target goes |
+|---|---|---|---|
+| `Template.versions[].days[].items[].ex` | Exercise | reference | delete strips the item from every version |
+| `Cycle.days[].items[].ex` | Exercise | reference | delete strips the item from every cycle |
+| `Session.entries` slot or `Entry.ex` | Exercise | reference, plus copied `name` and `bw` | entry stays, named by the copy |
+| `Cycle.templateId` + `templateV` | Template version | reference | kept; shown as "deleted plan vN" |
+| `Cycle.days` | Template version days | copy, day ids kept | unaffected, on purpose |
+| `Session.dayId` | Day of its own cycle | reference | cycle days are never removed |
+| entry slot | `DayItem.key`, else `DayItem.ex` | shared key | see finding 1 |
+| `Exercise.level` | `settings.levels[].id` | reference | kept; see finding 4 |
+| Timer `cycleId` + `dayId` | Cycle day | reference, own storage key | timer is cleared |
+| Analytics choice | Exercise | by name | see Problem above |
+
+Findings, each reproduced in a temporary test unless marked:
+
+1. **Saving a session can erase logs.** Delete an exercise, then edit and save a session that
+   logged it: its sets are gone, though the delete dialog says logged sets stay. `openDay` builds
+   the draft from the day's items only, and `saveCycle` replaces all entries with the draft.
+2. **Changing "Counted by" rewrites history.** Sets carry no unit, so switching an exercise from
+   reps to time turns 5 logged reps into 5 seconds. The editor gives no warning.
+3. **An open plan editor can save a deleted exercise.** The draft still holds the id, and
+   `savePlan` does not check that it exists.
+4. **Removing a custom level loses its name.** Exercises keep the id and show "level N", while
+   the dialog says they keep the level.
+5. **A duplicated plan keeps its day ids.** `lastDayLog` matches by day id alone, so a cycle of
+   the copy takes weights from cycles of the original plan.
+6. **Two plans can both be the default.** `isDefault` sits on each plan and plans sync one by
+   one, so two devices can each set one. `upgrade()` keeps both; the app uses the first.
+7. **A session has no id** (from reading the code). It is identified by date and day, enough
+   while a cycle logs each day once.
+
+## Steps
+
+1. **Migration.** Everything above, finding 1 and the Analytics choice by id.
+2. **Protect logged data.**
+   - Finding 2: "Counted by" is locked once the exercise has a logged set, in the editor and in
+     `saveExercise`. The editor says why, and to duplicate the exercise to count it another way.
+     Data already logged in the wrong unit is not converted; the user makes a correct exercise.
+   - Finding 3: saving a plan checks that every exercise exists and is not deleted. Otherwise it
+     refuses and names the day to fix, and the draft stays open.
+3. **Smaller fixes.**
+   - Finding 4: removing a level that exercises use asks which level they move to, then moves
+     them and removes it in one change. The only level left cannot be removed while in use.
+   - Finding 5: `lastDayLog` also requires the same `templateId`.
+   - Finding 6: exactly one default plan. `upgrade()` keeps the first active default on every
+     load and clears the rest, or marks the first active plan when none is. A single
+     default-plan setting can replace the per-plan flag once `prism/` is deleted.
+
+Finding 7 stays as it is: add a session id only if one day may be logged twice in a cycle.
+
+## Before release
+
+- Make a backup on each device.
+- Tests: re-saving a session keeps a deleted exercise's sets; rename shows one choice;
+  same-named exercises stay apart; a deleted exercise is offered nowhere; orphaned entry gets its record;
+  running `upgrade()` twice equals running it once; repeat slots (`x5~2`); a backup with copied
+  fields restores clean.
+- Run parity on real data: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.
+- Snaptic: `bot.example.toml` lists `templates` and `cycles` as collections, so `exercises` syncs
+  as one value and the last device to save wins. Add `exercises` to `collections` in the live
+  bot config, after reading what a changed list does to the review base
+  (snaptic `docs/runbooks/v0.2-round-trip.md`).
