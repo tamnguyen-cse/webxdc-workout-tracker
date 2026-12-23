@@ -1,13 +1,12 @@
 /**
  * The Log tab: cycles (a copy of a plan version's days) and their logged sessions. A cycle
  * logs each of its days once: picking a logged day edits that session and Save overwrites it.
- * Every change returns a new state. Ported from the Prism app's js/log-tab.js and
- * js/cycle-modal.js.
+ * Every change returns a new state.
  */
 import { keepExpr, readCalc } from "@/lib/formula";
 import { copyName } from "@/lib/library";
 import { isTime, slotKeys, slotOf } from "@/lib/migrations";
-import { curV, defaultTpl, exById, itemLoad } from "@/lib/model";
+import { curV, dayItems, defaultTpl, exById, hasSets } from "@/lib/model";
 import type { AppState, Cycle, Day, DayItem, Entry, Exercise, Session } from "@/lib/types";
 import { fmtSecs, today, uid } from "@/lib/units";
 
@@ -21,6 +20,15 @@ const withCycle = (s: AppState, id: string, change: (c: Cycle) => Cycle): AppSta
   if (!s.cycles.some((c) => c.id === id)) throw new Error(`No cycle with id "${id}"`);
   return { ...s, cycles: s.cycles.map((c) => (c.id === id ? change(c) : c)) };
 };
+
+/* A new cycle's own copy of the days, without exercises archived or deleted since. */
+const copyDays = (s: AppState, days: readonly Day[]): Day[] =>
+  slotKeys(
+    days.map((d) => ({
+      ...d,
+      items: structuredClone(dayItems(s, d).filter((it) => !exById(s, it.ex)?.archived)),
+    })),
+  );
 
 /**
  * A new cycle from the default plan's current version: "Cycle <n>", its days copied, no
@@ -42,7 +50,7 @@ export function newCycle(
     templateId: t.id,
     templateV: v.v,
     created: day,
-    days: slotKeys(structuredClone(v.days)),
+    days: copyDays(s, v.days),
     sessions: [],
   };
   return { state: { ...s, cycles: [...s.cycles, c] }, id: newId };
@@ -60,7 +68,7 @@ export function duplicateCycle(s: AppState, id: string, newId = uid(), day = tod
     templateId: c.templateId,
     templateV: c.templateV,
     created: day,
-    days: slotKeys(structuredClone(c.days)),
+    days: copyDays(s, c.days),
     sessions: [],
   };
   return { state: { ...s, cycles: [...s.cycles, copy] }, id: newId };
@@ -79,11 +87,14 @@ export function daySession(c: Cycle, dayId: string): Session | undefined {
     .sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
-/** The newest log of this day in another cycle (cycles from one plan share day ids). */
+/**
+ * The newest log of this day in another cycle of the same plan, any version: versions keep their
+ * day ids. A duplicated plan keeps them too, so the day id alone would find the original's logs.
+ */
 export function lastDayLog(s: AppState, c: Cycle, dayId: string): { c: Cycle; s: Session } | null {
   let best: { c: Cycle; s: Session } | null = null;
   for (const o of s.cycles) {
-    if (o.id === c.id) continue;
+    if (o.id === c.id || o.templateId !== c.templateId) continue;
     for (const sess of o.sessions)
       if (sess.dayId === dayId && (!best || sess.date > best.s.date)) best = { c: o, s: sess };
   }
@@ -148,39 +159,33 @@ export type CycleDraft = {
 
 const own = (it: DayItem) => (it.key ? { ex: it.ex } : {});
 
-/** Empty entries for a day: the planned number of sets, the load from the plan and library. */
+/** Empty entries for a day: the planned number of sets, the weight from the plan. */
 export function blankEntries(s: AppState, day: Day | undefined): Record<string, Entry> {
   const out: Record<string, Entry> = {};
-  for (const it of day?.items ?? []) {
-    const x = exById(s, it.ex);
+  for (const it of dayItems(s, day))
     out[slotOf(it)] = {
       sets: Array.from({ length: it.sets || 3 }, () => ""),
       note: "",
       skip: false,
-      ...itemLoad(it, x),
-      name: x ? x.name : "",
+      wt: Number(it.wt) || 0,
       ...own(it),
     };
-  }
   return out;
 }
 
 /**
  * A day's draft: its logged session to edit, or new entries whose weight carries over from the
- * newest log of this day in another cycle (else the plan's). Bodyweight follows the library.
+ * newest log of this day in another cycle of its plan (else the plan's). Entries logged for
+ * exercises the day no longer lists stay out of the draft; `saveCycle` keeps them.
  */
 export function openDay(s: AppState, c: Cycle, dayId: string, day = today()): DayDraft {
   const existing = daySession(c, dayId);
   const src = existing ? existing.entries : lastDayLog(s, c, dayId)?.s.entries;
   const d = c.days.find((x) => x.id === dayId);
   const entries: Record<string, Entry> = {};
-  for (const it of d?.items ?? []) {
-    const x = exById(s, it.ex);
+  for (const it of dayItems(s, d)) {
     const p = src?.[slotOf(it)];
-    const load = {
-      bw: !!x?.bw,
-      wt: p && p.wt !== undefined ? Number(p.wt) || 0 : Number(it.wt || 0),
-    };
+    const wt = p && p.wt !== undefined ? Number(p.wt) || 0 : Number(it.wt || 0);
     entries[slotOf(it)] =
       existing && p
         ? {
@@ -188,16 +193,14 @@ export function openDay(s: AppState, c: Cycle, dayId: string, day = today()): Da
             ...(p.expr ? { expr: structuredClone(p.expr) } : {}),
             note: p.note || "",
             skip: !!p.skip,
-            ...load,
-            name: p.name || (x ? x.name : ""),
+            wt,
             ...own(it),
           }
         : {
             sets: Array.from({ length: it.sets || 3 }, () => ""),
             note: "",
             skip: false,
-            ...load,
-            name: x ? x.name : "",
+            wt,
             ...own(it),
           };
   }
@@ -353,8 +356,27 @@ export function daysToSave(d: CycleDraft): string[] {
 }
 
 /**
+ * The entries Save writes: the draft's, plus any logged one the day no longer lists, such as a
+ * deleted exercise's. The editor does not show those, so neither Save nor Clear may drop them.
+ */
+function entriesToSave(
+  s: AppState,
+  day: Day | undefined,
+  draft: Record<string, Entry>,
+  logged: Record<string, Entry>,
+): Record<string, Entry> {
+  const listed = new Set(dayItems(s, day).map(slotOf));
+  const out: Record<string, Entry> = {};
+  // A slot that left the day while the editor was open counts only when it holds sets.
+  for (const [slot, en] of Object.entries(draft))
+    if (listed.has(slot) || hasSets(en)) out[slot] = en;
+  for (const [slot, en] of Object.entries(logged)) if (!Object.hasOwn(out, slot)) out[slot] = en;
+  return structuredClone(out);
+}
+
+/**
  * Saves a renamed cycle and each day in `durs` (its seconds of workout time, 0 = not timed),
- * overwriting the day's logged session or adding one.
+ * overwriting the day's logged session (see `entriesToSave`) or adding one.
  *
  * @throws Error when a set cannot be worked out.
  */
@@ -368,8 +390,9 @@ export function saveCycle(s: AppState, d: CycleDraft, durs: Record<string, numbe
     for (const [dayId, dur] of Object.entries(durs)) {
       const day = d.days[dayId];
       if (!day) continue;
-      const entries = structuredClone(day.entries);
       const existing = daySession(c, dayId);
+      const cycleDay = c.days.find((x) => x.id === dayId);
+      const entries = entriesToSave(s, cycleDay, day.entries, existing?.entries ?? {});
       const timed = dur ? { dur } : {};
       if (existing) {
         const { dur: _old, ...rest } = existing;

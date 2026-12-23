@@ -3,7 +3,7 @@ import { ChoicePopover } from "@/components/choice-popover";
 import { LevelPill, LoadIcon, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { colourOf } from "@/lib/levels";
-import { curV, exById, exCount, itemLoad, loadText } from "@/lib/model";
+import { curV, dayItems, defaultTpl, exById, exCount, itemLoad, loadText } from "@/lib/model";
 import { cyclesFrom, itemKeys } from "@/lib/plans";
 import type { AppState, Day, Template } from "@/lib/types";
 import { doseText, plural } from "@/lib/units";
@@ -35,11 +35,12 @@ export function PlanBody({
 }) {
   const v = t.versions.find((x) => x.v === ver) ?? curV(t);
   const current = curV(t).v;
+  const days = v.days.map((day) => ({ ...day, items: dayItems(data, day) }));
   const cycles = cyclesFrom(data, t.id);
   return (
     <>
       <Panel>
-        <Prop label="Default">{t.isDefault ? "★ Default plan" : "No"}</Prop>
+        <Prop label="Default">{defaultTpl(data)?.id === t.id ? "★ Default plan" : "No"}</Prop>
         <Prop label="Version">
           {t.versions.length > 1 ? (
             <ChoicePopover
@@ -57,11 +58,11 @@ export function PlanBody({
         </Prop>
         <Prop label="Updated">{v.updated}</Prop>
         <Prop label="Content">
-          {`${plural(v.days.length, "day")} · ${plural(exCount(v.days), "exercise")}`}
+          {`${plural(days.length, "day")} · ${plural(exCount(data, days), "exercise")}`}
         </Prop>
         <Prop label="Cycles">{cycles ? plural(cycles, "cycle") : ""}</Prop>
       </Panel>
-      {v.days.map((day) => (
+      {days.map((day) => (
         <section key={day.id}>
           <DayHeading day={day} note={plural(day.items.length, "exercise")} />
           {!day.items.length ? (

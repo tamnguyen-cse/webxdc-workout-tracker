@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 
-import { ask } from "@/components/ask-dialog";
 import { PILL } from "@/components/colours";
 import {
   COLOURS,
@@ -18,6 +17,7 @@ import {
   GlassDialog,
   GlassDialogClose,
   GlassDialogContent,
+  GlassDialogDescription,
   GlassDialogFooter,
   GlassDialogTitle,
   GlassInput,
@@ -31,6 +31,83 @@ import {
 type Change = (next: (current: AppState) => AppState) => void;
 
 const PILL_SHAPE = "truncate rounded-full px-2.5 py-0.5 text-xs font-semibold";
+
+const usedBy = (n: number) => `${plural(n, "exercise")} ${n === 1 ? "uses" : "use"} it`;
+
+/* What Remove does to the exercises that use the level, or why it cannot. */
+function removeNote(used: number, only: boolean): string {
+  if (!used) return "No exercise uses it.";
+  if (only) return `${usedBy(used)}, and it is the only level. Add another one to remove it.`;
+  return `${usedBy(used)}. Removing it asks which level replaces it.`;
+}
+
+type Removal = { level: Level; used: number; others: readonly Level[] };
+
+/* Asks which level the exercises of a level being removed move to. The list scrolls: there can be
+   many levels. */
+function MoveDialog({
+  removal,
+  onClose,
+  onMove,
+}: {
+  /** What is being removed; null while closed. */
+  removal: Removal | null;
+  onClose: () => void;
+  onMove: (to: number) => void;
+}) {
+  const [to, setTo] = useState<number | null>(null);
+  // The question last asked stays on the pane while it closes, so it does not blank.
+  const [last, setLast] = useState(removal);
+  if (removal && removal !== last) setLast(removal);
+  const shown = removal ?? last;
+  const open = removal !== null;
+  const close = () => {
+    setTo(null);
+    onClose();
+  };
+  useBackScreen(open, close);
+
+  return (
+    <GlassDialog alert open={open} onOpenChange={(next) => !next && close()}>
+      <GlassDialogContent {...PANE_GLASS}>
+        <GlassDialogTitle>Remove “{shown?.level.name}”?</GlassDialogTitle>
+        <GlassDialogDescription>
+          {usedBy(shown?.used ?? 0)}. Pick the level that replaces it.
+        </GlassDialogDescription>
+        <div
+          role="radiogroup"
+          aria-label="New level"
+          className="-mx-1 flex max-h-[40dvh] min-h-0 flex-col gap-1 overflow-y-auto p-1"
+        >
+          {shown?.others.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="radio"
+              aria-checked={to === l.id}
+              onClick={() => setTo(l.id)}
+              className="flex min-h-11 shrink-0 items-center rounded-2xl px-3 text-left ring-current/60 aria-checked:ring-2"
+            >
+              <span className={`min-w-0 ${PILL_SHAPE} ${PILL[l.color]}`}>
+                {l.id} · {l.name}
+              </span>
+            </button>
+          ))}
+        </div>
+        <GlassDialogFooter>
+          <GlassDialogClose>Cancel</GlassDialogClose>
+          <GlassDialogClose
+            variant="solid"
+            disabled={to === null}
+            onClick={() => to !== null && onMove(to)}
+          >
+            Move & Remove
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  );
+}
 
 /* One level's pane: its colour and Remove. A colour applies at once, with no Save. */
 function LevelSheet({
@@ -50,64 +127,66 @@ function LevelSheet({
   if (live && live !== last) setLast(live);
   const level = live ?? last;
   const open = live !== undefined;
+  const [removal, setRemoval] = useState<Removal | null>(null);
   useBackScreen(open, onClose);
 
-  const remove = async () => {
+  const used = level ? levelUse(data, level.id) : 0;
+  const others = data.settings.levels.filter((l) => l.id !== level?.id);
+  const stuck = used > 0 && !others.length;
+  const remove = (to: number | null) => {
     if (!live) return;
-    const used = levelUse(data, live.id);
-    if (used) {
-      const agreed = await ask({
-        title: `Remove “${live.name}”?`,
-        description: `${plural(used, "exercise")} use it and keep it.`,
-        confirm: "Remove",
-      });
-      if (!agreed) return;
-    }
-    change((current) => removeLevel(current, live.id));
+    change((current) => removeLevel(current, live.id, to));
+    setRemoval(null);
     onClose();
+  };
+  const askOrRemove = () => {
+    if (live && used) setRemoval({ level: live, used, others });
+    else remove(null);
   };
 
   return (
-    <GlassDialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
-        <GlassDialogTitle>{level?.name ?? ""}</GlassDialogTitle>
-        {level && (
-          <div className="-mx-[22px] flex min-h-0 flex-col gap-4 overflow-y-auto px-[22px] pt-1 pb-1">
-            {/* Each choice reads "Text" in its colour, the current one ringed: the colour is
+    <>
+      <GlassDialog open={open} onOpenChange={(next) => !next && onClose()}>
+        <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
+          <GlassDialogTitle>{level?.name ?? ""}</GlassDialogTitle>
+          {level && (
+            <div className="-mx-[22px] flex min-h-0 flex-col gap-4 overflow-y-auto px-[22px] pt-1 pb-1">
+              {/* Each choice reads "Text" in its colour, the current one ringed: the colour is
                 for a label, so it is seen as one. */}
-            <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
-              {COLOURS.map((colour) => (
-                <button
-                  key={colour}
-                  type="button"
-                  role="radio"
-                  aria-checked={level.color === colour}
-                  aria-label={colour}
-                  title={colour}
-                  onClick={() => change((current) => setLevelColour(current, level.id, colour))}
-                  className="grid h-11 max-w-full place-items-center rounded-full px-1.5 ring-current/60 aria-checked:ring-2"
-                >
-                  <span className={`${PILL_SHAPE} ${PILL[colour]}`}>Text</span>
-                </button>
-              ))}
+              <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
+                {COLOURS.map((colour) => (
+                  <button
+                    key={colour}
+                    type="button"
+                    role="radio"
+                    aria-checked={level.color === colour}
+                    aria-label={colour}
+                    title={colour}
+                    onClick={() => change((current) => setLevelColour(current, level.id, colour))}
+                    className="grid h-11 max-w-full place-items-center rounded-full px-1.5 ring-current/60 aria-checked:ring-2"
+                  >
+                    <span className={`${PILL_SHAPE} ${PILL[colour]}`}>Text</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={stuck}
+                onClick={askOrRemove}
+                className="h-11 rounded-2xl bg-current/5 text-[15px] font-medium text-red-600 disabled:opacity-40 dark:text-red-400"
+              >
+                Remove level
+              </button>
+              <p className="text-sm text-neutral-500">{removeNote(used, !others.length)}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => void remove()}
-              className="h-11 rounded-2xl bg-current/5 text-[15px] font-medium text-red-600 dark:text-red-400"
-            >
-              Remove level
-            </button>
-            <p className="text-sm text-neutral-500">
-              Removing it keeps it on exercises that already use it.
-            </p>
-          </div>
-        )}
-        <GlassDialogFooter>
-          <GlassDialogClose variant="solid">Done</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
+          )}
+          <GlassDialogFooter>
+            <GlassDialogClose variant="solid">Done</GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+      <MoveDialog removal={removal} onClose={() => setRemoval(null)} onMove={remove} />
+    </>
   );
 }
 

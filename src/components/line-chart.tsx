@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/record-page";
 import { niceTicks, type ChartPoint } from "@/lib/analytics";
 
-/* The Prism chart's margins in a box as wide as the card, so text keeps its size on a phone;
-   room for the y labels on the left. */
+/* Margins in a box as wide as the card, so text keeps its size on a phone; room for the
+   y labels on the left. */
 const BOX = { H: 196, L: 52, R: 16, T: 18, B: 30 };
 type Box = typeof BOX & { W: number };
 

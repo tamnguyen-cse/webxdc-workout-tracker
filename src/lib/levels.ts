@@ -2,7 +2,7 @@
  * Exercise levels and the ten colours a value list can wear. The live list is
  * `state.settings.levels`, edited on Settings; these are the five defaults a new app (or data
  * from before Settings existed) starts with. Exercises store a level by integer id, so removing
- * a level never shifts the ids of higher ones.
+ * a level never shifts the ids of higher ones; it moves the exercises that use it to another.
  */
 import type { AppState, Colour, Level } from "@/lib/types";
 
@@ -48,9 +48,9 @@ export function levelOf(levels: readonly Level[], id: unknown): Level {
 
 /* ---- changes made on the Settings page; each returns a new state ---- */
 
-/** How many exercises carry the level. */
+/** How many exercises carry the level, deleted ones aside. */
 export const levelUse = (s: AppState, id: number): number =>
-  s.exercises.filter((x) => (x.level || 0) === id).length;
+  s.exercises.filter((x) => !x.deleted && (x.level || 0) === id).length;
 
 /**
  * Why `raw` cannot name a new level: blank, or already in the list in any case.
@@ -81,10 +81,19 @@ export function addLevel(s: AppState, raw: string): AppState {
   return { ...s, settings: { ...s.settings, levels: [...levels, { id: maxId + 1, name, color }] } };
 }
 
-/** Removes a level from the list; exercises that carry it keep it. */
-export function removeLevel(s: AppState, id: number): AppState {
+/**
+ * Removes a level from the list and moves the exercises that carry it, deleted ones too, to
+ * level `to`. While exercises use the level, nothing changes without another listed level to
+ * move them to: they would keep an id whose name is gone.
+ */
+export function removeLevel(s: AppState, id: number, to: number | null = null): AppState {
   const levels = s.settings.levels.filter((l) => l.id !== id);
-  return { ...s, settings: { ...s.settings, levels } };
+  const target = levels.find((l) => l.id === to);
+  if (!target && levelUse(s, id)) return s;
+  const exercises = target
+    ? s.exercises.map((x) => ((x.level || 0) === id ? { ...x, level: target.id } : x))
+    : s.exercises;
+  return { ...s, exercises, settings: { ...s.settings, levels } };
 }
 
 export function setLevelColour(s: AppState, id: number, color: Colour): AppState {

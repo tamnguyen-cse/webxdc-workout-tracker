@@ -3,8 +3,9 @@
  * session, time by day and by cycle, and round chart gridlines. Drawing the charts is the
  * view's job.
  */
+import { levelOf } from "@/lib/levels";
 import { entryEx, isTime } from "@/lib/migrations";
-import { dayName, exById, itemLoad, loadText, sessionTotals } from "@/lib/model";
+import { dayName, exById, hasSets, itemLoad, live, loadText, sessionTotals } from "@/lib/model";
 import type { AppState, Cycle, Exercise, Session } from "@/lib/types";
 import { durText, fmtSecs, isoDate, parseReps, parseSeconds, plural } from "@/lib/units";
 
@@ -123,15 +124,18 @@ export function defaultRange(state: AppState, now: Date = new Date()): RangeKey 
   return (fits ?? STAT_RANGES[STAT_RANGES.length - 1]).key;
 }
 
-/** The exercise with sets in the most recent session that logged any, or "" when none did. */
+/**
+ * The id of the exercise with sets in the most recent session that logged any, or "" when none
+ * did. An archived or deleted exercise is passed over: Analytics does not offer it.
+ */
 export function latestExercise(state: AppState): string {
   const flat = flatSessions(state);
+  const offered = new Set(live(state.exercises).map((x) => x.id));
   for (let i = flat.length - 1; i >= 0; i--) {
     const entries = Object.entries(flat[i].s.entries || {}).reverse();
     for (const [slot, en] of entries) {
-      if (en.skip || !(en.sets || []).some((v) => String(v).trim())) continue;
-      const name = exById(state, entryEx(slot, en))?.name ?? en.name ?? "";
-      if (name) return name;
+      const id = entryEx(slot, en);
+      if (!en.skip && hasSets(en) && offered.has(id)) return id;
     }
   }
   return "";
@@ -161,14 +165,24 @@ export function emptyRangeText(
   return `No sessions in the ${rangeLabel(key).toLowerCase()}; the latest was on ${latest.s.date}.`;
 }
 
-/** Library names plus names logged before an exercise left the library, sorted. */
-export function exerciseNames(state: AppState): string[] {
-  const names = new Set<string>();
-  for (const x of state.exercises) names.add(x.name);
-  for (const c of state.cycles)
-    for (const s of c.sessions)
-      for (const en of Object.values(s.entries || {})) if (en.name) names.add(en.name);
-  return [...names].sort();
+/**
+ * The exercises Analytics can chart, by name: the active ones, the id as the value.
+ * Exercises that share a name add what the Workout tab shows of each (level, type, unit), then
+ * a number if that is the same too.
+ */
+export function exerciseOptions(state: AppState): { value: string; label: string }[] {
+  const xs = live(state.exercises).sort((a, b) => a.name.localeCompare(b.name));
+  const used = new Map<string, number>();
+  return xs.map((x) => {
+    if (xs.filter((y) => y.name === x.name).length === 1) return { value: x.id, label: x.name };
+    const level = levelOf(state.settings.levels, x.level).name;
+    const type = x.bw ? "bodyweight" : "weights";
+    const details = [level, type, isTime(x) ? "time" : "reps"];
+    const label = `${x.name} · ${details.join(", ")}`;
+    const n = (used.get(label) ?? 0) + 1;
+    used.set(label, n);
+    return { value: x.id, label: n === 1 ? label : `${label} (${n})` };
+  });
 }
 
 export type ExSessionStats = {
@@ -184,11 +198,11 @@ export type ExSessionStats = {
   bw: boolean;
 };
 
-/** One exercise's sets in a session, by name, or null when none were logged. */
+/** One exercise's sets in a session, or null when none were logged. */
 export function exSessionStats(
   state: AppState,
   sess: Session,
-  name: string,
+  exId: string,
   byTime: boolean,
   bodyWeight: number | null,
 ): ExSessionStats | null {
@@ -196,11 +210,10 @@ export function exSessionStats(
   let sum = 0;
   let wtSum = 0;
   let effWtSum = 0;
-  let bw = false;
+  const x = exById(state, exId);
   const bwKg = bodyWeight || 0;
   for (const [slot, en] of Object.entries(sess.entries || {})) {
-    const x = exById(state, entryEx(slot, en));
-    if ((x ? x.name : en.name || "") !== name || en.skip) continue;
+    if (entryEx(slot, en) !== exId || en.skip) continue;
     const vals = (en.sets || [])
       .filter((v) => String(v).trim())
       .map((v) => (byTime ? parseSeconds(v) : parseReps(v)));
@@ -210,12 +223,11 @@ export function exSessionStats(
     sum += vals.reduce((a, b) => a + b, 0);
     wtSum += load.wt * vals.length;
     effWtSum += ((load.bw ? bwKg : 0) + load.wt) * vals.length;
-    bw = bw || load.bw;
   }
   if (!n) return null;
   const avg = sum / n;
   const effWt = effWtSum / n;
-  return { n, sum, avg, wt: wtSum / n, effWt, strength: avg * effWt, bw };
+  return { n, sum, avg, wt: wtSum / n, effWt, strength: avg * effWt, bw: !!x?.bw };
 }
 
 export type DayTime = { date: string; dur: number; count: number; days: string[] };
@@ -320,20 +332,19 @@ export type StrengthCharts = {
   desc: string;
 };
 
-/** The three per-exercise charts for the sessions in range, one point per session. */
+/** The three charts of exercise `x` for the sessions in range, one point per session. */
 export function strengthCharts(
   state: AppState,
   flat: readonly Dated[],
-  name: string,
   x: Exercise | undefined,
   bodyWeight: number | null,
 ): StrengthCharts {
   const byTime = isTime(x);
   const rows = flat.flatMap(({ c, s }) => {
-    const st = exSessionStats(state, s, name, byTime, bodyWeight);
+    const st = x ? exSessionStats(state, s, x.id, byTime, bodyWeight) : null;
     return st ? [{ c, s, st }] : [];
   });
-  const isBw = !!x?.bw || rows.some((r) => r.st.bw);
+  const isBw = !!x?.bw;
   const amount = (v: number) => (byTime ? fmtSecs(v) : plural(round1(v), "rep"));
   const unit = byTime ? " kg·s" : " kg";
   return {

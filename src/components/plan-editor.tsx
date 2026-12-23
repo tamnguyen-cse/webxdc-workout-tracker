@@ -6,7 +6,7 @@ import { Panel } from "@/components/record-page";
 import { COLOURS, colourOf } from "@/lib/levels";
 import { pickable } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
-import { exById } from "@/lib/model";
+import { libraryEx } from "@/lib/model";
 import {
   addDay,
   addItem,
@@ -27,7 +27,7 @@ import type { AppState, Colour, DayItem } from "@/lib/types";
 import { CloseIcon, PlusIcon, GlassButton, GlassTabs } from "@/ui";
 
 const FIELD =
-  "h-10 w-full min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 dark:bg-neutral-800";
+  "h-10 w-full min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 dark:bg-neutral-800";
 
 const ICON_BTN =
   "grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
@@ -67,10 +67,12 @@ function ItemCard({
   onMove: (to: number) => void;
   onRemove: () => void;
 }) {
-  const x = exById(data, it.ex);
+  const x = libraryEx(data, it.ex);
+  const active = !!x && !x.archived;
+  const gone = !!it.ex && !active;
   const time = isTime(x);
   const bw = !!x?.bw;
-  const choices = pickable(data, it.ex);
+  const choices = pickable(data);
   const fields: {
     field: ItemField;
     label: string;
@@ -105,11 +107,12 @@ function ItemCard({
       <div className="flex items-center gap-1">
         <select
           aria-label="Exercise"
-          value={x ? it.ex : ""}
+          aria-invalid={gone}
+          value={active ? it.ex : ""}
           onChange={(e) => onPick(e.target.value)}
           className={`${FIELD} flex-1 font-medium`}
         >
-          {!x && (
+          {!active && (
             <option value="">
               {choices.length ? "— pick an exercise —" : "— add exercises in the Workout tab —"}
             </option>
@@ -117,7 +120,6 @@ function ItemCard({
           {choices.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
-              {c.archived ? " (archived)" : ""}
             </option>
           ))}
         </select>
@@ -149,6 +151,12 @@ function ItemCard({
           <CloseIcon />
         </button>
       </div>
+      {gone && (
+        <p className="text-sm text-red-600 dark:text-red-400">
+          {x ? `“${x.name}” is archived.` : "This exercise is not in the library."} Pick another
+          one, or remove this row.
+        </p>
+      )}
       {x && (
         <div className="flex flex-wrap gap-1.5">
           <LevelPill levels={data.settings.levels} level={x.level} />

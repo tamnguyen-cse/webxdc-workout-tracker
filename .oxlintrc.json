@@ -45,7 +45,6 @@
   "ignorePatterns": [
     "dist/",
     "node_modules/",
-    "prism/",
     "src/components/liquid-glass/",
     "/index.html",
     "/script.js",

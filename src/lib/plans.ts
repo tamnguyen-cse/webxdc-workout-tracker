@@ -1,10 +1,9 @@
 /**
  * The Plan tab: plans (templates) with numbered versions of days of exercises. Cycles copy a
- * version's days, so nothing here changes a cycle. Every change returns a new state. Ported
- * from the Prism app's js/plan-tab.js and js/template-modal.js.
+ * version's days, so nothing here changes a cycle. Every change returns a new state.
  */
 import { copyName, defaultLevelId } from "@/lib/library";
-import { curV, live } from "@/lib/model";
+import { curV, keepDefault, libraryEx } from "@/lib/model";
 import type { AppState, Colour, Day, DayItem, Template } from "@/lib/types";
 import { today, uid } from "@/lib/units";
 
@@ -12,25 +11,21 @@ import { today, uid } from "@/lib/units";
 export const planList = (list: readonly Template[]): Template[] =>
   [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
 
-/** A new plan with one empty day; the first plan becomes the default. */
+/** A new plan with one empty day; it becomes the default when no plan is active. */
 export function newPlan(s: AppState, day = today(), ids = { plan: uid(), day: uid() }) {
   const t: Template = {
     id: ids.plan,
     name: "New plan",
-    isDefault: s.templates.length === 0,
     updated: day,
     versions: [
       { v: 1, updated: day, days: [{ id: ids.day, name: "Day 1", color: "blue", items: [] }] },
     ],
   };
-  return { state: { ...s, templates: [...s.templates, t] }, id: t.id };
+  return { state: keepDefault(s, { ...s, templates: [...s.templates, t] }), id: t.id };
 }
 
 /** Makes `id` the one default plan. */
-export const setDefault = (s: AppState, id: string): AppState => ({
-  ...s,
-  templates: s.templates.map((t) => ({ ...t, isDefault: t.id === id })),
-});
+export const setDefault = (s: AppState, id: string): AppState => ({ ...s, defaultPlanId: id });
 
 /** A new plan from version `ver` of `id`: one version, the same days, never the default. */
 export function duplicatePlan(s: AppState, id: string, ver: number, day = today(), newId = uid()) {
@@ -41,7 +36,6 @@ export function duplicatePlan(s: AppState, id: string, ver: number, day = today(
   const copy: Template = {
     id: newId,
     name: copyName(base, (n) => s.templates.some((y) => y.name === n)),
-    isDefault: false,
     updated: day,
     versions: [{ v: 1, updated: day, days: structuredClone(src.days) }],
   };
@@ -79,19 +73,9 @@ export function deleteVersion(s: AppState, id: string, ver: number, day = today(
   };
 }
 
-/** Deletes the whole plan; another active plan becomes the default when it was. */
-export function deletePlan(s: AppState, id: string): AppState {
-  const templates = s.templates.filter((t) => t.id !== id);
-  const active = live(templates);
-  if (active.length && !active.some((t) => t.isDefault)) {
-    const first = active[0].id;
-    return {
-      ...s,
-      templates: templates.map((t) => (t.id === first ? { ...t, isDefault: true } : t)),
-    };
-  }
-  return { ...s, templates };
-}
+/** Deletes the whole plan; the first active plan becomes the default when it was. */
+export const deletePlan = (s: AppState, id: string): AppState =>
+  keepDefault(s, { ...s, templates: s.templates.filter((t) => t.id !== id) });
 
 /* ---- the plan editor works on a draft; Save writes it ---- */
 
@@ -147,14 +131,37 @@ export function planDirty(s: AppState, d: PlanDraft): boolean {
   );
 }
 
-/** The first day with an exercise missing sets or a target, if any. */
-export const badDay = (d: PlanDraft): Day | undefined =>
-  d.days.find((day) =>
-    (day.items || []).some((it) => !it.ex || !(it.sets >= 1) || !((it.reps ?? 0) >= 1)),
-  );
-
 export const dayLabel = (day: Pick<Day, "name"> | null | undefined): string =>
   (day?.name ?? "").trim() || "Untitled day";
+
+/**
+ * The first day Save refuses, and why: a row with no exercise picked, an exercise that is missing
+ * or deleted, an archived one, or one without sets or a target. Null when the draft can be saved.
+ */
+export function planProblem(s: AppState, d: PlanDraft): { day: Day; message: string } | null {
+  for (const day of d.days) {
+    const items = day.items || [];
+    if (items.some((it) => !it.ex))
+      return { day, message: `A row in "${dayLabel(day)}" has no exercise. Pick one.` };
+    if (items.some((it) => !libraryEx(s, it.ex)))
+      return {
+        day,
+        message: `An exercise in "${dayLabel(day)}" is not in the library. Pick another one.`,
+      };
+    const archived = items.map((it) => libraryEx(s, it.ex)).find((x) => x?.archived);
+    if (archived)
+      return {
+        day,
+        message: `"${archived.name}" in "${dayLabel(day)}" is archived. Pick another one.`,
+      };
+    if (items.some((it) => !(it.sets >= 1) || !((it.reps ?? 0) >= 1)))
+      return {
+        day,
+        message: `Enter sets and a target (reps or seconds) for every exercise in "${dayLabel(day)}".`,
+      };
+  }
+  return null;
+}
 
 export type SaveResult = { state: AppState; savedV: number | null };
 
@@ -163,14 +170,11 @@ export type SaveResult = { state: AppState; savedV: number | null };
  * else over `viewV` when something changed. An unchanged edit saves nothing (savedV null), so
  * opening a plan and pressing Save never bumps its date.
  *
- * @throws Error naming the first day whose exercises lack sets or a target.
+ * @throws Error naming the first day with a problem (see `planProblem`), changed or not.
  */
 export function savePlan(s: AppState, d: PlanDraft, day = today()): SaveResult {
-  const bad = badDay(d);
-  if (bad)
-    throw new Error(
-      `Enter sets and a target (reps or seconds) for every exercise in "${dayLabel(bad)}".`,
-    );
+  const problem = planProblem(s, d);
+  if (problem) throw new Error(problem.message);
   const t = s.templates.find((x) => x.id === d.id);
   if (!t) throw new Error(`No plan with id "${d.id}" to save`);
   let versions = t.versions;

@@ -7,7 +7,8 @@ as of `bde9f06`; re-find the code with the quoted snippet if lines have moved.
 
 ## Owner decisions (2026-12-12)
 
-- **Prism is frozen.** `prism/` gets no fixes; it is deleted in refactor phase 6
+- **Prism is frozen.** (Deleted 2026-12-23, with its parity test; checks on devices in Snaptic and
+  Delta Chat are still open.) `prism/` gets no fixes; it is deleted in refactor phase 6
   (`REFACTOR_NOTES.md`). Fix only the React app. A rule shared with Prism changes on the React
   side only.
 - **Kit bugs go upstream, not into the copy.** Never edit `src/components/liquid-glass/`

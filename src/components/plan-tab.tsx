@@ -22,7 +22,6 @@ import {
 import { planHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import {
-  badDay,
   cyclesFrom,
   deletePlan,
   deleteVersion,
@@ -32,6 +31,7 @@ import {
   openPlanDraft,
   planDirty,
   planList,
+  planProblem,
   quickCreate,
   renamePlanDraft,
   replacePlanDraft,
@@ -73,19 +73,19 @@ type Screen =
 
 type EditScreen = Extract<Screen, { mode: "edit" }>;
 
-function PlanCard({ t }: { t: Template }) {
+function PlanCard({ data, t, isDefault }: { data: AppState; t: Template; isDefault: boolean }) {
   const v = curV(t);
   return (
     <>
       <span className="truncate font-semibold">{t.name}</span>
-      {t.isDefault && (
+      {isDefault && (
         <div>
           <Pill color="blue">default</Pill>
         </div>
       )}
       <p className="text-sm text-neutral-500">
-        {plural(v.days.length, "day")} · {plural(exCount(v.days), "exercise")} · version {v.v} of{" "}
-        {t.versions.length}
+        {plural(v.days.length, "day")} · {plural(exCount(data, v.days), "exercise")} · version {v.v}{" "}
+        of {t.versions.length}
         {t.updated ? ` · updated ${t.updated}` : ""}
         {t.archived ? ` · archived ${t.archived}` : ""}
       </p>
@@ -109,6 +109,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
 
   const list = planList(data.templates.filter((t) => !!t.archived === archived));
   const activeCount = live(data.templates).length;
+  const defaultPlan = defaultTpl(data);
 
   const closeTo = useCallback((id: string | null) => {
     setScreen(null);
@@ -174,14 +175,10 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
   const save = () => {
     if (screen?.mode !== "edit") return;
     const { draft } = screen;
-    const bad = badDay(draft);
-    if (bad) {
-      setScreen({ ...screen, dayId: bad.id, quick: null });
-      try {
-        savePlan(data, draft);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-      }
+    const problem = planProblem(data, draft);
+    if (problem) {
+      setScreen({ ...screen, dayId: problem.day.id, quick: null });
+      toast.error(problem.message);
       return;
     }
     const t = tplById(data, draft.id);
@@ -226,7 +223,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
               kicker: "Plans · Archive",
               stats: [
                 { value: String(data.templates.length - activeCount), label: "archived" },
-                { value: defaultTpl(data)?.name ?? "None", label: "default plan" },
+                { value: defaultPlan?.name ?? "None", label: "default plan" },
               ],
             }
           : planHero(data))}
@@ -259,33 +256,36 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
           const pg = paginate(list, cols, first, reveal);
           return (
             <>
-              {pg.rows.map((t) => (
-                <RowCard
-                  key={t.id}
-                  id={t.id}
-                  onOpen={() => openView(t.id)}
-                  onDelete={() => void remove(t.id, null)}
-                  deleteLabel={t.archived ? "Delete forever" : "Delete plan"}
-                  corner={
-                    !t.archived && (
-                      <button
-                        type="button"
-                        aria-label={t.isDefault ? "Default plan" : "Set as default"}
-                        aria-pressed={!!t.isDefault}
-                        title={t.isDefault ? "Default plan" : "Set as default"}
-                        onClick={() => change((s) => setDefault(s, t.id))}
-                        className={`grid size-8 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:size-4 ${
-                          t.isDefault ? "text-amber-500" : "text-neutral-400"
-                        }`}
-                      >
-                        <StarIcon filled={!!t.isDefault} />
-                      </button>
-                    )
-                  }
-                >
-                  <PlanCard t={t} />
-                </RowCard>
-              ))}
+              {pg.rows.map((t) => {
+                const isDefault = t.id === defaultPlan?.id;
+                return (
+                  <RowCard
+                    key={t.id}
+                    id={t.id}
+                    onOpen={() => openView(t.id)}
+                    onDelete={() => void remove(t.id, null)}
+                    deleteLabel={t.archived ? "Delete forever" : "Delete plan"}
+                    corner={
+                      !t.archived && (
+                        <button
+                          type="button"
+                          aria-label={isDefault ? "Default plan" : "Set as default"}
+                          aria-pressed={isDefault}
+                          title={isDefault ? "Default plan" : "Set as default"}
+                          onClick={() => change((s) => setDefault(s, t.id))}
+                          className={`grid size-8 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:size-4 ${
+                            isDefault ? "text-amber-500" : "text-neutral-400"
+                          }`}
+                        >
+                          <StarIcon filled={isDefault} />
+                        </button>
+                      )
+                    }
+                  >
+                    <PlanCard data={data} t={t} isDefault={isDefault} />
+                  </RowCard>
+                );
+              })}
               <div className="col-span-full">
                 <Pager
                   label="Plan pages"
@@ -376,7 +376,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                     <GlassDropdownMenuItem onSelect={() => duplicate(viewed.id, screen.ver)}>
                       Duplicate
                     </GlassDropdownMenuItem>
-                    {!viewed.isDefault && (
+                    {viewed.id !== defaultPlan?.id && (
                       <GlassDropdownMenuItem
                         onSelect={() => change((s) => setDefault(s, viewed.id))}
                       >

@@ -22,9 +22,9 @@ export type RecordKind = "ex" | "tpl" | "cyc";
 /** A template's current (latest) version. */
 export const curV = (t: Template): TemplateVersion => t.versions[t.versions.length - 1];
 
-/** Records that are not archived. */
-export const live = <T extends { archived?: string }>(list: readonly T[]): T[] =>
-  list.filter((x) => !x.archived);
+/** Records in use: not archived, and for an exercise not deleted. */
+export const live = <T extends { archived?: string; deleted?: string }>(list: readonly T[]): T[] =>
+  list.filter((x) => !x.archived && !x.deleted);
 
 export const tplById = (s: AppState, id: string): Template | undefined =>
   s.templates.find((t) => t.id === id);
@@ -32,22 +32,52 @@ export const tplById = (s: AppState, id: string): Template | undefined =>
 export const cycById = (s: AppState, id: string): Cycle | undefined =>
   s.cycles.find((c) => c.id === id);
 
+/** The exercise with that id, a deleted one too: for naming and counting what was logged. */
 export const exById = (s: AppState, id: string): Exercise | null =>
   s.exercises.find((x) => x.id === id) ?? null;
 
-/** The default plan: the active one marked default, else the first active one. */
+/** Every exercise the app may list, pick or open: active and archived, never deleted. */
+export const library = (s: AppState): Exercise[] => s.exercises.filter((x) => !x.deleted);
+
+/** The exercise with that id if the app may open it, else null. */
+export const libraryEx = (s: AppState, id: string): Exercise | null =>
+  library(s).find((x) => x.id === id) ?? null;
+
+/**
+ * A day's exercises without deleted ones. Deleting strips them from every day, but a plan or
+ * cycle synced from an older copy can bring one back.
+ */
+export const dayItems = (s: AppState, day: Pick<Day, "items"> | undefined): DayItem[] =>
+  (day?.items ?? []).filter((it) => !exById(s, it.ex)?.deleted);
+
+/** The default plan: the one `defaultPlanId` names while it is active, else the first active one. */
 export function defaultTpl(s: AppState): Template | null {
   const ts = live(s.templates);
-  return ts.find((t) => t.isDefault) ?? ts[0] ?? null;
+  return ts.find((t) => t.id === s.defaultPlanId) ?? ts[0] ?? null;
 }
 
-export const exCount = (days: readonly Day[]): number =>
-  days.reduce((n, d) => n + (d.items || []).length, 0);
+export const exCount = (s: AppState, days: readonly Day[]): number =>
+  days.reduce((n, d) => n + dayItems(s, d).length, 0);
 
-/** An exercise's name, else the session's snapshot, so history reads after a delete. */
-export function exName(s: AppState, id: string, snapshot?: string): string {
-  return exById(s, id)?.name ?? (snapshot || "(removed from library)");
-}
+/** An exercise's name; a deleted one keeps its record, so its logs still read. */
+export const exName = (s: AppState, id: string): string =>
+  exById(s, id)?.name ?? "(removed from library)";
+
+/** Whether the entry holds any set. */
+export const hasSets = (en: Entry): boolean => (en.sets || []).some((v) => String(v).trim());
+
+/**
+ * Whether any cycle, archived ones included, holds a set logged for the exercise. A skipped entry
+ * that holds sets counts: unskipping it shows them again.
+ */
+export const hasLoggedSets = (s: AppState, exId: string): boolean =>
+  s.cycles.some((c) =>
+    c.sessions.some((sess) =>
+      Object.entries(sess.entries || {}).some(
+        ([slot, en]) => entryEx(slot, en) === exId && hasSets(en),
+      ),
+    ),
+  );
 
 /** How many cycles have a day that uses the exercise. */
 export const cyclesUsing = (s: AppState, exId: string): number =>
@@ -107,15 +137,6 @@ export function durOf(sessions: Session | readonly Session[]): string {
   return secs ? durText(secs) : "";
 }
 
-/**
- * " · ⏱ 52 min", the Prism build's text, kept for the parity test until `prism/` goes. The app
- * shows the time with its line clock instead (`DurTag`).
- */
-export function durTag(sessions: Session | readonly Session[]): string {
-  const dur = durOf(sessions);
-  return dur ? ` · ⏱ ${dur}` : "";
-}
-
 /** What a logged set shows: its formula as typed, else its value (seconds as 45s / 1:30). */
 export function setText(en: Entry, i: number, byTime: boolean): string {
   const v = en.sets[i];
@@ -126,9 +147,9 @@ export function setText(en: Entry, i: number, byTime: boolean): string {
 
 export type Load = { bw: boolean; wt: number };
 
-/** A plan item's or entry's load: `bw` from the exercise (else the snapshot), `wt` its own. */
-export function itemLoad(it: Pick<DayItem, "wt"> & { bw?: boolean }, x: Exercise | null): Load {
-  return { bw: x ? !!x.bw : !!it.bw, wt: Number(it.wt) || 0 };
+/** A plan item's or entry's load: `bw` from the exercise, `wt` its own. */
+export function itemLoad(it: Pick<DayItem, "wt">, x: Exercise | null): Load {
+  return { bw: !!x?.bw, wt: Number(it.wt) || 0 };
 }
 
 /** "bodyweight + 10 kg", "bodyweight", "12.5 kg", or "" for no load. */
@@ -149,40 +170,45 @@ function edit(s: AppState, change: (draft: AppState) => void): AppState {
   return draft;
 }
 
+/* A deleted exercise is no record to archive or restore. */
 function recordIn(s: AppState, kind: RecordKind, id: string): { archived?: string } | undefined {
-  if (kind === "ex") return s.exercises.find((x) => x.id === id);
+  if (kind === "ex") return libraryEx(s, id) ?? undefined;
   return kind === "tpl" ? tplById(s, id) : cycById(s, id);
 }
 
-/** While any active plan exists, one of them is the default. Mutates the draft. */
-function ensureDefault(s: AppState): void {
-  const ts = live(s.templates);
-  if (ts.length && !ts.some((t) => t.isDefault)) ts[0].isDefault = true;
+/**
+ * `after`, a change to the plans of `before`, with its default settled: the same plan while it is
+ * active, else the first active one, else none.
+ */
+export function keepDefault(before: AppState, after: AppState): AppState {
+  const { defaultPlanId: _old, ...rest } = after;
+  const was = defaultTpl(before)?.id;
+  const id = defaultTpl({ ...after, defaultPlanId: was })?.id;
+  return id === undefined ? rest : { ...rest, defaultPlanId: id };
 }
 
 /**
  * Archives a record on `day`: it leaves lists, pickers and "new" flows but keeps its history.
- * An archived plan stops being the default. The caller stops a timer running on a cycle.
+ * When the default plan is archived, the first active one takes over. The caller stops a timer
+ * running on a cycle.
  */
 export function archiveRecord(s: AppState, kind: RecordKind, id: string, day = today()): AppState {
-  return edit(s, (d) => {
+  const after = edit(s, (d) => {
     const x = recordIn(d, kind, id);
     if (!x) throw new Error(`No ${kind} record with id "${id}" to archive`);
     x.archived = day;
-    if (kind === "tpl") {
-      (x as Template).isDefault = false;
-      ensureDefault(d);
-    }
   });
+  return kind === "tpl" ? keepDefault(s, after) : after;
 }
 
+/** Restores an archived record. A restored plan becomes the default only when there is none. */
 export function restoreRecord(s: AppState, kind: RecordKind, id: string): AppState {
-  return edit(s, (d) => {
+  const after = edit(s, (d) => {
     const x = recordIn(d, kind, id);
     if (!x) throw new Error(`No ${kind} record with id "${id}" to restore`);
     delete x.archived;
-    if (kind === "tpl") ensureDefault(d);
   });
+  return kind === "tpl" ? keepDefault(s, after) : after;
 }
 
 /**

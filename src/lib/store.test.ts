@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { upgrade } from "@/lib/migrations";
 import {
   STORAGE_KEY,
   backupName,
@@ -10,6 +11,7 @@ import {
   tryChange,
   trySave,
 } from "@/lib/store";
+import { setDefault } from "@/lib/plans";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Personal } from "@/lib/types";
 
@@ -66,6 +68,15 @@ describe("loadState", () => {
 describe("readBackup", () => {
   const here: Personal = { height: 170, weight: 70, gender: "f", age: 40, freq: 3 };
 
+  it("loads an old backup with two plans marked default with one default", () => {
+    const [plan] = LEGACY_EMBEDDED.templates;
+    const templates = [plan, { ...plan, id: "t2" }];
+    const s = readBackup(JSON.stringify({ ...LEGACY_EMBEDDED, templates }), here);
+    expect(s.defaultPlanId).toBe("t1");
+    expect(s.templates.filter((t) => "isDefault" in t)).toEqual([]);
+    expect(readBackup(backupText(setDefault(s, "t2")), here).defaultPlanId).toBe("t2");
+  });
+
   it("keeps this device's body data when the backup has none", () => {
     const text = JSON.stringify({ templates: [], cycles: [] });
     expect(readBackup(text, here).personal).toEqual(here);
@@ -84,6 +95,26 @@ describe("readBackup", () => {
     const s = readBackup(JSON.stringify(LEGACY_EMBEDDED), here);
     expect(s.exercises.map((x) => x.name)).toEqual(["Pull-up", "Core Endurance", "Dip"]);
     expect(s.templates[0].versions[0].days[0].items).toHaveLength(2);
+  });
+
+  it("restores a backup whose logs copied exercise fields", () => {
+    const data = upgrade(LEGACY_LIBRARY);
+    const [session] = data.cycles[0].sessions;
+    const entries = {
+      p: { ...session.entries["p"], name: "Push-up", bw: false },
+      gone: { sets: [3], name: "Old dip", bw: true },
+    };
+    const cycles = [{ ...data.cycles[0], sessions: [{ ...session, entries }] }];
+    const s = readBackup(backupText({ ...data, cycles }), here);
+    expect(s.cycles[0].sessions[0].entries).toEqual({
+      p: session.entries["p"],
+      gone: { sets: [3] },
+    });
+    expect(s.exercises.at(-1)).toMatchObject({
+      id: "gone",
+      name: "Old dip",
+      deleted: session.date,
+    });
   });
 
   it("rejects a current-format backup missing its exercises list", () => {

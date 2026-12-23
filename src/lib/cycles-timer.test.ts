@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   addSet,
+  clearDay,
   badDayId,
   cycleDirty,
   daysToSave,
@@ -25,9 +26,10 @@ import {
   setWeight,
   typeSet,
 } from "@/lib/cycles";
+import { deleteExercise } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
 import { setCycleDone } from "@/lib/model";
-import { setDefault } from "@/lib/plans";
+import { duplicatePlan, setDefault } from "@/lib/plans";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import {
   activeTimer,
@@ -45,9 +47,13 @@ import {
   type Timer,
 } from "@/lib/timer";
 import { TIMERS_KEY } from "@/lib/store";
+import type { AppState } from "@/lib/types";
 
 const state = setDefault(upgrade(LEGACY_LIBRARY), "t1");
 const DAY = "2026-12-10";
+
+/* The weight Push-up opens with on `dayId` "d1" of cycle `id`, where nothing is logged. */
+const opens = (s: AppState, id: string) => openCycleDraft(s, id, "d1")!.days["d1"].entries["p"].wt;
 
 describe("cycles", () => {
   it("starts a numbered cycle from the default plan, newest listed first", () => {
@@ -81,6 +87,16 @@ describe("cycles", () => {
     expect(
       openCycleDraft({ ...state, cycles: [{ ...state.cycles[0], done: DAY }] }, "c1"),
     ).toBeNull();
+  });
+
+  it("opens a logged day as it was saved, blank sets for what it did not log", () => {
+    const { date, entries } = openCycleDraft(state, "c1", "d1")!.days["d1"];
+    expect(date).toBe("2026-10-04");
+    expect(entries).toEqual({
+      p: { sets: [12, 11, ""], note: "", skip: true, wt: 5 },
+      h: { sets: [30, 60], expr: { "sets.1": "30+30" }, note: "", skip: false, wt: 0 },
+      "p~2": { ex: "p", sets: ["", ""], note: "", skip: false, wt: 10 },
+    });
   });
 
   it("reads typed sets: a formula keeps its text, bad text marks the field", () => {
@@ -144,6 +160,36 @@ describe("cycles", () => {
     ]);
   });
 
+  describe("a new cycle's weights", () => {
+    /* Cycle c1 logged Push-up last at 20 kg; the plan says 5. */
+    const heavy = saveCycle(
+      state,
+      editDay(openCycleDraft(state, "c1")!, (day) => setWeight(day, "p", "20")),
+      { d1: 0 },
+    );
+
+    it("carry over to a duplicated cycle", () => {
+      expect(opens(duplicateCycle(heavy, "c1", "c2", DAY).state, "c2")).toBe(20);
+    });
+
+    it("carry over between versions of one plan", () => {
+      const [plan, ...rest] = heavy.templates;
+      const v2 = { ...plan.versions[0], v: 2 };
+      const s = {
+        ...heavy,
+        templates: [{ ...plan, versions: [...plan.versions, v2] }, ...rest],
+      };
+      const made = newCycle(s, "c2", DAY)!.state;
+      expect(made.cycles.at(-1)?.templateV).toBe(2);
+      expect(opens(made, "c2")).toBe(20);
+    });
+
+    it("start from the plan in a cycle of a duplicated plan, though its days share ids", () => {
+      const copied = setDefault(duplicatePlan(heavy, "t1", 1, DAY, "t9").state, "t9");
+      expect(opens(newCycle(copied, "c2", DAY)!.state, "c2")).toBe(5);
+    });
+  });
+
   it("deletes a session or a cycle, and moves days and exercises at once", () => {
     expect(deleteSession(state, "c1", "2026-10-02", "d1").cycles[0].sessions).toHaveLength(1);
     expect(deleteCycle(state, "c1").cycles).toEqual([]);
@@ -169,6 +215,25 @@ describe("cycles", () => {
     expect(draftAfterDelete(after, elsewhere, "d1", DAY).days["d1"]).toBeUndefined();
   });
 
+  it("drafts and saves entries that name their exercise by id only", () => {
+    const { p, "p~2": repeat } = openCycleDraft(state, "c1")!.days["d1"].entries;
+    expect(Object.keys(p).sort()).toEqual(["note", "sets", "skip", "wt"]);
+    expect(repeat).toEqual({ sets: ["", ""], note: "", skip: false, wt: 10, ex: "p" });
+    const c = state.cycles[0];
+    const blank = clearDay(state, c, openCycleDraft(state, "c1")!.days["d1"], "d1");
+    expect(blank.entries["p"]).toEqual({ sets: ["", "", ""], note: "", skip: false, wt: 5 });
+  });
+
+  it("starts and copies cycles without exercises deleted since", () => {
+    const gone = deleteExercise(state, "p", DAY);
+    const stale = { ...gone, templates: state.templates, cycles: state.cycles };
+    const made = newCycle(stale, "c2", DAY)!.state.cycles.at(-1)!;
+    expect(made.days[0].items.map((i) => i.ex)).toEqual(["h", "r"]);
+    const copy = duplicateCycle(stale, "c1", "c3", DAY).state.cycles.at(-1)!;
+    expect(copy.days[0].items.map((i) => i.ex)).toEqual(["h"]);
+    expect(Object.keys(openCycleDraft(stale, "c1")!.days["d1"].entries)).toEqual(["h"]);
+  });
+
   it("reads a plan line and orders a session's entries by the day", () => {
     expect(planLine({ ex: "h", sets: 3, reps: 45 }, state.exercises[1])).toBe("Target: 45s");
     expect(planLine({ ex: "p", sets: 3, reps: 10, notes: "slow" }, null)).toBe("Target: 10 · slow");
@@ -179,6 +244,52 @@ describe("cycles", () => {
       p: { sets: [] },
     });
     expect(order.map(([slot]) => slot)).toEqual(["p", "h", "extra"]);
+  });
+});
+
+describe("a session that logged an exercise deleted since", () => {
+  /* The session of 2026-10-04 with both logs of Push-up, the repeat under its own key. */
+  const first = state.cycles[0].sessions[0].entries["p"];
+  const repeat = { ex: "p", sets: [9, 9], wt: 10 };
+  const sessions = state.cycles[0].sessions.map((x) =>
+    x.date === "2026-10-04" ? { ...x, entries: { ...x.entries, p: first, "p~2": repeat } } : x,
+  );
+  const logged = { ...state, cycles: [{ ...state.cycles[0], sessions }] };
+  const gone = deleteExercise(logged, "p", DAY);
+  const savedEntries = (s: typeof state) =>
+    s.cycles[0].sessions.find((x) => x.date === "2026-10-04")!.entries;
+
+  it("keeps its sets when the session is edited and saved", () => {
+    const d = editDay(openCycleDraft(gone, "c1")!, (day) => typeSet(day, "h", 0, "50", true));
+    expect(Object.keys(d.days["d1"].entries)).toEqual(["h"]);
+    const entries = savedEntries(saveCycle(gone, d, { d1: 0 }));
+    expect(entries["h"].sets[0]).toBe(50);
+    expect(entries["p"]).toEqual(first);
+    expect(entries["p~2"]).toEqual(repeat);
+  });
+
+  it("keeps its sets through Clear, which empties the exercises on show", () => {
+    const d = editDay(openCycleDraft(gone, "c1")!, (day) =>
+      clearDay(gone, gone.cycles[0], day, "d1"),
+    );
+    const entries = savedEntries(saveCycle(gone, d, { d1: 0 }));
+    expect(entries["h"].sets).toEqual(["", "", ""]);
+    expect(entries["p"]).toEqual(first);
+    expect(entries["p~2"]).toEqual(repeat);
+  });
+
+  it("keeps its sets when it is deleted while the editor is open", () => {
+    const open = openCycleDraft(logged, "c1")!;
+    const cleared = editDay(open, (day) => clearDay(logged, logged.cycles[0], day, "d1"));
+    expect(savedEntries(saveCycle(gone, cleared, { d1: 0 }))["p"]).toEqual(first);
+    const typed = editDay(open, (day) => typeSet(day, "p", 0, "20", false));
+    expect(savedEntries(saveCycle(gone, typed, { d1: 0 }))["p"].sets).toEqual([20, 10, 8]);
+  });
+
+  it("keeps its sets when a stale copy of the cycle still lists it", () => {
+    const stale = { ...gone, cycles: logged.cycles };
+    const s = saveCycle(stale, openCycleDraft(stale, "c1")!, { d1: 0 });
+    expect(savedEntries(s)["p"]).toEqual(first);
   });
 });
 
@@ -247,14 +358,32 @@ describe("workout timer", () => {
     expect(commitsTypedTime("Tab", false, "1:30")).toBe(false);
   });
 
-  it("reads typed times and shows a stopwatch face", () => {
-    expect([parseDur("1:30"), parseDur("2"), parseDur(""), parseDur("x")]).toEqual([
-      90,
-      120,
-      0,
-      Number.NaN,
+  it.each([
+    ["", 0],
+    ["45", 2700],
+    ["0.5", 30],
+    ["2+3", 300],
+    ["1:30", 90],
+    ["1:02:03", 3723],
+    ["1:00+30", 90],
+    ["-5", Number.NaN],
+    ["abc", Number.NaN],
+  ])("reads the typed time %j as %d seconds, a plain number being minutes", (text, secs) => {
+    expect(parseDur(text)).toBe(secs);
+  });
+
+  it("shows a stopwatch face", () => {
+    expect([0, 5, 59, 60, 3120, 4500].map(clockFace)).toEqual([
+      "0:00",
+      "0:05",
+      "0:59",
+      "1:00",
+      "52:00",
+      "1:15:00",
     ]);
-    expect([clockFace(5), clockFace(90)]).toEqual(["0:05", "1:30"]);
+  });
+
+  it("starts the messenger's timer earlier by the paused seconds", () => {
     expect(liveStartedAt(t, 2_000_000)).toBe(1_000_000 - 60_000);
   });
 });

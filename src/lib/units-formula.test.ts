@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { avgTimeByCycle, rangeStart, subtractMonths, timeByDay, validRange } from "@/lib/analytics";
-import { calcClean, clockText, keepExpr, readCalc } from "@/lib/formula";
+import { calc, calcClean, clockCalc, clockText, keepExpr, readCalc } from "@/lib/formula";
 import { levelOf } from "@/lib/levels";
 import { upgrade } from "@/lib/migrations";
 import { loggedPerWeek } from "@/lib/personal";
@@ -45,6 +45,33 @@ describe("units", () => {
 });
 
 describe("formula input", () => {
+  it.each([
+    ["8+2", 10],
+    ["7*3", 21],
+    ["2*(3+4)", 14],
+    ["-5", -5],
+    ["0.1+0.2", 0.3],
+    ["3,5*2", 7],
+    ["1/0", Number.NaN],
+    ["8+", Number.NaN],
+    ["()", Number.NaN],
+    ["2**3", Number.NaN],
+    ["", Number.NaN],
+  ])("works out %j as %d", (text, result) => {
+    expect(calc(text)).toBe(result);
+  });
+
+  it.each([
+    ["1:30", 90],
+    ["1:02:03", 3723],
+    ["45", 45],
+    ["1:30+30", 120],
+    ["2*1:00", 120],
+    ["1:3", 63],
+  ])("works out the clock text %j as %d seconds", (text, secs) => {
+    expect(clockCalc(text)).toBe(secs);
+  });
+
   it("keeps only what a field accepts, mapping x and ÷", () => {
     expect(calcClean("7x3 ÷2a")).toBe("7*3 /2");
     expect(calcClean("1:30", true)).toBe("1:30");

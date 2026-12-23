@@ -23,7 +23,7 @@ import {
 import { calcClean, clockText } from "@/lib/formula";
 import { colourOf } from "@/lib/levels";
 import { isTime, slotOf } from "@/lib/migrations";
-import { dayName, durOf, exById, tplById, volText } from "@/lib/model";
+import { dayName, durOf, exById, exName, tplById, volText } from "@/lib/model";
 import {
   clockFace,
   commitsTypedTime,
@@ -344,10 +344,9 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
   return (
     <Panel className={`flex flex-col gap-2 ${en.skip ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-1.5">
-        <LoadIcon bw={en.bw} />
+        <LoadIcon bw={x?.bw} />
         <span className="line-clamp-2 min-w-0 flex-1 font-semibold break-words">
-          {x ? x.name : en.name || "(removed from library)"}
-          {!x && <span className="font-normal text-neutral-500"> (not in the library)</span>}
+          {exName(data, item.ex)}
         </span>
         <VideoLink url={x?.video} label="▶" />
         <button
@@ -375,13 +374,13 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2 text-neutral-500">
-          {en.bw ? "bodyweight +" : "weight"}
+          {x?.bw ? "bodyweight +" : "weight"}
           <input
             type="number"
             min={0}
             step={0.5}
             inputMode="decimal"
-            aria-label={`${en.bw ? "Added weight" : "Weight"} (kg)`}
+            aria-label={`${x?.bw ? "Added weight" : "Weight"} (kg)`}
             placeholder="0"
             defaultValue={en.wt ? String(en.wt) : ""}
             key={`wt-${ds.version}`}

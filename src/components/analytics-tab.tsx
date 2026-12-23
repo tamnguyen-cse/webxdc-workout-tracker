@@ -7,7 +7,7 @@ import {
   STAT_RANGES,
   cycleTimePoints,
   emptyRangeText,
-  exerciseNames,
+  exerciseOptions,
   fmtCompact,
   rangeDays,
   rangeFigureStats,
@@ -20,6 +20,7 @@ import {
   type RangeKey,
 } from "@/lib/analytics";
 import { sessionDays } from "@/lib/calendar";
+import { exById } from "@/lib/model";
 import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
@@ -32,7 +33,7 @@ const RANGE_TABS = STAT_RANGES.map((r) => ({
   "aria-label": r.label,
 }));
 
-/** The Analytics tab's filters, kept by the shell so another tab can pick an exercise. */
+/** The Analytics tab's filters, kept by the shell so another tab can pick an exercise (its id). */
 export type StatFilter = { range: RangeKey; ex: string };
 
 /** Charts over a date range, one exercise's strength, and the session calendar. */
@@ -46,18 +47,18 @@ export function AnalyticsTab({
   onFilter: (f: StatFilter) => void;
 }) {
   const nav = useNav();
-  const names = exerciseNames(data);
-  const ex = names.includes(filter.ex) ? filter.ex : (names[0] ?? "");
+  const options = exerciseOptions(data);
+  const ex = (options.find((o) => o.value === filter.ex) ?? options[0])?.value ?? "";
+  const x = exById(data, ex) ?? undefined;
   const flat = rangeSessions(data, filter.range);
   const figures = rangeFigures(data, flat, rangeDays(filter.range));
-  const x = data.exercises.find((e) => e.name === ex);
-  const sc = strengthCharts(data, flat, ex, x, pdNum(data.personal, "weight"));
-  const label = ex || "—";
+  const sc = strengthCharts(data, flat, x, pdNum(data.personal, "weight"));
+  const label = x?.name || "—";
   // a new exercise or range starts each chart's readout on its latest point again
   const shown = `${ex}|${filter.range}`;
   // An empty range says when the latest session was, so it never reads as no data at all.
   const noSessions = emptyRangeText(data, filter.range);
-  const empty = noSessions ?? `No logs for ${ex || "this workout"} in the selected range.`;
+  const empty = noSessions ?? `No logs for ${x?.name || "this workout"} in the selected range.`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -78,13 +79,13 @@ export function AnalyticsTab({
           />
         </div>
       </TabHero>
-      {names.length > 0 && (
+      {options.length > 0 && (
         <GlassSelect
           label={<span className="sr-only">Exercise</span>}
           className="w-full"
           value={ex}
           onValueChange={(v) => onFilter({ ...filter, ex: v ?? "" })}
-          options={names.map((n) => ({ value: n, label: n }))}
+          options={options}
         />
       )}
 

@@ -4,7 +4,7 @@
  * both places.
  */
 import { latestSession } from "@/lib/analytics";
-import { live, sessionCount } from "@/lib/model";
+import { library, live, sessionCount } from "@/lib/model";
 import { PD_FIELDS, pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
@@ -32,9 +32,10 @@ function planSummary(s: AppState): string {
 }
 
 function workoutSummary(s: AppState): string {
-  const xs = live(s.exercises);
-  if (!s.exercises.length) return "Your exercise library";
-  return plural(xs.length, "exercise") + archivedTail(s.exercises.length, xs.length);
+  const all = library(s);
+  const xs = live(all);
+  if (!all.length) return "Your exercise library";
+  return plural(xs.length, "exercise") + archivedTail(all.length, xs.length);
 }
 
 /* BMI, calories and protein sit on the Personal hero card; the heading says what is filled in. */

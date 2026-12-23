@@ -1,11 +1,13 @@
 /**
  * The Workout tab's exercise library: listing, saving, duplicating and deleting exercises.
- * Plans and cycles only reference an exercise by id, so an edit here shows everywhere it is
- * used. Every change returns a new state.
+ * Plans, cycles and logs only reference an exercise by id, so an edit here shows everywhere it
+ * is used, and a delete keeps the record, marked, so its logs still have a name. Every change
+ * returns a new state.
  */
-import { live } from "@/lib/model";
+import { isTime } from "@/lib/migrations";
+import { archiveRecord, curV, hasLoggedSets, library, libraryEx, live } from "@/lib/model";
 import type { AppState, Day, Exercise } from "@/lib/types";
-import { uid } from "@/lib/units";
+import { today, uid } from "@/lib/units";
 
 /** The fields the exercise editor edits. */
 export type ExerciseDraft = {
@@ -62,9 +64,12 @@ export function normaliseLink(raw: string): string {
 }
 
 /**
- * Saves the draft over exercise `id`, or as a new exercise when `id` is null.
+ * Saves the draft over exercise `id`, or as a new exercise when `id` is null. A logged set carries
+ * no unit of its own, so once one exists "Counted by" is locked: changing it would turn 5 logged
+ * reps into 5 seconds.
  *
- * @throws Error when the name is blank.
+ * @throws Error when the name is blank, the exercise is missing or deleted, or the draft changes a
+ *   locked unit.
  */
 export function saveExercise(
   s: AppState,
@@ -74,17 +79,26 @@ export function saveExercise(
 ): { state: AppState; id: string } {
   const name = d.name.trim();
   if (!name) throw new Error("Give the exercise a name first.");
+  // A level removed while the editor was open has moved its exercises on: keep where this one went.
+  const listed = s.settings.levels.some((l) => l.id === d.level);
+  const kept = id ? libraryEx(s, id)?.level : undefined;
   const fields = {
     name,
     by: d.by,
-    level: Number(d.level) || 0,
+    level: listed ? d.level : (kept ?? defaultLevelId(s)),
     bw: d.bw,
     notes: d.notes,
     video: normaliseLink(d.video),
   };
   if (!id)
     return { state: { ...s, exercises: [...s.exercises, { id: newId, ...fields }] }, id: newId };
-  if (!s.exercises.some((x) => x.id === id)) throw new Error(`No exercise with id "${id}" to save`);
+  const saved = libraryEx(s, id);
+  if (!saved) throw new Error(`No exercise with id "${id}" to save`);
+  if (isTime(d) !== isTime(saved) && hasLoggedSets(s, id))
+    throw new Error(
+      `"${saved.name}" has logged sets, so it stays counted by ${isTime(saved) ? "time" : "reps"}. ` +
+        "Duplicate it to count it another way.",
+    );
   const exercises = s.exercises.map((x) => (x.id === id ? { ...x, ...fields } : x));
   return { state: { ...s, exercises }, id };
 }
@@ -103,12 +117,12 @@ export function duplicateExercise(
   id: string,
   newId: string = uid(),
 ): { state: AppState; id: string } {
-  const x = s.exercises.find((e) => e.id === id);
+  const x = libraryEx(s, id);
   if (!x) throw new Error(`No exercise with id "${id}" to duplicate`);
   const base = (x.name || "Exercise").trim() || "Exercise";
   const copy: Exercise = {
     id: newId,
-    name: copyName(base, (n) => s.exercises.some((y) => y.name === n)),
+    name: copyName(base, (n) => library(s).some((y) => y.name === n)),
     level: x.level || 0,
     bw: !!x.bw,
     by: x.by === "time" ? "time" : "reps",
@@ -130,11 +144,38 @@ export function planDayRefs(s: AppState, exId: string): number {
 const strip = (days: Day[], exId: string): Day[] =>
   days.map((d) => ({ ...d, items: (d.items || []).filter((i) => i.ex !== exId) }));
 
-/** Removes the exercise from the library and from every plan and cycle day; logged sets stay. */
-export function deleteExercise(s: AppState, id: string): AppState {
+/** Names of the plans whose current version lists the exercise. */
+export const plansUsing = (s: AppState, exId: string): string[] =>
+  s.templates
+    .filter((t) => curV(t).days.some((d) => (d.items || []).some((i) => i.ex === exId)))
+    .map((t) => t.name);
+
+/**
+ * Archives an exercise on `day` and takes it out of every plan's current version. Older versions
+ * and cycles already started keep it, so a cycle never changes midway. Restoring it does not put
+ * it back.
+ */
+export function archiveExercise(s: AppState, id: string, day = today()): AppState {
+  const archived = archiveRecord(s, "ex", id, day);
+  return {
+    ...archived,
+    templates: archived.templates.map((t) => ({
+      ...t,
+      versions: t.versions.map((v) => (v === curV(t) ? { ...v, days: strip(v.days, id) } : v)),
+    })),
+  };
+}
+
+/**
+ * Deletes an exercise on `day`, for good: it leaves every list, picker, plan and cycle day. Its
+ * record stays, marked deleted, because its logged sets take their name and unit from it.
+ */
+export function deleteExercise(s: AppState, id: string, day = today()): AppState {
   return {
     ...s,
-    exercises: s.exercises.filter((x) => x.id !== id),
+    exercises: s.exercises.map((x) =>
+      x.id === id && !x.deleted ? { ...x, archived: day, deleted: day } : x,
+    ),
     templates: s.templates.map((t) => ({
       ...t,
       versions: t.versions.map((v) => ({ ...v, days: strip(v.days, id) })),
@@ -154,9 +195,6 @@ export function libraryList(list: readonly Exercise[], query: string): Exercise[
     : sorted;
 }
 
-/** Exercises a plan day can pick: the active ones, plus `keep` when it is archived. */
-export function pickable(s: AppState, keep = ""): Exercise[] {
-  return [...live(s.exercises), ...s.exercises.filter((x) => x.archived && x.id === keep)].sort(
-    (a, b) => a.name.localeCompare(b.name),
-  );
-}
+/** Exercises a plan day can pick: the active ones, by name. */
+export const pickable = (s: AppState): Exercise[] =>
+  live(s.exercises).sort((a, b) => a.name.localeCompare(b.name));

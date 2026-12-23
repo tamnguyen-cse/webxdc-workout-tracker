@@ -124,7 +124,7 @@ export function personalDraft(p: Personal): PersonalDraft {
   };
 }
 
-/** Whether the draft differs from the saved body data, compared as text like Prism. */
+/** Whether the draft differs from the saved body data, compared as text. */
 export const personalDirty = (d: PersonalDraft, p: Personal): boolean =>
   DRAFT_KEYS.some((k) => String(d[k] ?? "") !== String(p[k] ?? ""));
 
@@ -132,7 +132,7 @@ export const personalDirty = (d: PersonalDraft, p: Personal): boolean =>
 export const outOfRange = (d: PersonalDraft): FieldSpec[] =>
   PD_FIELDS.filter((f) => d[f.key].trim() !== "" && pdNum(d, f.key) === null);
 
-/** The draft as stored: trimmed text, as the Prism editor saved it. */
+/** The draft as stored: trimmed text. */
 export const savePersonal = (d: PersonalDraft): Personal => ({
   height: d.height.trim(),
   weight: d.weight.trim(),

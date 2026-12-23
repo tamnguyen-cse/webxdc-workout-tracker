@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { deleteExercise } from "@/lib/library";
 import { addLevel, levelNameError, levelUse, removeLevel, setLevelColour } from "@/lib/levels";
 import { upgrade } from "@/lib/migrations";
 import { STORAGE_KEY, THEME_KEY, TIMERS_KEY } from "@/lib/store";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/storage-use";
 import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import type { Exercise } from "@/lib/types";
 
 const state = upgrade(LEGACY_LIBRARY);
 
@@ -42,9 +44,39 @@ describe("levels on Settings", () => {
     expect(levelNameError(state, "power")).toBeNull();
   });
 
-  it("removes a level and recolours one", () => {
-    expect(removeLevel(state, 2).settings.levels.map((l) => l.id)).toEqual([0, 1, 3, 4]);
+  it("removes a level no exercise uses, and recolours one", () => {
+    const s = removeLevel(state, 4);
+    expect(s.settings.levels.map((l) => l.id)).toEqual([0, 1, 2, 3]);
+    expect(s.exercises).toEqual(state.exercises);
     expect(setLevelColour(state, 2, "red").settings.levels[2].color).toBe("red");
+  });
+
+  it("moves a removed level's exercises to another, deleted ones too", () => {
+    const s = removeLevel(deleteExercise(state, "r"), 2, 4);
+    expect(s.settings.levels.map((l) => l.id)).toEqual([0, 1, 3, 4]);
+    expect(s.exercises.map((x) => [x.id, x.level])).toEqual([
+      ["p", 4],
+      ["h", 1],
+      ["r", 4],
+    ]);
+    expect(state.exercises[0].level).toBe(2);
+  });
+
+  it("moves exercises saved without a level, which count as level 0", () => {
+    const { level: _none, ...bare } = state.exercises[0];
+    const s = { ...state, exercises: [bare as Exercise] };
+    expect(removeLevel(s, 0, 3).exercises[0].level).toBe(3);
+  });
+
+  it("keeps a level in use when no other listed level is given", () => {
+    for (const to of [null, 2, 99]) expect(removeLevel(state, 2, to)).toBe(state);
+    const only = { ...state, settings: { levels: [state.settings.levels[2]] } };
+    expect(removeLevel(only, 2)).toBe(only);
+  });
+
+  it("removes a level only deleted exercises carry without a level to move to", () => {
+    const s = ["p", "r"].reduce((cur, id) => deleteExercise(cur, id), state);
+    expect(removeLevel(s, 2).settings.levels.map((l) => l.id)).toEqual([0, 1, 3, 4]);
   });
 
   it("counts the exercises using a level", () => {

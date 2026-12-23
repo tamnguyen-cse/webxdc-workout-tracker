@@ -301,9 +301,9 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
       jumpToTimer: () => {
         if (timer.act) openCycle(timer.act.c.id, { dayId: timer.act.day.id });
       },
-      openAnalytics: (ex) => {
+      openAnalytics: (exId) => {
         go("stats");
-        setStatFilter((f) => ({ ...f, ex }));
+        setStatFilter((f) => ({ ...f, ex: exId }));
       },
     };
   }, [timer.act, go]);

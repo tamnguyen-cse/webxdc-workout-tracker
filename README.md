@@ -5,8 +5,7 @@
 <h1 align="center">Workout Tracker</h1>
 
 A [webxdc](https://webxdc.org) app for planning workouts, logging every set, and tracking progress
-over time. Runs in Delta Chat and other webxdc messengers, or in any browser by opening
-`index.html`.
+over time. Runs in Delta Chat and other webxdc messengers.
 
 <p align="center">
   <img src="docs/screenshot-log.png" alt="Log tab listing workout cycles" width="300">
@@ -32,17 +31,11 @@ as a `.json` file.
 
 ## Build
 
-The app is moving from plain HTML/JS (`prism/`) to a React + Vite app with Liquid Glass UI (the
-repository root). Until the move is finished, the released app is the one in `prism/`:
-
-```sh
-prism/build.sh   # writes prism/workout-tracker.xdc
-```
-
-The React app (Node 22, pnpm):
+A React + Vite app with Liquid Glass UI. It needs Node 22 and pnpm:
 
 ```sh
 pnpm install
+pnpm dev         # runs it in a browser
 pnpm check       # typecheck, lint, format check, tests
 pnpm xdc         # writes workout-tracker.xdc
 ```
@@ -53,6 +46,6 @@ To release, tag a version and attach the `.xdc` file to the release.
 
 [MIT](LICENSE)
 
-`js/liquid-glass.js` ports the refraction map of
+`src/components/liquid-glass/` is a copy of
 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass), MIT License,
 Copyright (c) 2026 Bilal Abdullah Gürşen.
