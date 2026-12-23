@@ -5,16 +5,7 @@
  */
 import { levelOf } from "@/lib/levels";
 import { entryEx, isTime } from "@/lib/migrations";
-import {
-  dayName,
-  exById,
-  hasSets,
-  itemLoad,
-  library,
-  libraryEx,
-  loadText,
-  sessionTotals,
-} from "@/lib/model";
+import { dayName, exById, hasSets, itemLoad, live, loadText, sessionTotals } from "@/lib/model";
 import type { AppState, Cycle, Exercise, Session } from "@/lib/types";
 import { durText, fmtSecs, isoDate, parseReps, parseSeconds, plural } from "@/lib/units";
 
@@ -135,15 +126,16 @@ export function defaultRange(state: AppState, now: Date = new Date()): RangeKey 
 
 /**
  * The id of the exercise with sets in the most recent session that logged any, or "" when none
- * did. A deleted exercise is passed over: Analytics does not offer it.
+ * did. An archived or deleted exercise is passed over: Analytics does not offer it.
  */
 export function latestExercise(state: AppState): string {
   const flat = flatSessions(state);
+  const offered = new Set(live(state.exercises).map((x) => x.id));
   for (let i = flat.length - 1; i >= 0; i--) {
     const entries = Object.entries(flat[i].s.entries || {}).reverse();
     for (const [slot, en] of entries) {
       const id = entryEx(slot, en);
-      if (!en.skip && hasSets(en) && libraryEx(state, id)) return id;
+      if (!en.skip && hasSets(en) && offered.has(id)) return id;
     }
   }
   return "";
@@ -174,18 +166,18 @@ export function emptyRangeText(
 }
 
 /**
- * The exercises Analytics can chart, by name: every one not deleted, its id as the value.
+ * The exercises Analytics can chart, by name: the active ones, the id as the value.
  * Exercises that share a name add what the Workout tab shows of each (level, type, unit), then
  * a number if that is the same too.
  */
 export function exerciseOptions(state: AppState): { value: string; label: string }[] {
-  const xs = library(state).sort((a, b) => a.name.localeCompare(b.name));
+  const xs = live(state.exercises).sort((a, b) => a.name.localeCompare(b.name));
   const used = new Map<string, number>();
   return xs.map((x) => {
     if (xs.filter((y) => y.name === x.name).length === 1) return { value: x.id, label: x.name };
     const level = levelOf(state.settings.levels, x.level).name;
     const type = x.bw ? "bodyweight" : "weights";
-    const details = [level, type, isTime(x) ? "time" : "reps", ...(x.archived ? ["archived"] : [])];
+    const details = [level, type, isTime(x) ? "time" : "reps"];
     const label = `${x.name} · ${details.join(", ")}`;
     const n = (used.get(label) ?? 0) + 1;
     used.set(label, n);

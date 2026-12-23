@@ -20,7 +20,7 @@ import {
   type RangeKey,
 } from "@/lib/analytics";
 import { sessionDays } from "@/lib/calendar";
-import { libraryEx } from "@/lib/model";
+import { exById } from "@/lib/model";
 import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
@@ -48,8 +48,8 @@ export function AnalyticsTab({
 }) {
   const nav = useNav();
   const options = exerciseOptions(data);
-  const x = libraryEx(data, filter.ex) ?? libraryEx(data, options[0]?.value ?? "") ?? undefined;
-  const ex = x?.id ?? "";
+  const ex = (options.find((o) => o.value === filter.ex) ?? options[0])?.value ?? "";
+  const x = exById(data, ex) ?? undefined;
   const flat = rangeSessions(data, filter.range);
   const figures = rangeFigures(data, flat, rangeDays(filter.range));
   const sc = strengthCharts(data, flat, x, pdNum(data.personal, "weight"));

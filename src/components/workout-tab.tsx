@@ -344,10 +344,14 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
               setScreen(null);
               nav.openCycle(id);
             }}
-            onAnalytics={() => {
-              setScreen(null);
-              nav.openAnalytics(viewed.id);
-            }}
+            onAnalytics={
+              viewed.archived
+                ? null
+                : () => {
+                    setScreen(null);
+                    nav.openAnalytics(viewed.id);
+                  }
+            }
           />
         </RecordPage>
       )}

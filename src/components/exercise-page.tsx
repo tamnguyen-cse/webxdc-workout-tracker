@@ -78,7 +78,7 @@ function Logged({
   data: AppState;
   x: Exercise;
   onOpenCycle: (id: string) => void;
-  onAnalytics: () => void;
+  onAnalytics: (() => void) | null;
 }) {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -103,14 +103,16 @@ function Logged({
           Logged <span className="font-normal normal-case">{plural(hist.length, "session")}</span>
         </span>
         {/* Tinted: a clear button's rim mirrored the "Used in" text above it upside down. */}
-        <GlassButton
-          size="sm"
-          material="tinted"
-          className={`normal-case ${TINTED}`}
-          onClick={onAnalytics}
-        >
-          View in Analytics ↗
-        </GlassButton>
+        {onAnalytics && (
+          <GlassButton
+            size="sm"
+            material="tinted"
+            className={`normal-case ${TINTED}`}
+            onClick={onAnalytics}
+          >
+            View in Analytics ↗
+          </GlassButton>
+        )}
       </BlockHeading>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {["Best", "Latest", "Sessions"].map((k, i) => (
@@ -189,8 +191,8 @@ export function ExerciseBody({
   data: AppState;
   x: Exercise;
   onOpenCycle: (id: string) => void;
-  /** Shows this exercise's charts in the Analytics tab. */
-  onAnalytics: () => void;
+  /** Shows this exercise's charts in the Analytics tab; null when it has none there. */
+  onAnalytics: (() => void) | null;
 }) {
   const days = usedIn(data, x.id);
   const cycles = cyclesUsing(data, x.id);

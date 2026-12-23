@@ -4,6 +4,7 @@ import {
   cycleTimePoints,
   exerciseOptions,
   flatSessions,
+  latestExercise,
   niceTicks,
   strengthCharts,
   strengthFormulaDesc,
@@ -18,7 +19,7 @@ import {
   startMonth,
 } from "@/lib/calendar";
 import { upgrade } from "@/lib/migrations";
-import { archiveRecord } from "@/lib/model";
+import { archiveRecord, restoreRecord } from "@/lib/model";
 import { outOfRange, personalDirty, personalDraft, savePersonal } from "@/lib/personal";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 
@@ -83,8 +84,14 @@ describe("the exercise picker", () => {
     expect(strengthCharts(s, flatSessions(s), s.exercises[0], 75).reps).toHaveLength(1);
   });
 
-  it("keeps archived exercises", () => {
-    expect(exerciseOptions(archiveRecord(state, "ex", "p")).map((o) => o.value)).toContain("p");
+  it("leaves out an archived exercise until it is restored", () => {
+    const ids = (s: typeof state) => exerciseOptions(s).map((o) => o.value);
+    const archived = archiveRecord(state, "ex", "p");
+    expect(ids(archived)).toEqual(["h", "r"]);
+    expect(latestExercise(archiveRecord(state, "ex", latestExercise(state)))).not.toBe(
+      latestExercise(state),
+    );
+    expect(ids(restoreRecord(archived, "ex", "p"))).toEqual(ids(state));
   });
 
   it("tells exercises with one name apart, and never mixes their logs", () => {

@@ -76,7 +76,7 @@ changes nothing on clean data. Update the invariant when this lands.
   removes the exercise from every plan and cycle day as before. No path removes an exercise
   record, "Delete Forever" on the Archive shelf included.
 - `analytics.ts`, `analytics-tab.tsx`, `nav.tsx`, `workout-tab.tsx`: choose and match by exercise
-  id; list `exercises` without the deleted ones.
+  id; list active `exercises` only.
 - **A deleted exercise cannot be selected or reopened anywhere**: the Workout list and its
   search, the Archive shelf, Restore, Duplicate, the plan editor's picker and its default for a new
   row, the Analytics picker and its opening choice. Counts (page summaries, hero cards, level
@@ -98,8 +98,8 @@ changes nothing on clean data. Update the invariant when this lands.
 
 ## Behaviour change
 
-A deleted exercise no longer has Analytics charts. Its logs stay in the cycle history. Archiving
-keeps the charts.
+Analytics charts active exercises only. An archived one keeps its history on its own page and gets
+its charts back when restored; a deleted one keeps only its logs in the cycle history.
 
 ## Relationships between objects
 
