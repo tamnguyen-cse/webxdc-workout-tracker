@@ -253,7 +253,7 @@ function rebuiltExercise(id: string, copies: Copied[]): Exercise {
   const { date } = latest[0];
   return {
     id,
-    name: latest.find((c) => c.name)?.name ?? "(removed from library)",
+    name: latest.find((c) => c.name)?.name ?? "",
     level: 0,
     notes: "",
     video: "",
@@ -264,9 +264,11 @@ function rebuiltExercise(id: string, copies: Copied[]): Exercise {
 }
 
 /* 2026-12-23: a log entry names its exercise by id only. Entries lose the `name` and `bw` they
-   used to copy, and an exercise that left the library while logs still name it gets a record
-   back, marked deleted. No flag, on purpose: flags sync apart from the cycles, so an older build can send
-   copied fields after a flag was set. Clean data comes out unchanged. */
+   used to copy, and an exercise that left the library while its logs still copy a name gets a
+   record back, marked deleted. An unknown id without a copied name gets none: exercises sync
+   apart from the cycles, so it has only not arrived yet, and a deleted record made here could
+   win the sync over the live one. No flag, on purpose: flags sync apart from the cycles too, so
+   an older build can send copied fields after a flag was set. Clean data comes out unchanged. */
 function referenceExercises(s: Loose): Loose {
   if (!s) return s;
   const known = new Set<string>(s.exercises.map((x: Exercise) => x.id));
@@ -276,14 +278,16 @@ function referenceExercises(s: Loose): Loose {
       for (const [slot, en] of Object.entries<Loose>(sess.entries || {})) {
         const id = entryEx(slot, en);
         if (!known.has(id)) {
-          const copy = { date: sess.date || "", name: en.name || "", bw: en.bw };
+          const copy = { date: sess.date || "", name: String(en.name ?? "").trim(), bw: en.bw };
           orphans.set(id, [...(orphans.get(id) ?? []), copy]);
         }
         delete en.name;
         delete en.bw;
       }
-  for (const id of [...orphans.keys()].sort())
-    s.exercises.push(rebuiltExercise(id, orphans.get(id) ?? []));
+  for (const id of [...orphans.keys()].sort()) {
+    const copies = orphans.get(id) ?? [];
+    if (copies.some((c) => c.name)) s.exercises.push(rebuiltExercise(id, copies));
+  }
   return s;
 }
 

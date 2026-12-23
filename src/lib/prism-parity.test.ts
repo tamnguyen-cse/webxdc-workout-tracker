@@ -120,7 +120,7 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
     const old = json(theirs) as { exercises: { id: string }[]; cycles: PrismCycle[] };
     for (const c of old.cycles)
       for (const sess of c.sessions) sess.entries = withoutCopies(sess.entries);
-    // The port adds a deleted record for an exercise that only the logs still know.
+    // The port adds a deleted record for an exercise that only its logs still name.
     const known = new Set(old.exercises.map((x) => x.id));
     const added = ours.exercises.filter((x) => !known.has(x.id));
     expect(added.every((x) => x.deleted)).toBe(true);

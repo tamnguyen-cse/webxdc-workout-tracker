@@ -54,12 +54,12 @@ describe("strength charts", () => {
   });
 });
 
-describe("the exercise picker", () => {
-  const rename = (id: string, name: string) => ({
-    ...state,
-    exercises: state.exercises.map((x) => (x.id === id ? { ...x, name } : x)),
-  });
+const rename = (id: string, name: string) => ({
+  ...state,
+  exercises: state.exercises.map((x) => (x.id === id ? { ...x, name } : x)),
+});
 
+describe("the exercise picker", () => {
   it("lists a renamed exercise once, with its logs", () => {
     const s = rename("p", "Press-up");
     expect(exerciseOptions(s)).toEqual([

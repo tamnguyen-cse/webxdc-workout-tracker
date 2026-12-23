@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { exHistory } from "@/lib/history";
 import { slotKeys, upgrade } from "@/lib/migrations";
+import { exName } from "@/lib/model";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Day } from "@/lib/types";
 
@@ -112,9 +114,10 @@ describe("upgrade", () => {
   });
 });
 
+const sess = (date: string, entries: Record<string, unknown>) => ({ date, dayId: "d1", entries });
+
 describe("log entries reference exercises by id", () => {
   const base = upgrade(LEGACY_LIBRARY);
-  const sess = (date: string, entries: Record<string, unknown>) => ({ date, dayId: "d1", entries });
   const withSessions = (...lists: unknown[][]) => ({
     ...base,
     cycles: lists.map((sessions, i) => ({ ...base.cycles[0], id: `c${i}`, sessions })),
@@ -139,13 +142,14 @@ describe("log entries reference exercises by id", () => {
     const late = sess("2026-11-20", {
       "x5~2": { ex: "x5", sets: [6], name: "Ring dip", bw: true },
     });
-    const nameless = sess("2026-10-03", { x1: { sets: [1] } });
-    const s = upgrade(withSessions([early, late], [nameless]));
+    const nameless = sess("2026-12-01", { x5: { sets: [7] } });
+    const other = sess("2026-10-03", { x1: { sets: [1], name: "Old row" } });
+    const s = upgrade(withSessions([early, late, nameless], [other]));
     const blank = { level: 0, notes: "", video: "" };
     expect(s.exercises.slice(base.exercises.length)).toEqual([
       {
         id: "x1",
-        name: "(removed from library)",
+        name: "Old row",
         ...blank,
         bw: false,
         archived: "2026-10-03",
@@ -156,12 +160,34 @@ describe("log entries reference exercises by id", () => {
         name: "Ring dip",
         ...blank,
         bw: true,
-        archived: "2026-11-20",
-        deleted: "2026-11-20",
+        archived: "2026-12-01",
+        deleted: "2026-12-01",
       },
     ]);
-    expect(upgrade(withSessions([nameless], [late, early])).exercises).toEqual(s.exercises);
+    expect(upgrade(withSessions([other], [nameless, late, early])).exercises).toEqual(s.exercises);
     expect(upgrade(s)).toEqual(s);
+  });
+
+  it("adds no record for an unknown exercise whose entries copy no name", () => {
+    const entries = { x9: { sets: [5, 6] }, "x9~2": { ex: "x9", sets: [4], name: " " } };
+    const s = upgrade(withSessions([sess("2026-12-02", entries)]));
+    expect(s.exercises).toEqual(base.exercises);
+    expect(s.cycles[0].sessions[0].entries).toEqual({
+      x9: { sets: [5, 6] },
+      "x9~2": { ex: "x9", sets: [4] },
+    });
+    expect(upgrade(s)).toEqual(s);
+  });
+
+  it("resolves the logs of an exercise that arrives after its cycle", () => {
+    const early = upgrade(withSessions([sess("2026-12-02", { x9: { sets: [5, 6] } })]));
+    expect(early.exercises).toEqual(base.exercises);
+    expect(exName(early, "x9")).toBe("(removed from library)");
+    const added = { id: "x9", name: "Archer row", level: 2, notes: "", video: "" };
+    const s = upgrade({ ...early, exercises: [...base.exercises, added] });
+    expect(s.exercises.at(-1)).toEqual(added);
+    expect(exName(s, "x9")).toBe("Archer row");
+    expect(exHistory(s, "x9").map((r) => [r.date, r.total])).toEqual([["2026-12-02", 11]]);
   });
 
   it("cleans copied fields that arrive after the data was already upgraded", () => {

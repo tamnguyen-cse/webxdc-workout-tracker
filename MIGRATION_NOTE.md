@@ -44,17 +44,20 @@ type Entry = {
 };
 ```
 
-Rule: every entry's exercise id resolves to a record in `exercises`.
+Rule: an entry names its exercise by id only, and no path removes an exercise record. An id
+without a record therefore means the exercise has not arrived yet: Snaptic syncs `exercises` and
+the cycles apart. The entry reads "(removed from library)" until it does, then resolves.
 
 ## Migration
 
 One step at the end of the chain in `upgrade()`, for every cycle's sessions:
 
 1. Resolve the entry's exercise with `entryEx(slot, entry)`.
-2. If no record has that id, add one: that id, the entry's `name` (else "(removed from
-   library)"), `bw` from the entry, level 0, blank notes and video. Set `deleted` and `archived`
-   to the date of the latest session that logs it, never today's date, so two devices migrating
-   the same data write the same record.
+2. If no record has that id and at least one of its entries copies a non-empty `name` (data from
+   an older build), add one: that id, the latest copied `name` and `bw`, level 0, blank notes and
+   video. Set `deleted` and `archived` to the date of the latest session that logs it, never
+   today's date, so two devices migrating the same data write the same record. Without a copied
+   name, add nothing: a deleted record made here could win the sync over the live exercise.
 3. Remove `name` and `bw` from the entry.
 
 **It runs on every load and has no version flag.** This departs from the flag rule in
@@ -157,7 +160,8 @@ Finding 7 stays as it is: add a session id only if one day may be logged twice i
 
 - Make a backup on each device.
 - Tests: re-saving a session keeps a deleted exercise's sets; rename shows one choice;
-  same-named exercises stay apart; a deleted exercise is offered nowhere; orphaned entry gets its record;
+  same-named exercises stay apart; a deleted exercise is offered nowhere; an orphaned entry with
+  a copied name gets its record, one without gets none and resolves when its exercise arrives;
   running `upgrade()` twice equals running it once; repeat slots (`x5~2`); a backup with copied
   fields restores clean.
 - Run parity on real data: `WT_PARITY_DATA=../_data/workout-tracker/seed.js pnpm test prism-parity`.

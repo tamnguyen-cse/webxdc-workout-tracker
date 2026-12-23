@@ -125,7 +125,10 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   on every load with no flag. Snaptic syncs a flag apart from the cycles, so behind one, a cycle
   sent later by a device on an older build would keep its copies for good. Such a step must be
   idempotent and take every value, dates included, from the data: devices that migrate the same
-  data with today's date write different records.
+  data with today's date write different records. It rebuilds a deleted record only for an unknown
+  exercise whose entries copy a name: exercises sync apart from the cycles too, so an unknown id
+  with no copied name has only not arrived, and a deleted record made for it could win the sync
+  and delete a live exercise.
 - **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
   fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
   exercises of one name shared their numbers.
