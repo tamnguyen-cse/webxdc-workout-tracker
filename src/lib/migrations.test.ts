@@ -33,7 +33,6 @@ describe("upgrade", () => {
         {
           id: "t1",
           name: "Rings",
-          isDefault: true,
           versions: [
             {
               v: 1,
@@ -87,6 +86,7 @@ describe("upgrade", () => {
           ],
         },
       ],
+      defaultPlanId: "t1",
       personal: { height: "", weight: "", gender: "m", age: "", freq: "" },
       settings: { levels: LEVELS },
       ...FLAGS,
@@ -281,6 +281,47 @@ describe("upgrade", () => {
     });
     expect(s.templates[0].versions[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
     expect(s.cycles[0].days[0].items).toEqual([{ ex: "x1", sets: 3, reps: 5 }]);
+  });
+});
+
+const plan = (id: string, more: object = {}) => ({
+  id,
+  name: id,
+  versions: [{ v: 1, updated: "", days: [] }],
+  ...more,
+});
+
+describe("the one default plan", () => {
+  const base = upgrade(LEGACY_LIBRARY);
+  const load = (templates: object[], more: object = {}) => upgrade({ ...base, ...more, templates });
+
+  it("takes the first active plan marked default, and unmarks every plan", () => {
+    const s = load([
+      plan("a", { isDefault: false }),
+      plan("b", { isDefault: true, archived: "2026-12-01" }),
+      plan("c", { isDefault: true }),
+      plan("d", { isDefault: true }),
+    ]);
+    expect(s.defaultPlanId).toBe("c");
+    expect(s.templates).toEqual([
+      plan("a"),
+      plan("b", { archived: "2026-12-01" }),
+      plan("c"),
+      plan("d"),
+    ]);
+    expect(upgrade(s)).toEqual(s);
+  });
+
+  it("names none when no active plan is marked", () => {
+    const s = load([plan("a"), plan("b", { isDefault: true, archived: "2026-12-01" })]);
+    expect(s).not.toHaveProperty("defaultPlanId");
+    expect(load([plan("a")], { defaultPlanId: 7 })).not.toHaveProperty("defaultPlanId");
+  });
+
+  it("keeps the saved choice when an older build sends a marked plan later", () => {
+    const s = load([plan("a", { isDefault: true }), plan("b")], { defaultPlanId: "b" });
+    expect(s.defaultPlanId).toBe("b");
+    expect(s.templates).toEqual([plan("a"), plan("b")]);
   });
 });
 

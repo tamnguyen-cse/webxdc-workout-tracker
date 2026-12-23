@@ -1,6 +1,7 @@
 /**
  * One-time upgrades of stored data, each marked by a version flag, chained in upgrade(), and
- * two steps that run on every load: the settings clean-up and the log entries' references.
+ * three steps that run on every load: the settings clean-up, the default plan and the log
+ * entries' references.
  * Every path that brings in outside data (first load, the seed, a restored backup) runs
  * upgrade(). Data and backups saved by any earlier release load through it.
  */
@@ -236,6 +237,21 @@ function normalizeSettings(s: Loose): Loose {
   return s;
 }
 
+/* 2026-12-23: one top-level `defaultPlanId` names the default plan; plans lose the `isDefault`
+   they each carried, which let two devices mark two. No flag, as in `referenceExercises`: an
+   older build can send a marked plan at any time. */
+function singleDefaultPlan(s: Loose): Loose {
+  if (!s) return s;
+  const plans: Loose[] = s.templates || [];
+  if (typeof s.defaultPlanId !== "string") {
+    const marked = plans.find((t) => t.isDefault && !t.archived);
+    if (marked) s.defaultPlanId = marked.id;
+    else delete s.defaultPlanId;
+  }
+  for (const t of plans) delete t.isDefault;
+  return s;
+}
+
 type Copied = { date: string; name: string; bw: boolean | undefined };
 
 /* The record of an exercise that only its logs still know, from the copies they hold: the
@@ -300,5 +316,5 @@ export function upgrade(raw: unknown): AppState {
   if (s && !s.personal) s.personal = { height: "", weight: "", gender: "m", age: "", freq: "" };
   for (const c of s?.cycles || []) slotKeys(c.days || []);
   s = normalizeSettings(migrateSettings(migratePlanDose(migrateSetFormulas(s))));
-  return referenceExercises(s);
+  return referenceExercises(singleDefaultPlan(s));
 }

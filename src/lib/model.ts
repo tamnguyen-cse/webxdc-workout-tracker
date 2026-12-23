@@ -50,10 +50,10 @@ export const libraryEx = (s: AppState, id: string): Exercise | null =>
 export const dayItems = (s: AppState, day: Pick<Day, "items"> | undefined): DayItem[] =>
   (day?.items ?? []).filter((it) => !exById(s, it.ex)?.deleted);
 
-/** The default plan: the active one marked default, else the first active one. */
+/** The default plan: the one `defaultPlanId` names while it is active, else the first active one. */
 export function defaultTpl(s: AppState): Template | null {
   const ts = live(s.templates);
-  return ts.find((t) => t.isDefault) ?? ts[0] ?? null;
+  return ts.find((t) => t.id === s.defaultPlanId) ?? ts[0] ?? null;
 }
 
 export const exCount = (s: AppState, days: readonly Day[]): number =>
@@ -176,35 +176,39 @@ function recordIn(s: AppState, kind: RecordKind, id: string): { archived?: strin
   return kind === "tpl" ? tplById(s, id) : cycById(s, id);
 }
 
-/** While any active plan exists, one of them is the default. Mutates the draft. */
-function ensureDefault(s: AppState): void {
-  const ts = live(s.templates);
-  if (ts.length && !ts.some((t) => t.isDefault)) ts[0].isDefault = true;
+/**
+ * `after`, a change to the plans of `before`, with its default settled: the same plan while it is
+ * active, else the first active one, else none.
+ */
+export function keepDefault(before: AppState, after: AppState): AppState {
+  const { defaultPlanId: _old, ...rest } = after;
+  const was = defaultTpl(before)?.id;
+  const id = defaultTpl({ ...after, defaultPlanId: was })?.id;
+  return id === undefined ? rest : { ...rest, defaultPlanId: id };
 }
 
 /**
  * Archives a record on `day`: it leaves lists, pickers and "new" flows but keeps its history.
- * An archived plan stops being the default. The caller stops a timer running on a cycle.
+ * When the default plan is archived, the first active one takes over. The caller stops a timer
+ * running on a cycle.
  */
 export function archiveRecord(s: AppState, kind: RecordKind, id: string, day = today()): AppState {
-  return edit(s, (d) => {
+  const after = edit(s, (d) => {
     const x = recordIn(d, kind, id);
     if (!x) throw new Error(`No ${kind} record with id "${id}" to archive`);
     x.archived = day;
-    if (kind === "tpl") {
-      (x as Template).isDefault = false;
-      ensureDefault(d);
-    }
   });
+  return kind === "tpl" ? keepDefault(s, after) : after;
 }
 
+/** Restores an archived record. A restored plan becomes the default only when there is none. */
 export function restoreRecord(s: AppState, kind: RecordKind, id: string): AppState {
-  return edit(s, (d) => {
+  const after = edit(s, (d) => {
     const x = recordIn(d, kind, id);
     if (!x) throw new Error(`No ${kind} record with id "${id}" to restore`);
     delete x.archived;
-    if (kind === "tpl") ensureDefault(d);
   });
+  return kind === "tpl" ? keepDefault(s, after) : after;
 }
 
 /**

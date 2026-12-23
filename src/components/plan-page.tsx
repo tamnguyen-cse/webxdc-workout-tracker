@@ -3,7 +3,7 @@ import { ChoicePopover } from "@/components/choice-popover";
 import { LevelPill, LoadIcon, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { colourOf } from "@/lib/levels";
-import { curV, dayItems, exById, exCount, itemLoad, loadText } from "@/lib/model";
+import { curV, dayItems, defaultTpl, exById, exCount, itemLoad, loadText } from "@/lib/model";
 import { cyclesFrom, itemKeys } from "@/lib/plans";
 import type { AppState, Day, Template } from "@/lib/types";
 import { doseText, plural } from "@/lib/units";
@@ -40,7 +40,7 @@ export function PlanBody({
   return (
     <>
       <Panel>
-        <Prop label="Default">{t.isDefault ? "★ Default plan" : "No"}</Prop>
+        <Prop label="Default">{defaultTpl(data)?.id === t.id ? "★ Default plan" : "No"}</Prop>
         <Prop label="Version">
           {t.versions.length > 1 ? (
             <ChoicePopover

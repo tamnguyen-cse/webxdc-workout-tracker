@@ -217,13 +217,13 @@ describe("a deleted exercise", () => {
 });
 
 describe("plans", () => {
-  it("makes the first plan the default, and later ones not", () => {
+  it("makes a new plan the default only when no plan is active", () => {
     const empty = upgrade({ templates: [], cycles: [] });
     const first = newPlan(empty, DAY, { plan: "a", day: "d" });
-    expect(first.state.templates[0]).toMatchObject({ isDefault: true, name: "New plan" });
-    expect(newPlan(first.state, DAY, { plan: "b", day: "e" }).state.templates[1].isDefault).toBe(
-      false,
-    );
+    expect(first.state).toMatchObject({ defaultPlanId: "a", templates: [{ name: "New plan" }] });
+    expect(newPlan(first.state, DAY, { plan: "b", day: "e" }).state.defaultPlanId).toBe("a");
+    const archived = archiveRecord(first.state, "tpl", "a");
+    expect(newPlan(archived, DAY, { plan: "b", day: "e" }).state.defaultPlanId).toBe("b");
   });
 
   it("duplicates one version as a new plan, never the default", () => {
@@ -232,8 +232,8 @@ describe("plans", () => {
     expect(copy.state.templates.at(-1)).toMatchObject({
       id: "t9",
       name: "Base (copy)",
-      isDefault: false,
     });
+    expect(copy.state.defaultPlanId).toBe("t1");
     expect(copy.state.templates.at(-1)?.versions).toHaveLength(1);
   });
 
@@ -243,7 +243,9 @@ describe("plans", () => {
     expect(deleteVersion(two, "t1", 1, DAY).templates[0].versions.map((v) => v.v)).toEqual([2]);
     expect(() => deleteVersion(valid, "t1", 1)).toThrow("has one version");
     const plans = setDefault(newPlan(valid, DAY, { plan: "n", day: "d" }).state, "t1");
-    expect(deletePlan(plans, "t1").templates.find((t) => t.id === "n")?.isDefault).toBe(true);
+    expect(deletePlan(plans, "t1").defaultPlanId).toBe("n");
+    expect(deletePlan(plans, "n").defaultPlanId).toBe("t1");
+    expect(deletePlan(valid, "t1")).not.toHaveProperty("defaultPlanId");
   });
 
   it("saves a new version even unchanged, and an edit only when changed", () => {
@@ -293,6 +295,11 @@ describe("plans", () => {
     let fixed = pickItem(draft, "d1", 1, "r");
     fixed = setItemField(setItemField(fixed, "d1", 1, "sets", "3"), "d1", 1, "reps", "8");
     expect(savePlan(deleted, fixed, DAY).savedV).toBe(1);
+  });
+
+  it("asks for an exercise in a row where none was picked", () => {
+    const d = addItem(openPlanDraft(valid.templates[0]), "d1", "");
+    expect(planProblem(valid, d)?.message).toBe('A row in "Push" has no exercise. Pick one.');
   });
 
   it("names the day to fix, not one before it", () => {

@@ -122,6 +122,14 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   exercise whose entries copy a name: exercises sync apart from the cycles too, so an unknown id
   with no copied name has only not arrived, and a deleted record made for it could win the sync
   and delete a live exercise.
+- **One top-level `defaultPlanId` names the default plan; a plan never carries a default mark.**
+  Plans sync one by one, so with a mark on each, two devices could each mark one and leave two
+  defaults. It is not in `settings`, which syncs as one value: a level edited on one device would
+  undo a default picked on another. Read it only through `defaultTpl()`, which falls back to the
+  first active plan: the id can name a plan archived or deleted on another device, and new cycles
+  would then have no plan. A change that archives, restores, adds or deletes a plan goes through
+  `keepDefault()`, or a restored plan would take the default back. `singleDefaultPlan` strips the
+  old `isDefault` on every load with no flag, for the reason above.
 - **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
   fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
   exercises of one name shared their numbers.
@@ -135,7 +143,7 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
 - **"Counted by" is locked once an exercise has a logged set** (`hasLoggedSets`), in any cycle and
   in a skipped entry too. A set stores a bare number and takes its unit from the exercise, so a
   change turns 5 logged reps into 5 seconds; a duplicate is how to count it another way.
-- **A plan is saved only when every row's exercise is in the library** (`planProblem`). An open
+- **A plan is saved only when every row has an exercise from the library** (`planProblem`). An open
   draft, or a plan synced from an older copy, can still hold a deleted one.
 - **Stored data that fails to parse is never overwritten.** `useAppData` shows the error and
   keeps changes in memory, so a newer or damaged copy survives until it is handled.

@@ -51,7 +51,6 @@ function world(cycles: Cycle[]): AppState {
       {
         id: "t1",
         name: "Base",
-        isDefault: true,
         versions: [
           {
             v: 2,

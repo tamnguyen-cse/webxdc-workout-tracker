@@ -44,7 +44,6 @@ export type TemplateVersion = { v: number; updated: string; days: Day[] };
 export type Template = {
   id: string;
   name: string;
-  isDefault?: boolean;
   updated?: string;
   versions: TemplateVersion[];
   archived?: string;
@@ -115,6 +114,8 @@ export type AppState = {
   exercises: Exercise[];
   templates: Template[];
   cycles: Cycle[];
+  /** The one default plan. Read it with `defaultTpl`: it can name a plan that is gone. */
+  defaultPlanId?: string;
   settings: { levels: Level[] };
   personal: Personal;
   _lvlV?: number;

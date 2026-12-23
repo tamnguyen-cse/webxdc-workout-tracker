@@ -11,6 +11,7 @@ import {
   tryChange,
   trySave,
 } from "@/lib/store";
+import { setDefault } from "@/lib/plans";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import type { Personal } from "@/lib/types";
 
@@ -66,6 +67,15 @@ describe("loadState", () => {
 
 describe("readBackup", () => {
   const here: Personal = { height: 170, weight: 70, gender: "f", age: 40, freq: 3 };
+
+  it("loads an old backup with two plans marked default with one default", () => {
+    const [plan] = LEGACY_EMBEDDED.templates;
+    const templates = [plan, { ...plan, id: "t2" }];
+    const s = readBackup(JSON.stringify({ ...LEGACY_EMBEDDED, templates }), here);
+    expect(s.defaultPlanId).toBe("t1");
+    expect(s.templates.filter((t) => "isDefault" in t)).toEqual([]);
+    expect(readBackup(backupText(setDefault(s, "t2")), here).defaultPlanId).toBe("t2");
+  });
 
   it("keeps this device's body data when the backup has none", () => {
     const text = JSON.stringify({ templates: [], cycles: [] });
