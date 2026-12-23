@@ -4,7 +4,7 @@
  * from the Prism app's js/plan-tab.js and js/template-modal.js.
  */
 import { copyName, defaultLevelId } from "@/lib/library";
-import { curV, live } from "@/lib/model";
+import { curV, libraryEx, live } from "@/lib/model";
 import type { AppState, Colour, Day, DayItem, Template } from "@/lib/types";
 import { today, uid } from "@/lib/units";
 
@@ -147,14 +147,29 @@ export function planDirty(s: AppState, d: PlanDraft): boolean {
   );
 }
 
-/** The first day with an exercise missing sets or a target, if any. */
-export const badDay = (d: PlanDraft): Day | undefined =>
-  d.days.find((day) =>
-    (day.items || []).some((it) => !it.ex || !(it.sets >= 1) || !((it.reps ?? 0) >= 1)),
-  );
-
 export const dayLabel = (day: Pick<Day, "name"> | null | undefined): string =>
   (day?.name ?? "").trim() || "Untitled day";
+
+/**
+ * The first day Save refuses, and why: an exercise that is missing or deleted, else one without
+ * sets or a target. Null when the draft can be saved.
+ */
+export function planProblem(s: AppState, d: PlanDraft): { day: Day; message: string } | null {
+  for (const day of d.days) {
+    const items = day.items || [];
+    if (items.some((it) => !libraryEx(s, it.ex)))
+      return {
+        day,
+        message: `An exercise in "${dayLabel(day)}" is not in the library. Pick another one.`,
+      };
+    if (items.some((it) => !(it.sets >= 1) || !((it.reps ?? 0) >= 1)))
+      return {
+        day,
+        message: `Enter sets and a target (reps or seconds) for every exercise in "${dayLabel(day)}".`,
+      };
+  }
+  return null;
+}
 
 export type SaveResult = { state: AppState; savedV: number | null };
 
@@ -163,14 +178,12 @@ export type SaveResult = { state: AppState; savedV: number | null };
  * else over `viewV` when something changed. An unchanged edit saves nothing (savedV null), so
  * opening a plan and pressing Save never bumps its date.
  *
- * @throws Error naming the first day whose exercises lack sets or a target.
+ * @throws Error naming the first day with a missing or deleted exercise, or one without sets or a
+ *   target (see `planProblem`), changed or not.
  */
 export function savePlan(s: AppState, d: PlanDraft, day = today()): SaveResult {
-  const bad = badDay(d);
-  if (bad)
-    throw new Error(
-      `Enter sets and a target (reps or seconds) for every exercise in "${dayLabel(bad)}".`,
-    );
+  const problem = planProblem(s, d);
+  if (problem) throw new Error(problem.message);
   const t = s.templates.find((x) => x.id === d.id);
   if (!t) throw new Error(`No plan with id "${d.id}" to save`);
   let versions = t.versions;

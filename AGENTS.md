@@ -138,6 +138,11 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   `libraryEx()`, `live()` and `dayItems()`; `state.exercises` and `exById()` still hold deleted
   ones, which must never be offered again. Save keeps logged entries the day no longer lists
   (`entriesToSave`), or editing a session would erase a deleted exercise's sets.
+- **"Counted by" is locked once an exercise has a logged set** (`hasLoggedSets`), in any cycle and
+  in a skipped entry too. A set stores a bare number and takes its unit from the exercise, so a
+  change turns 5 logged reps into 5 seconds; a duplicate is how to count it another way.
+- **A plan is saved only when every row's exercise is in the library** (`planProblem`). An open
+  draft, or a plan synced from an older copy, can still hold a deleted one.
 - **Stored data that fails to parse is never overwritten.** `useAppData` shows the error and
   keeps changes in memory, so a newer or damaged copy survives until it is handled.
 - **`data/seed.js` stays a classic script that sets `window.WT_SEED`.** Snaptic and a release

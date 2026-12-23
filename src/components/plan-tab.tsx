@@ -22,7 +22,6 @@ import {
 import { planHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import {
-  badDay,
   cyclesFrom,
   deletePlan,
   deleteVersion,
@@ -32,6 +31,7 @@ import {
   openPlanDraft,
   planDirty,
   planList,
+  planProblem,
   quickCreate,
   renamePlanDraft,
   replacePlanDraft,
@@ -174,14 +174,10 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
   const save = () => {
     if (screen?.mode !== "edit") return;
     const { draft } = screen;
-    const bad = badDay(draft);
-    if (bad) {
-      setScreen({ ...screen, dayId: bad.id, quick: null });
-      try {
-        savePlan(data, draft);
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
-      }
+    const problem = planProblem(data, draft);
+    if (problem) {
+      setScreen({ ...screen, dayId: problem.day.id, quick: null });
+      toast.error(problem.message);
       return;
     }
     const t = tplById(data, draft.id);

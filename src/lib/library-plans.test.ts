@@ -30,8 +30,10 @@ import {
   openPlanDraft,
   pickItem,
   planDirty,
+  planProblem,
   quickCreate,
   removeDay,
+  removeItem,
   renamePlanDraft,
   replacePlanDraft,
   savePlan,
@@ -42,6 +44,7 @@ import {
 } from "@/lib/plans";
 import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
+import type { AppState, Entry, SetValue } from "@/lib/types";
 
 const state = upgrade(LEGACY_LIBRARY);
 const DAY = "2026-12-10";
@@ -51,6 +54,8 @@ const valid = savePlan(
   setItemField(openPlanDraft(state.templates[0]), "d1", 2, "reps", "8"),
   "2026-10-01",
 ).state;
+
+const entry = (sets: SetValue[], more: Partial<Entry> = {}): Entry => ({ sets, ...more });
 
 describe("exercise library", () => {
   it("lists by level then name, searching names and notes", () => {
@@ -78,6 +83,55 @@ describe("exercise library", () => {
     expect(() => saveExercise(state, "zz", draftOf(state.exercises[0]))).toThrow(
       'No exercise with id "zz"',
     );
+  });
+
+  describe("counted by", () => {
+    /* Ring row, with these entries logged in an archived cycle. */
+    const logged = (entries: Record<string, Entry>): AppState => ({
+      ...state,
+      cycles: [
+        {
+          ...state.cycles[0],
+          id: "old",
+          archived: DAY,
+          sessions: [{ date: DAY, dayId: "d1", entries }],
+        },
+      ],
+    });
+    const row = state.exercises[2];
+    const timed = { ...draftOf(row), by: "time" as const };
+
+    it.each([
+      ["a set", { r: entry(["", 8]) }],
+      ["a set of 0", { r: entry([0]) }],
+      ["a set under a repeat's slot", { "r~2": entry([8], { ex: "r" }) }],
+      ["a skipped entry that holds sets", { r: entry([8], { skip: true }) }],
+    ])("is locked by %s, in an archived cycle too", (_label, entries) => {
+      const s = logged(entries);
+      expect(() => saveExercise(s, "r", timed)).toThrow(
+        '"Ring row" has logged sets, so it stays counted by reps. Duplicate it',
+      );
+      const renamed = saveExercise(s, "r", { ...draftOf(row), name: "Row", bw: false }).state;
+      expect(renamed.exercises[2]).toMatchObject({ name: "Row", bw: false, by: "reps" });
+    });
+
+    it.each([
+      ["nothing", {}],
+      [
+        "blank and skipped entries",
+        { r: entry(["", ""]), "r~2": entry([""], { ex: "r", skip: true }) },
+      ],
+      ["sets of another exercise", { p: entry([8]), "r~2": entry([8], { ex: "p" }) }],
+    ])("is free with %s logged", (_label, entries) => {
+      expect(saveExercise(logged(entries), "r", timed).state.exercises[2].by).toBe("time");
+    });
+
+    it("locks a time-counted exercise too, and leaves its duplicate free", () => {
+      const reps = { ...draftOf(state.exercises[1]), by: "reps" as const };
+      expect(() => saveExercise(state, "h", reps)).toThrow("stays counted by time");
+      const copy = duplicateExercise(state, "h", "c1").state;
+      expect(saveExercise(copy, "c1", reps).state.exercises.at(-1)?.by).toBe("reps");
+    });
   });
 
   it("tells an unchanged draft from a changed one", () => {
@@ -226,6 +280,35 @@ describe("plans", () => {
     const bad = setItemField(d, "d1", 0, "reps", "");
     expect(planDirty(state, bad)).toBe(true);
     expect(() => savePlan(state, bad)).toThrow('for every exercise in "Push"');
+  });
+
+  it("refuses to save a day whose exercise is deleted or missing, until another is picked", () => {
+    const draft = openPlanDraft(valid.templates[0]);
+    const deleted = deleteExercise(valid, "h", DAY); // while the editor is open
+    const missing = { ...valid, exercises: valid.exercises.filter((x) => x.id !== "h") };
+    for (const s of [deleted, missing])
+      for (const d of [draft, { ...draft, isNew: true }])
+        expect(() => savePlan(s, d, DAY)).toThrow('An exercise in "Push" is not in the library');
+
+    let fixed = pickItem(draft, "d1", 1, "r");
+    fixed = setItemField(setItemField(fixed, "d1", 1, "sets", "3"), "d1", 1, "reps", "8");
+    expect(savePlan(deleted, fixed, DAY).savedV).toBe(1);
+  });
+
+  it("names the day to fix, not one before it", () => {
+    let d = addItem(addDay(openPlanDraft(valid.templates[0]), "d2"), "d2", "zz");
+    d = setItemField(setItemField(d, "d2", 0, "sets", "3"), "d2", 0, "reps", "8");
+    expect(planProblem(valid, d)?.day.id).toBe("d2");
+    expect(planProblem(valid, removeDay(d, "d2"))).toBeNull();
+  });
+
+  it("opens a stored plan that holds a deleted exercise unchanged, and refuses to save it", () => {
+    const stale = { ...deleteExercise(valid, "h", DAY), templates: valid.templates };
+    const draft = openPlanDraft(stale.templates[0]);
+    expect(draft.days[0].items.map((i) => i.ex)).toEqual(["p", "h", "r"]);
+    expect(planDirty(stale, draft)).toBe(false);
+    expect(() => savePlan(stale, draft, DAY)).toThrow('An exercise in "Push"');
+    expect(savePlan(stale, removeItem(draft, "d1", 1), DAY).savedV).toBe(1);
   });
 
   it("edits a draft's days and items", () => {

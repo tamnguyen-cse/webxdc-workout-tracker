@@ -4,7 +4,8 @@ import { ChoicePopover } from "@/components/choice-popover";
 import { LevelPill, VideoLink } from "@/components/pills";
 import { BlockHeading, Panel, Prop } from "@/components/record-page";
 import { normaliseLink, type ExerciseDraft } from "@/lib/library";
-import { cyclesUsing, usedIn } from "@/lib/model";
+import { isTime } from "@/lib/migrations";
+import { cyclesUsing, hasLoggedSets, libraryEx, usedIn } from "@/lib/model";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
 import { GlassButton, GlassTabs, GlassInput } from "@/ui";
@@ -101,6 +102,8 @@ export function ExerciseEditorBody({
   // a level removed in Settings stays selectable on an exercise that still carries it
   const ids = levels.map((l) => l.id);
   if (!ids.includes(draft.level)) ids.push(draft.level);
+  const saved = id ? libraryEx(data, id) : null;
+  const locked = !!saved && hasLoggedSets(data, saved.id);
   const days = id ? usedIn(data, id) : [];
   const cycles = id ? cyclesUsing(data, id) : 0;
   return (
@@ -118,15 +121,24 @@ export function ExerciseEditorBody({
           />
         </Prop>
         <Prop label="Counted by" stack>
-          <GlassTabs
-            aria-label="Counted by"
-            value={draft.by}
-            onValueChange={(by) => onDraft((d) => ({ ...d, by }))}
-            options={[
-              { value: "reps", label: "Reps" },
-              { value: "time", label: "Time (s)" },
-            ]}
-          />
+          {locked ? (
+            <>
+              {isTime(saved) ? "Time (s)" : "Reps"}
+              <span className="block text-sm text-neutral-500">
+                It has logged sets. Duplicate it to count it another way.
+              </span>
+            </>
+          ) : (
+            <GlassTabs
+              aria-label="Counted by"
+              value={draft.by}
+              onValueChange={(by) => onDraft((d) => ({ ...d, by }))}
+              options={[
+                { value: "reps", label: "Reps" },
+                { value: "time", label: "Time (s)" },
+              ]}
+            />
+          )}
         </Prop>
         <Prop label="Type" stack>
           <GlassTabs

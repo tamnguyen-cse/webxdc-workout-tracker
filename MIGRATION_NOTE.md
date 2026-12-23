@@ -144,8 +144,11 @@ Findings, each reproduced in a temporary test unless marked:
    - Finding 2: "Counted by" is locked once the exercise has a logged set, in the editor and in
      `saveExercise`. The editor says why, and to duplicate the exercise to count it another way.
      Data already logged in the wrong unit is not converted; the user makes a correct exercise.
+     Any cycle counts, archived ones too, and so does a skipped entry that holds sets, since
+     unskipping shows them again. Blank entries do not lock it.
    - Finding 3: saving a plan checks that every exercise exists and is not deleted. Otherwise it
-     refuses and names the day to fix, and the draft stays open.
+     refuses and names the day to fix, and the draft stays open. This holds for an unchanged draft
+     too; its row says to pick another exercise, and Back leaves the plan as it was.
 3. **Smaller fixes.**
    - Finding 4: removing a level that exercises use asks which level they move to, then moves
      them and removes it in one change. The only level left cannot be removed while in use.

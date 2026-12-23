@@ -4,7 +4,8 @@
  * is used, and a delete keeps the record, marked, so its logs still have a name. Every change
  * returns a new state.
  */
-import { library, libraryEx } from "@/lib/model";
+import { isTime } from "@/lib/migrations";
+import { hasLoggedSets, library, libraryEx } from "@/lib/model";
 import type { AppState, Day, Exercise } from "@/lib/types";
 import { today, uid } from "@/lib/units";
 
@@ -63,9 +64,12 @@ export function normaliseLink(raw: string): string {
 }
 
 /**
- * Saves the draft over exercise `id`, or as a new exercise when `id` is null.
+ * Saves the draft over exercise `id`, or as a new exercise when `id` is null. A logged set carries
+ * no unit of its own, so once one exists "Counted by" is locked: changing it would turn 5 logged
+ * reps into 5 seconds.
  *
- * @throws Error when the name is blank, or the exercise is missing or deleted.
+ * @throws Error when the name is blank, the exercise is missing or deleted, or the draft changes a
+ *   locked unit.
  */
 export function saveExercise(
   s: AppState,
@@ -85,7 +89,13 @@ export function saveExercise(
   };
   if (!id)
     return { state: { ...s, exercises: [...s.exercises, { id: newId, ...fields }] }, id: newId };
-  if (!libraryEx(s, id)) throw new Error(`No exercise with id "${id}" to save`);
+  const saved = libraryEx(s, id);
+  if (!saved) throw new Error(`No exercise with id "${id}" to save`);
+  if (isTime(d) !== isTime(saved) && hasLoggedSets(s, id))
+    throw new Error(
+      `"${saved.name}" has logged sets, so it stays counted by ${isTime(saved) ? "time" : "reps"}. ` +
+        "Duplicate it to count it another way.",
+    );
   const exercises = s.exercises.map((x) => (x.id === id ? { ...x, ...fields } : x));
   return { state: { ...s, exercises }, id };
 }

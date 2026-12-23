@@ -24,6 +24,7 @@ import { isTime } from "@/lib/migrations";
 import {
   archiveRecord,
   cyclesUsing,
+  hasLoggedSets,
   library,
   libraryEx,
   live,
@@ -133,12 +134,18 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
 
   const save = () => {
     if (screen?.mode !== "edit") return;
-    if (!screen.draft.name.trim()) {
-      toast.error("Give the exercise a name first.");
-      return;
-    }
     const savedId = screen.id ?? uid();
     const { draft } = screen;
+    try {
+      saveExercise(data, screen.id, draft, savedId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+      // A set logged while the editor was open locks the unit: the draft goes back to it.
+      const x = screen.id ? libraryEx(data, screen.id) : null;
+      if (x && hasLoggedSets(data, x.id))
+        setScreen({ ...screen, draft: { ...draft, by: draftOf(x).by } });
+      return;
+    }
     change((s) => saveExercise(s, screen.id, draft, savedId).state);
     setReveal(savedId);
     if (screen.fromView && screen.id) setScreen({ mode: "view", id: screen.id });

@@ -66,6 +66,19 @@ export const exName = (s: AppState, id: string): string =>
 /** Whether the entry holds any set. */
 export const hasSets = (en: Entry): boolean => (en.sets || []).some((v) => String(v).trim());
 
+/**
+ * Whether any cycle, archived ones included, holds a set logged for the exercise. A skipped entry
+ * that holds sets counts: unskipping it shows them again.
+ */
+export const hasLoggedSets = (s: AppState, exId: string): boolean =>
+  s.cycles.some((c) =>
+    c.sessions.some((sess) =>
+      Object.entries(sess.entries || {}).some(
+        ([slot, en]) => entryEx(slot, en) === exId && hasSets(en),
+      ),
+    ),
+  );
+
 /** How many cycles have a day that uses the exercise. */
 export const cyclesUsing = (s: AppState, exId: string): number =>
   s.cycles.filter((c) => c.days.some((d) => (d.items || []).some((i) => i.ex === exId))).length;
