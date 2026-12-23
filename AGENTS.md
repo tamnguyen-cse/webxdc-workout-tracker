@@ -132,6 +132,9 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   old `isDefault` on every load with no flag, for the reason above.
 - **A level in use is removed only by moving its exercises to another listed level**
   (`removeLevel`). An exercise left with the old id would show "level 7", its name gone.
+- **A cycle takes its weights only from cycles of the same plan** (`lastDayLog` matches
+  `templateId` and the day id). A duplicated plan keeps its day ids, so the day id alone would bring
+  in the original plan's weights.
 - **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
   fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
   exercises of one name shared their numbers.

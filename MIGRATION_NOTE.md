@@ -152,7 +152,7 @@ Findings, each reproduced in a temporary test unless marked:
    the `v1.0.0` tag. The parity test passed one last time, on synthetic and real data; the results
    it checked on synthetic data are now plain tests of this app. Migrations of older data stay, so
    every backup still loads.
-4. **Smaller fixes.**
+4. **Smaller fixes** (done 2026-12-23).
    - Finding 4: removing a level that exercises use asks which level they move to, then moves
      them and removes it in one change. The only level left cannot be removed while in use.
    - Finding 5: `lastDayLog` also requires the same `templateId`.

@@ -29,7 +29,7 @@ import {
 import { deleteExercise } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
 import { setCycleDone } from "@/lib/model";
-import { setDefault } from "@/lib/plans";
+import { duplicatePlan, setDefault } from "@/lib/plans";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 import {
   activeTimer,
@@ -47,9 +47,13 @@ import {
   type Timer,
 } from "@/lib/timer";
 import { TIMERS_KEY } from "@/lib/store";
+import type { AppState } from "@/lib/types";
 
 const state = setDefault(upgrade(LEGACY_LIBRARY), "t1");
 const DAY = "2026-12-10";
+
+/* The weight Push-up opens with on `dayId` "d1" of cycle `id`, where nothing is logged. */
+const opens = (s: AppState, id: string) => openCycleDraft(s, id, "d1")!.days["d1"].entries["p"].wt;
 
 describe("cycles", () => {
   it("starts a numbered cycle from the default plan, newest listed first", () => {
@@ -154,6 +158,36 @@ describe("cycles", () => {
     expect(s.cycles[1].sessions).toEqual([
       { date: DAY, dayId: "d1", entries: d.days["d1"].entries },
     ]);
+  });
+
+  describe("a new cycle's weights", () => {
+    /* Cycle c1 logged Push-up last at 20 kg; the plan says 5. */
+    const heavy = saveCycle(
+      state,
+      editDay(openCycleDraft(state, "c1")!, (day) => setWeight(day, "p", "20")),
+      { d1: 0 },
+    );
+
+    it("carry over to a duplicated cycle", () => {
+      expect(opens(duplicateCycle(heavy, "c1", "c2", DAY).state, "c2")).toBe(20);
+    });
+
+    it("carry over between versions of one plan", () => {
+      const [plan, ...rest] = heavy.templates;
+      const v2 = { ...plan.versions[0], v: 2 };
+      const s = {
+        ...heavy,
+        templates: [{ ...plan, versions: [...plan.versions, v2] }, ...rest],
+      };
+      const made = newCycle(s, "c2", DAY)!.state;
+      expect(made.cycles.at(-1)?.templateV).toBe(2);
+      expect(opens(made, "c2")).toBe(20);
+    });
+
+    it("start from the plan in a cycle of a duplicated plan, though its days share ids", () => {
+      const copied = setDefault(duplicatePlan(heavy, "t1", 1, DAY, "t9").state, "t9");
+      expect(opens(newCycle(copied, "c2", DAY)!.state, "c2")).toBe(5);
+    });
   });
 
   it("deletes a session or a cycle, and moves days and exercises at once", () => {

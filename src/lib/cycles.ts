@@ -82,11 +82,14 @@ export function daySession(c: Cycle, dayId: string): Session | undefined {
     .sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
-/** The newest log of this day in another cycle (cycles from one plan share day ids). */
+/**
+ * The newest log of this day in another cycle of the same plan, any version: versions keep their
+ * day ids. A duplicated plan keeps them too, so the day id alone would find the original's logs.
+ */
 export function lastDayLog(s: AppState, c: Cycle, dayId: string): { c: Cycle; s: Session } | null {
   let best: { c: Cycle; s: Session } | null = null;
   for (const o of s.cycles) {
-    if (o.id === c.id) continue;
+    if (o.id === c.id || o.templateId !== c.templateId) continue;
     for (const sess of o.sessions)
       if (sess.dayId === dayId && (!best || sess.date > best.s.date)) best = { c: o, s: sess };
   }
@@ -167,7 +170,7 @@ export function blankEntries(s: AppState, day: Day | undefined): Record<string, 
 
 /**
  * A day's draft: its logged session to edit, or new entries whose weight carries over from the
- * newest log of this day in another cycle (else the plan's). Entries logged for exercises the
+ * newest log of this day in another cycle of its plan (else the plan's). Entries logged for exercises the
  * day no longer lists stay out of the draft; `saveCycle` keeps them.
  */
 export function openDay(s: AppState, c: Cycle, dayId: string, day = today()): DayDraft {
