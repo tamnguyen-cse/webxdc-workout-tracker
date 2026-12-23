@@ -174,7 +174,21 @@ Finding 7 stays as it is: add a session id only if one day may be logged twice i
   a copied name gets its record, one without gets none and resolves when its exercise arrives;
   running `upgrade()` twice equals running it once; repeat slots (`x5~2`); a backup with copied
   fields restores clean.
-- Snaptic: `bot.example.toml` lists `templates` and `cycles` as collections, so `exercises` syncs
-  as one value and the last device to save wins. Add `exercises` to `collections` in the live
-  bot config, after reading what a changed list does to the review base
-  (snaptic `docs/runbooks/v0.2-round-trip.md`).
+- Snaptic: **do not add `exercises` to `collections` for this release.** `bot.example.toml` lists
+  `templates` and `cycles`, so `exercises` syncs as one value and the last device to save wins. But
+  that value is stored as one record with no id, and once `exercises` is a collection the runtime
+  drops such a record: the new build would open without the exercise library. A changed list also
+  makes `snaptic-bot review` refuse. The change needs a conversion step in Snaptic first.
+
+## Moving data already in use
+
+`upgrade()` converts data when it is read, and the first change made in the app saves the result.
+Nothing is converted by hand. How the data reaches the new build depends on where the app runs:
+
+- **Snaptic**: `pack workout-tracker` posts the new build and carries every synced record into it.
+  Open every device online first, so its last edits are sent. Check the record count in the bot's
+  notice, then use only the newest message.
+- **Delta Chat without the Snaptic bot**: a new `.xdc` message has its own empty storage. Make a
+  backup in the old app and restore it in the new one.
+
+Keep the old message and a backup until the new one is checked.
