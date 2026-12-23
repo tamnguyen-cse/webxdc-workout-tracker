@@ -33,9 +33,8 @@ import {
   BackIcon,
   GearIcon,
   GlassButton,
-  GlassTabs,
+  GlassTabBar,
   GlassToaster,
-  TAB_HIGHLIGHT,
   TINTED,
   TitleBar,
   useBackScreen,
@@ -162,34 +161,22 @@ function usePageScroll(page: Page) {
   return { leave, savedOf };
 }
 
-/* The dock is one wide frosted pill floating over the page, icons alone, and the selection
-   slides as the kit's glass lens (`GlassTabs`). A bar of clear glass (`GlassButtonGroup`) bent
-   the page through it, but the kit takes a new picture of the page on nearly every scroll frame
-   for glass that stays put while the page moves, which stuttered on a phone; and a lens cannot
-   travel inside a glass body, so it cost the lens. The frost is plain CSS, so it costs nothing
-   while scrolling. The selected pill stays opaque (`TAB_HIGHLIGHT`): the moving lens takes the
-   pill's colour without its alpha, so a see-through pill travelled as solid white, and a white
-   pill on a near-white bar vanished. Icons alone keep all five tabs on the smallest phone; each
-   says its name to a screen reader. */
+/* The dock is the kit's tab bar: an icon over a word for each tab, and a selection that lifts
+   into a lens under a finger and can be dragged along the bar. Its glass reaches past the bar,
+   so `overflow-x-clip` cuts it at the screen's edge. Settings chooses no tab (`null`), so a tap
+   on any of them leaves it. */
 function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
   return (
     <nav
       aria-label="Tabs"
-      className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center px-2"
+      className="pointer-events-none fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-10 flex justify-center overflow-x-clip px-4"
     >
-      <GlassTabs
+      <GlassTabBar
         aria-label="Tabs"
-        size="lg"
-        className="w-full max-w-md justify-between !bg-white/70 p-1.5 shadow-lg ring-1 shadow-black/10 ring-black/5 backdrop-blur-xl backdrop-saturate-150 dark:!bg-neutral-900/70 dark:shadow-black/40 dark:ring-white/10 [&_svg]:!size-6 [&>[role=radio]]:h-11 [&>[role=radio]]:flex-1"
-        highlightClassName={TAB_HIGHLIGHT}
+        className="pointer-events-auto"
         value={value}
         onValueChange={onPick}
-        options={TABS.map((t) => ({
-          value: t.value,
-          label: "",
-          icon: t.icon,
-          "aria-label": t.label,
-        }))}
+        items={TABS}
       />
     </nav>
   );
@@ -214,7 +201,7 @@ function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps
   return (
     <main className="relative">
       {TABS.map((t) => (
-        <section key={t.value} hidden={tab !== t.value}>
+        <section key={t.value} role="tabpanel" aria-label={t.label} hidden={tab !== t.value}>
           <VisibleContext.Provider value={tab === t.value}>
             {t.value === "log" ? (
               <LogTab data={data} change={change} request={cycleRequest} />
