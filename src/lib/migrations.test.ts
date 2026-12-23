@@ -112,6 +112,68 @@ describe("upgrade", () => {
   });
 });
 
+describe("log entries reference exercises by id", () => {
+  const base = upgrade(LEGACY_LIBRARY);
+  const sess = (date: string, entries: Record<string, unknown>) => ({ date, dayId: "d1", entries });
+  const withSessions = (...lists: unknown[][]) => ({
+    ...base,
+    cycles: lists.map((sessions, i) => ({ ...base.cycles[0], id: `c${i}`, sessions })),
+  });
+
+  it("removes the copied name and bodyweight, keeping the rest", () => {
+    const entry = { sets: [8], note: "slow", wt: 5, expr: { "sets.0": "4+4" } };
+    const s = upgrade(
+      withSessions([
+        sess("2026-10-02", {
+          p: { ...entry, name: "Old push-up", bw: true },
+          "p~2": { ...entry, ex: "p", name: "Old push-up", bw: false },
+        }),
+      ]),
+    );
+    expect(s.cycles[0].sessions[0].entries).toEqual({ p: entry, "p~2": { ...entry, ex: "p" } });
+    expect(s.exercises).toEqual(base.exercises);
+  });
+
+  it("gives an orphaned entry a deleted record, dated by the latest session that logs it", () => {
+    const early = sess("2026-10-02", { x5: { sets: [5], name: "Old dip", bw: false } });
+    const late = sess("2026-11-20", {
+      "x5~2": { ex: "x5", sets: [6], name: "Ring dip", bw: true },
+    });
+    const nameless = sess("2026-10-03", { x1: { sets: [1] } });
+    const s = upgrade(withSessions([early, late], [nameless]));
+    const blank = { level: 0, notes: "", video: "" };
+    expect(s.exercises.slice(base.exercises.length)).toEqual([
+      {
+        id: "x1",
+        name: "(removed from library)",
+        ...blank,
+        bw: false,
+        archived: "2026-10-03",
+        deleted: "2026-10-03",
+      },
+      {
+        id: "x5",
+        name: "Ring dip",
+        ...blank,
+        bw: true,
+        archived: "2026-11-20",
+        deleted: "2026-11-20",
+      },
+    ]);
+    expect(upgrade(withSessions([nameless], [late, early])).exercises).toEqual(s.exercises);
+    expect(upgrade(s)).toEqual(s);
+  });
+
+  it("cleans copied fields that arrive after the data was already upgraded", () => {
+    const old = sess("2026-12-01", { p: { sets: [9], name: "Push-up", bw: false } });
+    const s = upgrade({
+      ...base,
+      cycles: [...base.cycles, { ...base.cycles[0], sessions: [old] }],
+    });
+    expect(s.cycles[1].sessions[0].entries).toEqual({ p: { sets: [9] } });
+  });
+});
+
 describe("slotKeys", () => {
   it("keys every repeat of an exercise in a day, keeping keys already set", () => {
     const days: Day[] = [

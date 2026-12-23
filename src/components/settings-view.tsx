@@ -5,7 +5,7 @@ import { BackupIcon, EraseIcon, HelpIcon, RestoreIcon, SavedIcon } from "@/compo
 import type { Sheet } from "@/components/info-sheets";
 import { LevelList } from "@/components/level-list";
 import { APP_VERSION } from "@/lib/about";
-import { sessionCount } from "@/lib/model";
+import { library, sessionCount } from "@/lib/model";
 import { backupName, backupText, readBackup, THEME_KEY } from "@/lib/store";
 import {
   EraseCancelled,
@@ -82,7 +82,7 @@ function Row({ lead, title, sub, onClick }: RowProps) {
 
 function StorageLine({ data }: { data: AppState }) {
   const counts = [
-    plural(data.exercises.length, "exercise"),
+    plural(library(data).length, "exercise"),
     plural(data.templates.length, "plan"),
     plural(data.cycles.length, "cycle"),
     plural(sessionCount(data), "session"),

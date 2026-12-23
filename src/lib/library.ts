@@ -1,11 +1,12 @@
 /**
  * The Workout tab's exercise library: listing, saving, duplicating and deleting exercises.
- * Plans and cycles only reference an exercise by id, so an edit here shows everywhere it is
- * used. Every change returns a new state.
+ * Plans, cycles and logs only reference an exercise by id, so an edit here shows everywhere it
+ * is used, and a delete keeps the record, marked, so its logs still have a name. Every change
+ * returns a new state.
  */
-import { live } from "@/lib/model";
+import { library, libraryEx } from "@/lib/model";
 import type { AppState, Day, Exercise } from "@/lib/types";
-import { uid } from "@/lib/units";
+import { today, uid } from "@/lib/units";
 
 /** The fields the exercise editor edits. */
 export type ExerciseDraft = {
@@ -64,7 +65,7 @@ export function normaliseLink(raw: string): string {
 /**
  * Saves the draft over exercise `id`, or as a new exercise when `id` is null.
  *
- * @throws Error when the name is blank.
+ * @throws Error when the name is blank, or the exercise is missing or deleted.
  */
 export function saveExercise(
   s: AppState,
@@ -84,7 +85,7 @@ export function saveExercise(
   };
   if (!id)
     return { state: { ...s, exercises: [...s.exercises, { id: newId, ...fields }] }, id: newId };
-  if (!s.exercises.some((x) => x.id === id)) throw new Error(`No exercise with id "${id}" to save`);
+  if (!libraryEx(s, id)) throw new Error(`No exercise with id "${id}" to save`);
   const exercises = s.exercises.map((x) => (x.id === id ? { ...x, ...fields } : x));
   return { state: { ...s, exercises }, id };
 }
@@ -103,12 +104,12 @@ export function duplicateExercise(
   id: string,
   newId: string = uid(),
 ): { state: AppState; id: string } {
-  const x = s.exercises.find((e) => e.id === id);
+  const x = libraryEx(s, id);
   if (!x) throw new Error(`No exercise with id "${id}" to duplicate`);
   const base = (x.name || "Exercise").trim() || "Exercise";
   const copy: Exercise = {
     id: newId,
-    name: copyName(base, (n) => s.exercises.some((y) => y.name === n)),
+    name: copyName(base, (n) => library(s).some((y) => y.name === n)),
     level: x.level || 0,
     bw: !!x.bw,
     by: x.by === "time" ? "time" : "reps",
@@ -130,11 +131,16 @@ export function planDayRefs(s: AppState, exId: string): number {
 const strip = (days: Day[], exId: string): Day[] =>
   days.map((d) => ({ ...d, items: (d.items || []).filter((i) => i.ex !== exId) }));
 
-/** Removes the exercise from the library and from every plan and cycle day; logged sets stay. */
-export function deleteExercise(s: AppState, id: string): AppState {
+/**
+ * Deletes an exercise on `day`, for good: it leaves every list, picker, plan and cycle day. Its
+ * record stays, marked deleted, because its logged sets take their name and unit from it.
+ */
+export function deleteExercise(s: AppState, id: string, day = today()): AppState {
   return {
     ...s,
-    exercises: s.exercises.filter((x) => x.id !== id),
+    exercises: s.exercises.map((x) =>
+      x.id === id && !x.deleted ? { ...x, archived: day, deleted: day } : x,
+    ),
     templates: s.templates.map((t) => ({
       ...t,
       versions: t.versions.map((v) => ({ ...v, days: strip(v.days, id) })),
@@ -156,7 +162,7 @@ export function libraryList(list: readonly Exercise[], query: string): Exercise[
 
 /** Exercises a plan day can pick: the active ones, plus `keep` when it is archived. */
 export function pickable(s: AppState, keep = ""): Exercise[] {
-  return [...live(s.exercises), ...s.exercises.filter((x) => x.archived && x.id === keep)].sort(
-    (a, b) => a.name.localeCompare(b.name),
-  );
+  return library(s)
+    .filter((x) => !x.archived || x.id === keep)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

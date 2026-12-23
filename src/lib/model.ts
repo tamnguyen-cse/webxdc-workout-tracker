@@ -22,9 +22,9 @@ export type RecordKind = "ex" | "tpl" | "cyc";
 /** A template's current (latest) version. */
 export const curV = (t: Template): TemplateVersion => t.versions[t.versions.length - 1];
 
-/** Records that are not archived. */
-export const live = <T extends { archived?: string }>(list: readonly T[]): T[] =>
-  list.filter((x) => !x.archived);
+/** Records in use: not archived, and for an exercise not deleted. */
+export const live = <T extends { archived?: string; deleted?: string }>(list: readonly T[]): T[] =>
+  list.filter((x) => !x.archived && !x.deleted);
 
 export const tplById = (s: AppState, id: string): Template | undefined =>
   s.templates.find((t) => t.id === id);
@@ -32,8 +32,23 @@ export const tplById = (s: AppState, id: string): Template | undefined =>
 export const cycById = (s: AppState, id: string): Cycle | undefined =>
   s.cycles.find((c) => c.id === id);
 
+/** The exercise with that id, a deleted one too: for naming and counting what was logged. */
 export const exById = (s: AppState, id: string): Exercise | null =>
   s.exercises.find((x) => x.id === id) ?? null;
+
+/** Every exercise the app may list, pick or open: active and archived, never deleted. */
+export const library = (s: AppState): Exercise[] => s.exercises.filter((x) => !x.deleted);
+
+/** The exercise with that id if the app may open it, else null. */
+export const libraryEx = (s: AppState, id: string): Exercise | null =>
+  library(s).find((x) => x.id === id) ?? null;
+
+/**
+ * A day's exercises without deleted ones. Deleting strips them from every day, but a plan or
+ * cycle synced from an older copy can bring one back.
+ */
+export const dayItems = (s: AppState, day: Pick<Day, "items"> | undefined): DayItem[] =>
+  (day?.items ?? []).filter((it) => !exById(s, it.ex)?.deleted);
 
 /** The default plan: the active one marked default, else the first active one. */
 export function defaultTpl(s: AppState): Template | null {
@@ -41,13 +56,15 @@ export function defaultTpl(s: AppState): Template | null {
   return ts.find((t) => t.isDefault) ?? ts[0] ?? null;
 }
 
-export const exCount = (days: readonly Day[]): number =>
-  days.reduce((n, d) => n + (d.items || []).length, 0);
+export const exCount = (s: AppState, days: readonly Day[]): number =>
+  days.reduce((n, d) => n + dayItems(s, d).length, 0);
 
-/** An exercise's name, else the session's snapshot, so history reads after a delete. */
-export function exName(s: AppState, id: string, snapshot?: string): string {
-  return exById(s, id)?.name ?? (snapshot || "(removed from library)");
-}
+/** An exercise's name; a deleted one keeps its record, so its logs still read. */
+export const exName = (s: AppState, id: string): string =>
+  exById(s, id)?.name ?? "(removed from library)";
+
+/** Whether the entry holds any set. */
+export const hasSets = (en: Entry): boolean => (en.sets || []).some((v) => String(v).trim());
 
 /** How many cycles have a day that uses the exercise. */
 export const cyclesUsing = (s: AppState, exId: string): number =>
@@ -126,9 +143,9 @@ export function setText(en: Entry, i: number, byTime: boolean): string {
 
 export type Load = { bw: boolean; wt: number };
 
-/** A plan item's or entry's load: `bw` from the exercise (else the snapshot), `wt` its own. */
-export function itemLoad(it: Pick<DayItem, "wt"> & { bw?: boolean }, x: Exercise | null): Load {
-  return { bw: x ? !!x.bw : !!it.bw, wt: Number(it.wt) || 0 };
+/** A plan item's or entry's load: `bw` from the exercise, `wt` its own. */
+export function itemLoad(it: Pick<DayItem, "wt">, x: Exercise | null): Load {
+  return { bw: !!x?.bw, wt: Number(it.wt) || 0 };
 }
 
 /** "bodyweight + 10 kg", "bodyweight", "12.5 kg", or "" for no load. */
@@ -149,8 +166,9 @@ function edit(s: AppState, change: (draft: AppState) => void): AppState {
   return draft;
 }
 
+/* A deleted exercise is no record to archive or restore. */
 function recordIn(s: AppState, kind: RecordKind, id: string): { archived?: string } | undefined {
-  if (kind === "ex") return s.exercises.find((x) => x.id === id);
+  if (kind === "ex") return libraryEx(s, id) ?? undefined;
   return kind === "tpl" ? tplById(s, id) : cycById(s, id);
 }
 

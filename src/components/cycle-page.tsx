@@ -66,7 +66,7 @@ export function CycleBody({ data, c }: { data: AppState; c: Cycle }) {
                     <div className="flex items-center justify-between gap-3">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <LoadIcon bw={itemLoad(en, x).bw} />
-                        <span className="font-medium">{exName(data, exId, en.name)}</span>
+                        <span className="font-medium">{exName(data, exId)}</span>
                       </span>
                       <span className="shrink-0 text-right text-sm tabular-nums">{text}</span>
                     </div>

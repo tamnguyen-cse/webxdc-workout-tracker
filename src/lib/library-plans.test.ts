@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { exerciseOptions } from "@/lib/analytics";
+import { workoutHero } from "@/lib/heroes";
+import { levelUse } from "@/lib/levels";
 import {
   deleteExercise,
   draftOf,
@@ -12,7 +15,7 @@ import {
   saveExercise,
 } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
-import { archiveRecord } from "@/lib/model";
+import { archiveRecord, dayItems, exCount, library, libraryEx, live } from "@/lib/model";
 import { COLS_KEY, createViewStore, pageNumbers, paginate } from "@/lib/paging";
 import {
   addDay,
@@ -37,6 +40,7 @@ import {
   setQuick,
   showPlanDay,
 } from "@/lib/plans";
+import { pageSummary } from "@/lib/summary";
 import { LEGACY_LIBRARY } from "@/lib/test-fixtures";
 
 const state = upgrade(LEGACY_LIBRARY);
@@ -94,10 +98,12 @@ describe("exercise library", () => {
     ]);
   });
 
-  it("deletes an exercise from the library and every day, keeping logged sets", () => {
+  it("deletes an exercise from every day, keeping its record and its logged sets", () => {
     expect(planDayRefs(state, "p")).toBe(1);
-    const s = deleteExercise(state, "p");
-    expect(s.exercises.map((x) => x.id)).toEqual(["h", "r"]);
+    const s = deleteExercise(state, "p", DAY);
+    expect(s.exercises[0]).toEqual({ ...state.exercises[0], archived: DAY, deleted: DAY });
+    expect(state.exercises[0].deleted).toBeUndefined();
+    expect(deleteExercise(s, "p", "2027-01-01").exercises[0].deleted).toBe(DAY);
     expect(s.templates[0].versions[0].days[0].items.map((i) => i.ex)).toEqual(["h", "r"]);
     expect(s.cycles[0].days[0].items.map((i) => i.ex)).toEqual(["h"]);
     expect(s.cycles[0].sessions[0].entries["p"]).toBeDefined();
@@ -107,6 +113,52 @@ describe("exercise library", () => {
     const s = archiveRecord(state, "ex", "r");
     expect(pickable(s).map((x) => x.id)).toEqual(["h", "p"]);
     expect(pickable(s, "r").map((x) => x.id)).toEqual(["h", "p", "r"]);
+  });
+});
+
+describe("a deleted exercise", () => {
+  // `archived` gone too, as after a restore in the Prism build, which does not know `deleted`.
+  const archivedToo = deleteExercise(state, "p", DAY);
+  const { archived: _gone, ...bare } = archivedToo.exercises[0];
+  const restored = { ...archivedToo, exercises: [bare, ...archivedToo.exercises.slice(1)] };
+
+  it.each([
+    ["archived", archivedToo],
+    ["with its archive date gone", restored],
+  ])("is offered, opened and counted nowhere (%s)", (_label, s) => {
+    expect(library(s).map((x) => x.id)).toEqual(["h", "r"]);
+    expect(live(s.exercises).map((x) => x.id)).toEqual(["h", "r"]);
+    expect(libraryEx(s, "p")).toBeNull();
+    expect(pickable(s, "p").map((x) => x.id)).toEqual(["h", "r"]);
+    expect(exerciseOptions(s).map((o) => o.value)).toEqual(["h", "r"]);
+    expect(pageSummary(s, "workout")).toBe("2 exercises");
+    expect(
+      workoutHero(s)
+        .stats.map((x) => x.value)
+        .slice(0, 2),
+    ).toEqual(["2", "1"]);
+    expect(levelUse(s, 2)).toBe(1);
+    expect(() => duplicateExercise(s, "p")).toThrow('No exercise with id "p"');
+    expect(() => saveExercise(s, "p", draftOf(s.exercises[0]))).toThrow('No exercise with id "p"');
+  });
+
+  it("frees its name for a copy", () => {
+    const copy = duplicateExercise(state, "h", "c1").state;
+    const again = duplicateExercise(deleteExercise(copy, "c1"), "h", "c2").state;
+    expect(again.exercises.at(-1)?.name).toBe("Hollow hold (copy)");
+  });
+
+  it("is left out of a plan synced from an older copy", () => {
+    const stale = { ...archivedToo, templates: state.templates };
+    const { days } = stale.templates[0].versions[0];
+    expect(dayItems(stale, days[0]).map((i) => i.ex)).toEqual(["h", "r"]);
+    expect(exCount(stale, days)).toBe(2);
+  });
+
+  it("empties the heading when it was the only one", () => {
+    const none = state.exercises.reduce((s, x) => deleteExercise(s, x.id), state);
+    expect(pageSummary(none, "workout")).toBe("Your exercise library");
+    expect(workoutHero(none).stats[0].value).toBe("—");
   });
 });
 

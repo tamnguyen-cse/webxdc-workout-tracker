@@ -6,7 +6,7 @@ import { Panel } from "@/components/record-page";
 import { COLOURS, colourOf } from "@/lib/levels";
 import { pickable } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
-import { exById } from "@/lib/model";
+import { libraryEx } from "@/lib/model";
 import {
   addDay,
   addItem,
@@ -67,7 +67,7 @@ function ItemCard({
   onMove: (to: number) => void;
   onRemove: () => void;
 }) {
-  const x = exById(data, it.ex);
+  const x = libraryEx(data, it.ex);
   const time = isTime(x);
   const bw = !!x?.bw;
   const choices = pickable(data, it.ex);

@@ -6,7 +6,7 @@
 import { flatSessions } from "@/lib/analytics";
 import { exHistory, type HistoryRow } from "@/lib/history";
 import { entryEx } from "@/lib/migrations";
-import { curV, defaultTpl, durOf, exCount, live } from "@/lib/model";
+import { curV, defaultTpl, durOf, exCount, hasSets, libraryEx, live } from "@/lib/model";
 import { cyclesFrom } from "@/lib/plans";
 import { bmiCategory, loggedPerWeek, personalResults } from "@/lib/personal";
 import type { AppState, Cycle } from "@/lib/types";
@@ -106,7 +106,7 @@ export function planHero(s: AppState): HeroCard {
     kicker: `Default plan · ${t.name}`,
     stats: [
       { value: String(v.days.length), label: "days" },
-      { value: String(exCount(v.days)), label: "exercises" },
+      { value: String(exCount(s, v.days)), label: "exercises" },
       { value: `v${v.v}`, label: updated ? `updated ${updated}` : "version" },
       { value: String(cyclesFrom(s, t.id)), label: "cycles run" },
     ],
@@ -120,13 +120,15 @@ function planExercises(s: AppState): Set<string> {
   return new Set(curV(t).days.flatMap((d) => (d.items || []).map((i) => i.ex)));
 }
 
-/** Exercise ids with at least one entry that logged a set and was not skipped. */
+/** Ids of library exercises with at least one entry that logged a set and was not skipped. */
 function loggedExercises(s: AppState): Set<string> {
   const out = new Set<string>();
   for (const c of s.cycles)
     for (const sess of c.sessions)
-      for (const [slot, en] of Object.entries(sess.entries || {}))
-        if (!en.skip && (en.sets || []).some((v) => String(v).trim())) out.add(entryEx(slot, en));
+      for (const [slot, en] of Object.entries(sess.entries || {})) {
+        const id = entryEx(slot, en);
+        if (!en.skip && hasSets(en) && libraryEx(s, id)) out.add(id);
+      }
   return out;
 }
 

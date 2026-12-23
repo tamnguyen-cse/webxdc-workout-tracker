@@ -11,7 +11,7 @@ import vm from "node:vm";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { exSessionStats, exerciseNames, niceTicks, strengthFormulaDesc } from "@/lib/analytics";
+import { exSessionStats, niceTicks, strengthFormulaDesc } from "@/lib/analytics";
 import { lastDayIn, sessionDays, shiftMonth } from "@/lib/calendar";
 import { calc, clockCalc } from "@/lib/formula";
 import { openDay, orderedSessions } from "@/lib/cycles";
@@ -22,7 +22,7 @@ import { durTag, exById, setText, volText } from "@/lib/model";
 import { pdNum, personalResults } from "@/lib/personal";
 import { clockFace, parseDur } from "@/lib/timer";
 import { LEGACY_EMBEDDED, LEGACY_LIBRARY } from "@/lib/test-fixtures";
-import type { AppState, Personal } from "@/lib/types";
+import type { Personal } from "@/lib/types";
 
 const PRISM_FILES = [
   "helpers",
@@ -49,7 +49,7 @@ function loadPrism(): Prism {
   const code = PRISM_FILES.map((f) => readFileSync(`${dir}${f}.js`, "utf8")).join("\n");
   const exposed =
     "globalThis.__p = { upgrade, sessionTotals, volText, durTag, setText, calc, clockCalc," +
-    " personalResults, exSessionStats, niceTicks, exerciseNames, pdNum, isTime, entryEx," +
+    " personalResults, exSessionStats, niceTicks, pdNum, isTime, entryEx," +
     " exById, exHistory, exBestKpi, exCycleGroups, copyName, cycDayState, orderedCycleSessions," +
     " parseDur, clockFace, strengthFormulaDesc, sessionHistoryDays, shiftMonth, lastDayIn," +
     " setCycUI: (v) => { cycUI = v; }," +
@@ -84,7 +84,14 @@ const sources: [string, unknown][] = [
 const realPath = process.env["WT_PARITY_DATA"];
 if (realPath) sources.push([`real data (${realPath})`, readRealData(realPath)]);
 
-const NAMES_OF = (s: AppState) => exerciseNames(s);
+type PrismEntry = { name?: string; bw?: boolean };
+type PrismCycle = { id: string; sessions: { entries: Record<string, PrismEntry> }[] };
+
+/* Prism copies an exercise's name and bw onto each log entry; the port keeps the id alone. */
+const withoutCopies = (entries: Record<string, PrismEntry>) =>
+  Object.fromEntries(
+    Object.entries(entries).map(([slot, { name: _name, bw: _bw, ...en }]) => [slot, en]),
+  );
 
 /* The history fields both sides share (the port adds a set's place, `at`). */
 const pick = (r: Record<string, unknown>) => ({
@@ -110,7 +117,15 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
   beforeEach(() => prism["setState"](theirs));
 
   it("upgrades to the same stored JSON", () => {
-    expect(json(ours)).toEqual(json(theirs));
+    const old = json(theirs) as { exercises: { id: string }[]; cycles: PrismCycle[] };
+    for (const c of old.cycles)
+      for (const sess of c.sessions) sess.entries = withoutCopies(sess.entries);
+    // The port adds a deleted record for an exercise that only the logs still know.
+    const known = new Set(old.exercises.map((x) => x.id));
+    const added = ours.exercises.filter((x) => !known.has(x.id));
+    expect(added.every((x) => x.deleted)).toBe(true);
+    const exercises = ours.exercises.filter((x) => known.has(x.id));
+    expect(json({ ...ours, exercises })).toEqual(old);
   });
 
   it("totals every session the same", () => {
@@ -150,16 +165,17 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
 
   it("gives the same strength numbers per exercise and session", () => {
     const bodyWeight = pdNum(ours.personal, "weight");
-    expect(NAMES_OF(ours)).toEqual(json(prism["exerciseNames"]()));
-    for (const name of NAMES_OF(ours)) {
-      const x = ours.exercises.find((e) => e.name === name);
-      for (const c of ours.cycles)
-        for (const sess of c.sessions) {
-          const mine = exSessionStats(ours, sess, name, isTime(x), bodyWeight);
-          const old = prism["exSessionStats"](json(sess), name, isTime(x), bodyWeight);
+    // Prism matches by name, so it mixes exercises that share one; the port keeps them apart.
+    const shared = (name: string) => ours.exercises.filter((x) => x.name === name).length > 1;
+    for (const x of ours.exercises.filter((e) => !shared(e.name)))
+      ours.cycles.forEach((c, i) =>
+        c.sessions.forEach((sess, j) => {
+          const mine = exSessionStats(ours, sess, x.id, isTime(x), bodyWeight);
+          const theirSession = json(theirs.cycles[i].sessions[j]);
+          const old = prism["exSessionStats"](theirSession, x.name, isTime(x), bodyWeight);
           expect(json(mine)).toEqual(json(old));
-        }
-    }
+        }),
+      );
   });
   it("gives every exercise the same logged history, best set and cycle groups", () => {
     const ids = new Set(ours.exercises.map((x) => x.id));
@@ -199,10 +215,10 @@ describe.each(sources)("Prism parity on %s", (_label, raw) => {
           ),
         ) as {
           date: string;
-          draft: unknown;
+          draft: Record<string, PrismEntry>;
         };
         const mine = openDay(ours, c, d.id, day);
-        expect(json(mine.entries)).toEqual(old.draft);
+        expect(json(mine.entries)).toEqual(withoutCopies(old.draft));
         if (mine.date !== day) expect(mine.date).toBe(old.date);
       }
     }

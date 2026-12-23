@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   addSet,
+  clearDay,
   badDayId,
   cycleDirty,
   daysToSave,
@@ -25,6 +26,7 @@ import {
   setWeight,
   typeSet,
 } from "@/lib/cycles";
+import { deleteExercise } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
 import { setCycleDone } from "@/lib/model";
 import { setDefault } from "@/lib/plans";
@@ -169,6 +171,25 @@ describe("cycles", () => {
     expect(draftAfterDelete(after, elsewhere, "d1", DAY).days["d1"]).toBeUndefined();
   });
 
+  it("drafts and saves entries that name their exercise by id only", () => {
+    const { p, "p~2": repeat } = openCycleDraft(state, "c1")!.days["d1"].entries;
+    expect(Object.keys(p).sort()).toEqual(["note", "sets", "skip", "wt"]);
+    expect(repeat).toEqual({ sets: ["", ""], note: "", skip: false, wt: 10, ex: "p" });
+    const c = state.cycles[0];
+    const blank = clearDay(state, c, openCycleDraft(state, "c1")!.days["d1"], "d1");
+    expect(blank.entries["p"]).toEqual({ sets: ["", "", ""], note: "", skip: false, wt: 5 });
+  });
+
+  it("starts and copies cycles without exercises deleted since", () => {
+    const gone = deleteExercise(state, "p", DAY);
+    const stale = { ...gone, templates: state.templates, cycles: state.cycles };
+    const made = newCycle(stale, "c2", DAY)!.state.cycles.at(-1)!;
+    expect(made.days[0].items.map((i) => i.ex)).toEqual(["h", "r"]);
+    const copy = duplicateCycle(stale, "c1", "c3", DAY).state.cycles.at(-1)!;
+    expect(copy.days[0].items.map((i) => i.ex)).toEqual(["h"]);
+    expect(Object.keys(openCycleDraft(stale, "c1")!.days["d1"].entries)).toEqual(["h"]);
+  });
+
   it("reads a plan line and orders a session's entries by the day", () => {
     expect(planLine({ ex: "h", sets: 3, reps: 45 }, state.exercises[1])).toBe("Target: 45s");
     expect(planLine({ ex: "p", sets: 3, reps: 10, notes: "slow" }, null)).toBe("Target: 10 · slow");
@@ -179,6 +200,52 @@ describe("cycles", () => {
       p: { sets: [] },
     });
     expect(order.map(([slot]) => slot)).toEqual(["p", "h", "extra"]);
+  });
+});
+
+describe("a session that logged an exercise deleted since", () => {
+  /* The session of 2026-10-04 with both logs of Push-up, the repeat under its own key. */
+  const first = state.cycles[0].sessions[0].entries["p"];
+  const repeat = { ex: "p", sets: [9, 9], wt: 10 };
+  const sessions = state.cycles[0].sessions.map((x) =>
+    x.date === "2026-10-04" ? { ...x, entries: { ...x.entries, p: first, "p~2": repeat } } : x,
+  );
+  const logged = { ...state, cycles: [{ ...state.cycles[0], sessions }] };
+  const gone = deleteExercise(logged, "p", DAY);
+  const savedEntries = (s: typeof state) =>
+    s.cycles[0].sessions.find((x) => x.date === "2026-10-04")!.entries;
+
+  it("keeps its sets when the session is edited and saved", () => {
+    const d = editDay(openCycleDraft(gone, "c1")!, (day) => typeSet(day, "h", 0, "50", true));
+    expect(Object.keys(d.days["d1"].entries)).toEqual(["h"]);
+    const entries = savedEntries(saveCycle(gone, d, { d1: 0 }));
+    expect(entries["h"].sets[0]).toBe(50);
+    expect(entries["p"]).toEqual(first);
+    expect(entries["p~2"]).toEqual(repeat);
+  });
+
+  it("keeps its sets through Clear, which empties the exercises on show", () => {
+    const d = editDay(openCycleDraft(gone, "c1")!, (day) =>
+      clearDay(gone, gone.cycles[0], day, "d1"),
+    );
+    const entries = savedEntries(saveCycle(gone, d, { d1: 0 }));
+    expect(entries["h"].sets).toEqual(["", "", ""]);
+    expect(entries["p"]).toEqual(first);
+    expect(entries["p~2"]).toEqual(repeat);
+  });
+
+  it("keeps its sets when it is deleted while the editor is open", () => {
+    const open = openCycleDraft(logged, "c1")!;
+    const cleared = editDay(open, (day) => clearDay(logged, logged.cycles[0], day, "d1"));
+    expect(savedEntries(saveCycle(gone, cleared, { d1: 0 }))["p"]).toEqual(first);
+    const typed = editDay(open, (day) => typeSet(day, "p", 0, "20", false));
+    expect(savedEntries(saveCycle(gone, typed, { d1: 0 }))["p"].sets).toEqual([20, 10, 8]);
+  });
+
+  it("keeps its sets when a stale copy of the cycle still lists it", () => {
+    const stale = { ...gone, cycles: logged.cycles };
+    const s = saveCycle(stale, openCycleDraft(stale, "c1")!, { d1: 0 });
+    expect(savedEntries(s)["p"]).toEqual(first);
   });
 });
 

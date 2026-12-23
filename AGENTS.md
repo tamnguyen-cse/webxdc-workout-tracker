@@ -71,7 +71,7 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
 | `src/components/liquid-glass/` | The kit, copied verbatim from bilalgursen/liquid-glass at the Style block's pin |
 | `src/ui/` | The house adapter (`@/ui`), copied verbatim from the skill: Back, the `Back*` popups, `TitleBar`, theme, `webxdc()`, tempo, toast warm-up, shared icons, and every kit component app code uses |
 | `src/lib/types.ts` | The stored data model (the Prism app's JSON shape) |
-| `src/lib/migrations.ts` | One-time upgrades chained in `upgrade()`, slot keys |
+| `src/lib/migrations.ts` | Upgrades chained in `upgrade()`, slot keys |
 | `src/lib/store.ts` | Load (saved copy or seed), save, backup parse |
 | `src/lib/model.ts` | Lookups, totals, archive / restore / Done as pure changes |
 | `src/lib/formula.ts` | The formula input's parser (`8+2`, `1:30`), `expr` bookkeeping |
@@ -121,6 +121,20 @@ prism/build.sh   # the released Prism build, into prism/workout-tracker.xdc
   device and every backup file must load, in this app and in the Prism build. A data model
   change is a migration in `upgrade()` marked by its own flag (`_setsV`, `_planDoseV`, …);
   never change `STORAGE_KEY` to reset: the 2026-10-31 bump to `-v6` hid all saved data.
+  One exception: `referenceExercises`, which strips copied exercise fields from log entries, runs
+  on every load with no flag. Snaptic syncs a flag apart from the cycles, so behind one, a cycle
+  sent later by a device on an older build would keep its copies for good. Such a step must be
+  idempotent and take every value, dates included, from the data: devices that migrate the same
+  data with today's date write different records.
+- **A log entry names its exercise by id only** (its slot, or `ex` for a repeat), never by copied
+  fields. With copies, a rename left the old name in Analytics' picker with empty charts, and two
+  exercises of one name shared their numbers.
+- **An exercise is only ever soft-deleted** (`deleted`, with `archived` for the Prism build); only
+  Erase everything and Restore a backup drop a record. Its logs take their name and unit from it,
+  so without the record they lose both. List, pick, open and count exercises through `library()`,
+  `libraryEx()`, `live()` and `dayItems()`; `state.exercises` and `exById()` still hold deleted
+  ones, which must never be offered again. Save keeps logged entries the day no longer lists
+  (`entriesToSave`), or editing a session would erase a deleted exercise's sets.
 - **Stored data that fails to parse is never overwritten.** `useAppData` shows the error and
   keeps changes in memory, so a newer or damaged copy survives until it is handled.
 - **`data/seed.js` stays a classic script that sets `window.WT_SEED`.** Snaptic and a release

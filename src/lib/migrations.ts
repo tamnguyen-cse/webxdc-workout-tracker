@@ -1,8 +1,10 @@
 /**
- * One-time upgrades of stored data, each marked by a version flag, chained in upgrade().
+ * One-time upgrades of stored data, each marked by a version flag, chained in upgrade(), and
+ * two steps that run on every load: the settings clean-up and the log entries' references.
  * Every path that brings in outside data (first load, the seed, a restored backup) runs
- * upgrade(). Ported unchanged in behaviour from the Prism app's js/state.js: data it saved
- * reads the same here, and data saved here still reads in the Prism build.
+ * upgrade(). The flagged steps are ported unchanged in behaviour from the Prism app's
+ * js/state.js: data it saved reads the same here, and data saved here still reads in the
+ * Prism build.
  */
 import { calc, calcClean, clockCalc, hasOp } from "@/lib/formula";
 import { DEFAULT_LEVELS, LVL_V1_TO_V2, colourOf } from "@/lib/levels";
@@ -236,6 +238,55 @@ function normalizeSettings(s: Loose): Loose {
   return s;
 }
 
+type Copied = { date: string; name: string; bw: boolean | undefined };
+
+/* The record of an exercise that only its logs still know, from the copies they hold: the
+   latest one wins. Its dates come from the data, never today, and ties do not depend on the
+   order of cycles, so two devices with the same logs write the same record. */
+function rebuiltExercise(id: string, copies: Copied[]): Exercise {
+  const latest = [...copies].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      a.name.localeCompare(b.name) ||
+      Number(!!b.bw) - Number(!!a.bw),
+  );
+  const { date } = latest[0];
+  return {
+    id,
+    name: latest.find((c) => c.name)?.name ?? "(removed from library)",
+    level: 0,
+    notes: "",
+    video: "",
+    bw: !!latest.find((c) => c.bw !== undefined)?.bw,
+    archived: date,
+    deleted: date,
+  };
+}
+
+/* 2026-12-23: a log entry names its exercise by id only. Entries lose the `name` and `bw` they
+   used to copy, and an exercise that left the library while logs still name it gets a record
+   back, marked deleted. No flag, on purpose: flags sync apart from the cycles, so an older build can send
+   copied fields after a flag was set. Clean data comes out unchanged. */
+function referenceExercises(s: Loose): Loose {
+  if (!s) return s;
+  const known = new Set<string>(s.exercises.map((x: Exercise) => x.id));
+  const orphans = new Map<string, Copied[]>();
+  for (const c of s.cycles || [])
+    for (const sess of c.sessions || [])
+      for (const [slot, en] of Object.entries<Loose>(sess.entries || {})) {
+        const id = entryEx(slot, en);
+        if (!known.has(id)) {
+          const copy = { date: sess.date || "", name: en.name || "", bw: en.bw };
+          orphans.set(id, [...(orphans.get(id) ?? []), copy]);
+        }
+        delete en.name;
+        delete en.bw;
+      }
+  for (const id of [...orphans.keys()].sort())
+    s.exercises.push(rebuiltExercise(id, orphans.get(id) ?? []));
+  return s;
+}
+
 /**
  * Runs every migration on a copy of `raw` and returns the current shape. The input is never
  * changed.
@@ -246,5 +297,6 @@ export function upgrade(raw: unknown): AppState {
   s = migrateReps(migrateLevels(migrateLibrary(s)));
   if (s && !s.personal) s.personal = { height: "", weight: "", gender: "m", age: "", freq: "" };
   for (const c of s?.cycles || []) slotKeys(c.days || []);
-  return normalizeSettings(migrateSettings(migratePlanDose(migrateSetFormulas(s))));
+  s = normalizeSettings(migrateSettings(migratePlanDose(migrateSetFormulas(s))));
+  return referenceExercises(s);
 }

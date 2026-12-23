@@ -73,7 +73,7 @@ type Screen =
 
 type EditScreen = Extract<Screen, { mode: "edit" }>;
 
-function PlanCard({ t }: { t: Template }) {
+function PlanCard({ data, t }: { data: AppState; t: Template }) {
   const v = curV(t);
   return (
     <>
@@ -84,8 +84,8 @@ function PlanCard({ t }: { t: Template }) {
         </div>
       )}
       <p className="text-sm text-neutral-500">
-        {plural(v.days.length, "day")} · {plural(exCount(v.days), "exercise")} · version {v.v} of{" "}
-        {t.versions.length}
+        {plural(v.days.length, "day")} · {plural(exCount(data, v.days), "exercise")} · version {v.v}{" "}
+        of {t.versions.length}
         {t.updated ? ` · updated ${t.updated}` : ""}
         {t.archived ? ` · archived ${t.archived}` : ""}
       </p>
@@ -283,7 +283,7 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
                     )
                   }
                 >
-                  <PlanCard t={t} />
+                  <PlanCard data={data} t={t} />
                 </RowCard>
               ))}
               <div className="col-span-full">

@@ -21,7 +21,15 @@ import {
   type ExerciseDraft,
 } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
-import { archiveRecord, cyclesUsing, exById, live, restoreRecord, usedIn } from "@/lib/model";
+import {
+  archiveRecord,
+  cyclesUsing,
+  library,
+  libraryEx,
+  live,
+  restoreRecord,
+  usedIn,
+} from "@/lib/model";
 import { workoutHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
 import type { AppState, Exercise } from "@/lib/types";
@@ -81,9 +89,10 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
   const [view, setView] = useView();
   const nav = useNav();
 
-  const shelf = data.exercises.filter((x) => !!x.archived === archived);
+  const all = library(data);
+  const shelf = all.filter((x) => !!x.archived === archived);
   const list = libraryList(shelf, query);
-  const activeCount = live(data.exercises).length;
+  const activeCount = live(all).length;
 
   const closeTo = useCallback((id: string | null) => {
     setScreen(null);
@@ -91,21 +100,22 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
   }, []);
 
   const openEditor = (id: string | null, fromView: boolean) => {
-    const x = id ? exById(data, id) : null;
+    const x = id ? libraryEx(data, id) : null;
     setScreen({ mode: "edit", id, draft: x ? draftOf(x) : blankDraft(data), fromView });
   };
 
   const remove = async (id: string) => {
-    const x = exById(data, id);
+    const x = libraryEx(data, id);
     if (!x) return;
     const refs = planDayRefs(data, id);
     const cyc = cyclesUsing(data, id);
     const uses = [refs && plural(refs, "plan day"), cyc && plural(cyc, "cycle")]
       .filter(Boolean)
       .join(" and ");
-    const detail = uses
-      ? `Deleting removes it from ${uses}. Already-logged sets keep their numbers.`
-      : "";
+    const detail =
+      (uses ? `Deleting removes it from ${uses}. ` : "") +
+      "Sets already logged stay in their cycles under its name, but its page and charts go for " +
+      "good.";
     const picked = await confirmDelete(x.name, !!x.archived, uses, detail);
     if (!picked) return;
     change((s) => (picked === "archive" ? archiveRecord(s, "ex", id) : deleteExercise(s, id)));
@@ -117,7 +127,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
     const copy = duplicateExercise(data, id, copyId);
     change((s) => duplicateExercise(s, id, copyId).state);
     // the copy's editor replaces the source's page; closing it lists exercises
-    const x = exById(copy.state, copyId);
+    const x = libraryEx(copy.state, copyId);
     if (x) setScreen({ mode: "edit", id: copyId, draft: draftOf(x), fromView: false });
   };
 
@@ -137,7 +147,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
 
   const cancelEdit = async () => {
     if (screen?.mode !== "edit") return;
-    const x = screen.id ? exById(data, screen.id) : null;
+    const x = screen.id ? libraryEx(data, screen.id) : null;
     if (
       exerciseDirty(screen.draft, x) &&
       !(await ask({ title: "Discard unsaved changes?", confirm: "Discard" }))
@@ -147,7 +157,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
     else closeTo(screen.id);
   };
 
-  const viewed = screen?.mode === "view" ? exById(data, screen.id) : null;
+  const viewed = screen?.mode === "view" ? libraryEx(data, screen.id) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -158,7 +168,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
           ? {
               kicker: "Archive",
               stats: [
-                { value: String(data.exercises.length - activeCount), label: "archived" },
+                { value: String(all.length - activeCount), label: "archived" },
                 {
                   value: String(data.settings.levels.length),
                   label: data.settings.levels.length === 1 ? "level" : "levels",
@@ -181,7 +191,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             setArchived(a);
             setFirst(0);
           }}
-          counts={{ active: activeCount, archived: data.exercises.length - activeCount }}
+          counts={{ active: activeCount, archived: all.length - activeCount }}
           view={view}
           onView={setView}
           newLabel="New exercise"
@@ -329,7 +339,7 @@ export function WorkoutTab({ data, change }: { data: AppState; change: Change })
             }}
             onAnalytics={() => {
               setScreen(null);
-              nav.openAnalytics(viewed.name);
+              nav.openAnalytics(viewed.id);
             }}
           />
         </RecordPage>

@@ -48,9 +48,9 @@ export function levelOf(levels: readonly Level[], id: unknown): Level {
 
 /* ---- changes made on the Settings page; each returns a new state ---- */
 
-/** How many exercises carry the level. */
+/** How many exercises carry the level, deleted ones aside. */
 export const levelUse = (s: AppState, id: number): number =>
-  s.exercises.filter((x) => (x.level || 0) === id).length;
+  s.exercises.filter((x) => !x.deleted && (x.level || 0) === id).length;
 
 /**
  * Why `raw` cannot name a new level: blank, or already in the list in any case.

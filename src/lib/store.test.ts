@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { upgrade } from "@/lib/migrations";
 import {
   STORAGE_KEY,
   backupName,
@@ -84,6 +85,26 @@ describe("readBackup", () => {
     const s = readBackup(JSON.stringify(LEGACY_EMBEDDED), here);
     expect(s.exercises.map((x) => x.name)).toEqual(["Pull-up", "Core Endurance", "Dip"]);
     expect(s.templates[0].versions[0].days[0].items).toHaveLength(2);
+  });
+
+  it("restores a backup whose logs copied exercise fields", () => {
+    const data = upgrade(LEGACY_LIBRARY);
+    const [session] = data.cycles[0].sessions;
+    const entries = {
+      p: { ...session.entries["p"], name: "Push-up", bw: false },
+      gone: { sets: [3], name: "Old dip", bw: true },
+    };
+    const cycles = [{ ...data.cycles[0], sessions: [{ ...session, entries }] }];
+    const s = readBackup(backupText({ ...data, cycles }), here);
+    expect(s.cycles[0].sessions[0].entries).toEqual({
+      p: session.entries["p"],
+      gone: { sets: [3] },
+    });
+    expect(s.exercises.at(-1)).toMatchObject({
+      id: "gone",
+      name: "Old dip",
+      deleted: session.date,
+    });
   });
 
   it("rejects a current-format backup missing its exercises list", () => {

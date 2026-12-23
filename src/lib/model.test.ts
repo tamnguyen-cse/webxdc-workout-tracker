@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { deleteExercise } from "@/lib/library";
 import { upgrade } from "@/lib/migrations";
 import {
   archiveRecord,
@@ -50,6 +51,12 @@ describe("archive and restore", () => {
     expect(restoreRecord(s, "ex", "p").exercises[0]).not.toHaveProperty("archived");
   });
 
+  it("treats a deleted exercise as no record: never archived again or restored", () => {
+    const s = deleteExercise(state, "p", "2026-12-10");
+    expect(() => restoreRecord(s, "ex", "p")).toThrow('No ex record with id "p"');
+    expect(() => archiveRecord(s, "ex", "p")).toThrow('No ex record with id "p"');
+  });
+
   it("names a missing record", () => {
     expect(() => archiveRecord(state, "cyc", "zz")).toThrow('No cyc record with id "zz"');
   });
@@ -69,9 +76,9 @@ describe("reading", () => {
     expect(usedIn(state, "zz")).toEqual([]);
   });
 
-  it("falls back to the snapshot name, then a placeholder", () => {
+  it("names an exercise, a deleted one too, else a placeholder", () => {
     expect(exName(state, "p")).toBe("Push-up");
-    expect(exName(state, "gone", "Old name")).toBe("Old name");
+    expect(exName(deleteExercise(state, "p"), "p")).toBe("Push-up");
     expect(exName(state, "gone")).toBe("(removed from library)");
   });
 
@@ -85,7 +92,6 @@ describe("reading", () => {
   it("describes a load", () => {
     expect(loadText(itemLoad({ wt: 10 }, { ...state.exercises[2] }))).toBe("bodyweight + 10 kg");
     expect(loadText(itemLoad({ wt: 12.5 }, state.exercises[0]))).toBe("12.5 kg");
-    expect(loadText(itemLoad({ bw: true }, null))).toBe("bodyweight");
     expect(loadText(itemLoad({}, null))).toBe("");
   });
 });

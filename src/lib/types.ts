@@ -1,7 +1,8 @@
 /**
  * The stored data model: the same JSON shape the Prism app saved under `workout-tracker-v5`,
- * so data already on a device and every backup file load unchanged. Migration flags
- * (`_lvlV`, `_repsV`, `_setsV`, `_planDoseV`, `_settingsV`) mark one-time upgrades that ran.
+ * so data already on a device and every backup file load. Migration flags (`_lvlV`, `_repsV`,
+ * `_setsV`, `_planDoseV`, `_settingsV`) mark one-time upgrades that ran. Plans, cycles and logs
+ * name an exercise by id only.
  */
 
 /** One exercise in a plan or cycle day. `reps` holds seconds for a time-counted exercise. */
@@ -34,6 +35,8 @@ export type Exercise = {
   /** Bodyweight exercise. */
   bw?: boolean;
   archived?: string;
+  /** ISO date it was deleted. The record stays so its logs keep a name; nothing offers it. */
+  deleted?: string;
 };
 
 export type TemplateVersion = { v: number; updated: string; days: Day[] };
@@ -53,14 +56,11 @@ export type SetValue = number | "";
 export type Entry = {
   /** The exercise, when the entry's slot is a key rather than the exercise id. */
   ex?: string;
-  /** Name snapshot, so history reads after the library entry is gone. */
-  name?: string;
   sets: SetValue[];
   /** Formulas as typed, by field: `sets.<i>` → "16+2". */
   expr?: Record<string, string>;
   note?: string;
   skip?: boolean;
-  bw?: boolean;
   wt?: number;
 };
 
