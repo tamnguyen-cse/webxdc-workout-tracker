@@ -12,8 +12,8 @@ still open (`REFACTOR_NOTES.md`, phase 6).
 ## Style
 
 - style: liquid-glass
-- library: bilalgursen/liquid-glass@eb79ea7
-- stamp: 2026-12-22
+- library: bilalgursen/liquid-glass@581f1af
+- stamp: 2026-12-23
 
 The `sync-app-style` skill's liquid-glass style (`styles/liquid-glass/` there): the kit in
 `src/components/liquid-glass/`, the house adapter in `src/ui/`. To update, run that skill's
@@ -46,7 +46,7 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
 
 | Path | What |
 |---|---|
-| `src/app.tsx` | Shell: top bar, page heading, every view (kept mounted), glass tab dock, toaster |
+| `src/app.tsx` | Shell: top bar, page heading, every view (kept mounted), the `GlassTabBar` dock, toaster |
 | `src/components/settings-view.tsx`, `level-list.tsx` | Settings: levels, backup, restore, erase |
 | `src/components/info-sheets.tsx` | About and Help panes |
 | `src/components/workout-tab.tsx`, `exercise-page.tsx`, `exercise-editor.tsx` | Workout: list, exercise page, editor |
@@ -91,7 +91,7 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   `src/components/tab-hero.tsx` keeps the app's own `TabHero` / `ListTools` (Archive shelf and
   layout in the menu), built from `@/ui` parts.
 - **Check upstream `bilalgursen/liquid-glass` fixes on future kit updates** (tracked against
-  `eb79ea7`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
+  `581f1af`, no local fork): (1) clear-glass light/dark tone (`engine.ts` `surfaceColorOf` /
   `glass-layer.tsx`) should follow theme mode (`dark` | `light`) rather than flipping on
   translucent ancestors — keep translucent backgrounds off ancestors of clear glass until fixed;
   (2) `engine.ts` `webglcontextlost` should tear down global listeners and `MutationObserver`s
@@ -189,6 +189,11 @@ pnpm xdc         # build.sh: build, zip root files, manifest.toml, icon.png, LIC
   stretch takes about half a second and drags on a long list such as Analytics' exercises.
 - **Erasing everything takes the slide and then an alert.** The slide's `onConfirm` asks
   with `ask()` and throws on Cancel, so the thumb springs back and nothing is erased.
+- **The app sits in `GlassSurfaceProvider surface="liquid"`** (`main.tsx`). Without it the kit's
+  default, `hybrid`, changes the glass of every button, field and card. The dock's
+  own tint and blur are set in `@/ui`'s `GlassTabBar`.
+- **The dock's `value` is null while Settings is open.** With the last tab still chosen, a tap on
+  it reports no change, so it would not leave Settings.
 - **Clear glass needs something to bend.** Over a flat panel use `material="tinted"` with a
   `bg-*` class. `GlassCard` is a small card over colour, never a layout box.
 
