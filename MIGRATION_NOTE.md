@@ -149,13 +149,21 @@ Findings, each reproduced in a temporary test unless marked:
    - Finding 3: saving a plan checks that every exercise exists and is not deleted. Otherwise it
      refuses and names the day to fix, and the draft stays open. This holds for an unchanged draft
      too; its row says to pick another exercise, and Back leaves the plan as it was.
-3. **Smaller fixes.**
+3. **Delete `prism/`** (decided 2026-12-23, ahead of the device checks). The released build stays in
+   the `v1.0.0` tag. The parity test is the one thing of value left: first keep the results it
+   checks, on synthetic data only, as plain tests of this app; then delete `prism/` and
+   `prism-parity.test.ts`. Migrations of older data stay, so every backup still loads.
+4. **Smaller fixes.**
    - Finding 4: removing a level that exercises use asks which level they move to, then moves
      them and removes it in one change. The only level left cannot be removed while in use.
    - Finding 5: `lastDayLog` also requires the same `templateId`.
-   - Finding 6: exactly one default plan. `upgrade()` keeps the first active default on every
-     load and clears the rest, or marks the first active plan when none is. A single
-     default-plan setting can replace the per-plan flag once `prism/` is deleted.
+   - Finding 6: a top-level `defaultPlanId` names the one default plan, and `isDefault` leaves the
+     plans. As a single synced value, two devices that disagree end with one choice, never two
+     defaults. It is not in `settings`, which syncs as one value: a level edited on one device
+     would undo a default picked on another. `upgrade()` runs on every load: with no
+     `defaultPlanId` it takes the first active plan marked `isDefault`, and it always removes
+     `isDefault`. An id that names no active plan falls back to the first active plan when read;
+     archiving or deleting the default picks the next active plan.
 
 Finding 7 stays as it is: add a session id only if one day may be logged twice in a cycle.
 
