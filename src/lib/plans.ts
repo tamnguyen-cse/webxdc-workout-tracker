@@ -11,16 +11,18 @@ import { today, uid } from "@/lib/units";
 export const planList = (list: readonly Template[]): Template[] =>
   [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
 
+const makePlan = (day: string, ids: { plan: string; day: string }): Template => ({
+  id: ids.plan,
+  name: "New plan",
+  updated: day,
+  versions: [
+    { v: 1, updated: day, days: [{ id: ids.day, name: "Day 1", color: "blue", items: [] }] },
+  ],
+});
+
 /** A new plan with one empty day; it becomes the default when no plan is active. */
 export function newPlan(s: AppState, day = today(), ids = { plan: uid(), day: uid() }) {
-  const t: Template = {
-    id: ids.plan,
-    name: "New plan",
-    updated: day,
-    versions: [
-      { v: 1, updated: day, days: [{ id: ids.day, name: "Day 1", color: "blue", items: [] }] },
-    ],
-  };
+  const t = makePlan(day, ids);
   return { state: keepDefault(s, { ...s, templates: [...s.templates, t] }), id: t.id };
 }
 
@@ -85,9 +87,27 @@ export type PlanDraft = {
   viewV: number;
   /** Save adds the draft as the next version instead of overwriting `viewV`. */
   isNew: boolean;
+  /** Save creates a new plan instead of updating an existing one. */
+  fresh?: boolean;
   name: string;
   days: Day[];
 };
+
+const NEW_PLAN_NAME = "New plan";
+const NEW_DAY_NAME = "Day 1";
+const NEW_DAY_COLOR: Colour = "blue";
+
+/** A draft for a brand-new plan, not yet added to `state.templates`. */
+export function newPlanDraft(ids = { plan: uid(), day: uid() }): PlanDraft {
+  return {
+    id: ids.plan,
+    viewV: 1,
+    isNew: false,
+    fresh: true,
+    name: NEW_PLAN_NAME,
+    days: [{ id: ids.day, name: NEW_DAY_NAME, color: NEW_DAY_COLOR, items: [] }],
+  };
+}
 
 /** The quick "New exercise" form in the plan editor. */
 export type QuickDraft = { name: string; bw: boolean; notes: string };
@@ -122,8 +142,19 @@ export function openPlanDraft(t: Template, ver?: number, isNew = false): PlanDra
   return { id: t.id, viewV: v.v, isNew, name: t.name, days: structuredClone(v.days) };
 }
 
-/** Whether the draft differs from the version it was opened on. */
+/** Whether the draft differs from the version it was opened on (or the blank new plan). */
 export function planDirty(s: AppState, d: PlanDraft): boolean {
+  if (d.fresh) {
+    const [only] = d.days;
+    return (
+      d.name.trim() !== NEW_PLAN_NAME ||
+      d.days.length !== 1 ||
+      !only ||
+      only.name !== NEW_DAY_NAME ||
+      only.color !== NEW_DAY_COLOR ||
+      only.items.length > 0
+    );
+  }
   const t = s.templates.find((x) => x.id === d.id);
   const v = t?.versions.find((x) => x.v === d.viewV);
   return (
@@ -166,15 +197,28 @@ export function planProblem(s: AppState, d: PlanDraft): { day: Day; message: str
 export type SaveResult = { state: AppState; savedV: number | null };
 
 /**
- * Writes the draft: a new version when `isNew` (even unchanged: asking for it was the edit),
- * else over `viewV` when something changed. An unchanged edit saves nothing (savedV null), so
- * opening a plan and pressing Save never bumps its date.
+ * Writes the draft: creates the plan when `fresh` (becoming the default when no plan is active),
+ * adds a new version when `isNew` (even unchanged: asking for it was the edit), else overwrites
+ * `viewV` when something changed. An unchanged edit saves nothing (savedV null), so opening a
+ * plan and pressing Save never bumps its date.
  *
  * @throws Error naming the first day with a problem (see `planProblem`), changed or not.
  */
 export function savePlan(s: AppState, d: PlanDraft, day = today()): SaveResult {
   const problem = planProblem(s, d);
   if (problem) throw new Error(problem.message);
+  if (d.fresh) {
+    const created: Template = {
+      id: d.id,
+      name: d.name.trim() || NEW_PLAN_NAME,
+      updated: day,
+      versions: [{ v: 1, updated: day, days: structuredClone(d.days) }],
+    };
+    return {
+      state: keepDefault(s, { ...s, templates: [...s.templates, created] }),
+      savedV: 1,
+    };
+  }
   const t = s.templates.find((x) => x.id === d.id);
   if (!t) throw new Error(`No plan with id "${d.id}" to save`);
   let versions = t.versions;

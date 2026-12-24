@@ -30,20 +30,12 @@ const copyDays = (s: AppState, days: readonly Day[]): Day[] =>
     })),
   );
 
-/**
- * A new cycle from the default plan's current version: "Cycle <n>", its days copied, no
- * sessions. Null when no active plan exists.
- */
-export function newCycle(
-  s: AppState,
-  newId = uid(),
-  day = today(),
-): { state: AppState; id: string } | null {
+const makeCycle = (s: AppState, newId: string, day: string): Cycle | null => {
   const t = defaultTpl(s);
   if (!t) return null;
   const v = curV(t);
   const n = nextN(s);
-  const c: Cycle = {
+  return {
     id: newId,
     n,
     name: `Cycle ${n}`,
@@ -53,7 +45,19 @@ export function newCycle(
     days: copyDays(s, v.days),
     sessions: [],
   };
-  return { state: { ...s, cycles: [...s.cycles, c] }, id: newId };
+};
+
+/**
+ * A new cycle from the default plan's current version: "Cycle <n>", its days copied, no
+ * sessions. Null when no active plan exists.
+ */
+export function newCycle(
+  s: AppState,
+  newId = uid(),
+  day = today(),
+): { state: AppState; id: string } | null {
+  const c = makeCycle(s, newId, day);
+  return c ? { state: { ...s, cycles: [...s.cycles, c] }, id: newId } : null;
 }
 
 /** A new cycle with the same plan, version and days (order included), but no sessions. */
@@ -155,6 +159,10 @@ export type CycleDraft = {
   name: string;
   dayId: string | null;
   days: Record<string, DayDraft>;
+  /** A new cycle not yet saved in `state.cycles`; Save adds it. */
+  pending?: Cycle;
+  /** Whether a day or exercise was reordered on a pending cycle. */
+  moved?: boolean;
 };
 
 const own = (it: DayItem) => (it.key ? { ex: it.ex } : {});
@@ -209,7 +217,7 @@ export function openDay(s: AppState, c: Cycle, dayId: string, day = today()): Da
 
 /** The draft with day `dayId` opened (kept as it was when already open). */
 export function pickDay(s: AppState, d: CycleDraft, dayId: string, day = today()): CycleDraft {
-  const c = s.cycles.find((x) => x.id === d.id);
+  const c = d.pending ?? s.cycles.find((x) => x.id === d.id);
   if (!c) return d;
   if (d.days[dayId]) return { ...d, dayId };
   return { ...d, dayId, days: { ...d.days, [dayId]: openDay(s, c, dayId, day) } };
@@ -238,6 +246,17 @@ export function draftAfterDelete(
     ...reopened,
     days: { ...reopened.days, [dayId]: { ...fresh, version: old.version + 1 } },
   };
+}
+
+/**
+ * A draft for a new cycle from the default plan's current version, not yet added to
+ * `state.cycles`. Null when no active plan exists.
+ */
+export function newCycleDraft(s: AppState, newId = uid(), day = today()): CycleDraft | null {
+  const pending = makeCycle(s, newId, day);
+  if (!pending) return null;
+  const draft: CycleDraft = { id: pending.id, name: pending.name, dayId: null, days: {}, pending };
+  return pending.days[0] ? pickDay(s, draft, pending.days[0].id, day) : draft;
 }
 
 /**
@@ -342,10 +361,12 @@ export function clearDay(s: AppState, c: Cycle, day: DayDraft, dayId: string): D
 export const badDayId = (d: CycleDraft): string | undefined =>
   Object.keys(d.days).find((id) => Object.keys(d.days[id].bad).length > 0);
 
-/** Whether the editor holds anything Save would write. */
+/** Whether the editor holds anything Save would write (or an unsaved reorder). */
 export function cycleDirty(s: AppState, d: CycleDraft): boolean {
-  const c = s.cycles.find((x) => x.id === d.id);
-  return !!c && (d.name.trim() !== c.name || Object.values(d.days).some((x) => x.dirty));
+  const c = d.pending ?? s.cycles.find((x) => x.id === d.id);
+  return (
+    !!c && (!!d.moved || d.name.trim() !== c.name || Object.values(d.days).some((x) => x.dirty))
+  );
 }
 
 /** The days Save writes: every edited one, else the open day. */
@@ -374,9 +395,33 @@ function entriesToSave(
   return structuredClone(out);
 }
 
+const applyDaysToCycle = (
+  s: AppState,
+  c: Cycle,
+  d: CycleDraft,
+  durs: Record<string, number>,
+): Cycle => {
+  let sessions = [...c.sessions];
+  for (const [dayId, dur] of Object.entries(durs)) {
+    const day = d.days[dayId];
+    if (!day) continue;
+    const existing = daySession(c, dayId);
+    const cycleDay = c.days.find((x) => x.id === dayId);
+    const entries = entriesToSave(s, cycleDay, day.entries, existing?.entries ?? {});
+    const timed = dur ? { dur } : {};
+    if (existing) {
+      const { dur: _old, ...rest } = existing;
+      const updated: Session = { ...rest, entries, date: day.date, ...timed };
+      sessions = sessions.map((x) => (x === existing ? updated : x));
+    } else sessions.push({ date: day.date, dayId, entries, ...timed });
+  }
+  return { ...c, name: d.name.trim() || c.name, sessions };
+};
+
 /**
- * Saves a renamed cycle and each day in `durs` (its seconds of workout time, 0 = not timed),
- * overwriting the day's logged session (see `entriesToSave`) or adding one.
+ * Saves a cycle (adding `d.pending` to `state.cycles` when creating a new one) and each day in
+ * `durs` (its seconds of workout time, 0 = not timed), overwriting the day's logged session
+ * (see `entriesToSave`) or adding one.
  *
  * @throws Error when a set cannot be worked out.
  */
@@ -385,23 +430,11 @@ export function saveCycle(s: AppState, d: CycleDraft, durs: Record<string, numbe
     throw new Error(
       "A set can't be worked out: fix the field with the red ring (e.g. 16+2 or 3x5).",
     );
-  return withCycle(s, d.id, (c) => {
-    let sessions = [...c.sessions];
-    for (const [dayId, dur] of Object.entries(durs)) {
-      const day = d.days[dayId];
-      if (!day) continue;
-      const existing = daySession(c, dayId);
-      const cycleDay = c.days.find((x) => x.id === dayId);
-      const entries = entriesToSave(s, cycleDay, day.entries, existing?.entries ?? {});
-      const timed = dur ? { dur } : {};
-      if (existing) {
-        const { dur: _old, ...rest } = existing;
-        const updated: Session = { ...rest, entries, date: day.date, ...timed };
-        sessions = sessions.map((x) => (x === existing ? updated : x));
-      } else sessions.push({ date: day.date, dayId, entries, ...timed });
-    }
-    return { ...c, name: d.name.trim() || c.name, sessions };
-  });
+  if (d.pending) {
+    const saved = applyDaysToCycle(s, { ...d.pending, n: nextN(s) }, d, durs);
+    return { ...s, cycles: [...s.cycles, saved] };
+  }
+  return withCycle(s, d.id, (c) => applyDaysToCycle(s, c, d, durs));
 }
 
 /** Deletes the session logged on `date` for `dayId`. */
@@ -416,33 +449,57 @@ export const deleteSession = (
     sessions: c.sessions.filter((x) => !(x.date === date && x.dayId === dayId)),
   }));
 
-/** Moves a cycle's day; the cycle owns its days, so this saves at once. */
-export function moveCycleDay(s: AppState, cycleId: string, from: number, to: number): AppState {
-  return withCycle(s, cycleId, (c) => {
-    if (to < 0 || to >= c.days.length) return c;
-    const days = [...c.days];
-    const [moved] = days.splice(from, 1);
-    days.splice(to, 0, moved);
-    return { ...c, days };
-  });
-}
+const reorderDays = (c: Cycle, from: number, to: number): Cycle => {
+  if (to < 0 || to >= c.days.length || from === to) return c;
+  const days = [...c.days];
+  const [moved] = days.splice(from, 1);
+  days.splice(to, 0, moved);
+  return { ...c, days };
+};
 
-/** Moves an exercise within a cycle day; saved at once, slots (and so logs) stay put. */
-export function moveCycleItem(
-  s: AppState,
-  cycleId: string,
-  dayId: string,
-  from: number,
-  to: number,
-): AppState {
-  return withCycle(s, cycleId, (c) => ({
+const reorderItems = (c: Cycle, dayId: string, from: number, to: number): Cycle => {
+  const target = c.days.find((day) => day.id === dayId);
+  if (!target || to < 0 || to >= target.items.length || from === to) return c;
+  return {
     ...c,
     days: c.days.map((day) => {
-      if (day.id !== dayId || to < 0 || to >= day.items.length) return day;
+      if (day.id !== dayId) return day;
       const items = [...day.items];
       const [moved] = items.splice(from, 1);
       items.splice(to, 0, moved);
       return { ...day, items };
     }),
-  }));
+  };
+};
+
+/** Moves a day on an unsaved cycle draft without writing to `state.cycles`. */
+export function movePendingDay(d: CycleDraft, from: number, to: number): CycleDraft {
+  if (!d.pending) return d;
+  const pending = reorderDays(d.pending, from, to);
+  return pending === d.pending ? d : { ...d, pending, moved: true };
 }
+
+/** Moves an exercise on an unsaved cycle draft without writing to `state.cycles`. */
+export function movePendingItem(
+  d: CycleDraft,
+  dayId: string,
+  from: number,
+  to: number,
+): CycleDraft {
+  if (!d.pending) return d;
+  const pending = reorderItems(d.pending, dayId, from, to);
+  return pending === d.pending ? d : { ...d, pending, moved: true };
+}
+
+/** Moves a cycle's day; the cycle owns its days, so this saves at once. */
+export const moveCycleDay = (s: AppState, cycleId: string, from: number, to: number): AppState =>
+  withCycle(s, cycleId, (c) => reorderDays(c, from, to));
+
+/** Moves an exercise within a cycle day; saved at once, slots (and so logs) stay put. */
+export const moveCycleItem = (
+  s: AppState,
+  cycleId: string,
+  dayId: string,
+  from: number,
+  to: number,
+): AppState => withCycle(s, cycleId, (c) => reorderItems(c, dayId, from, to));

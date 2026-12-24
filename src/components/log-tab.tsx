@@ -10,7 +10,7 @@ import { ClockIcon } from "@/components/icons";
 import { DurTag, Pill } from "@/components/pills";
 import { RecordPage } from "@/components/record-page";
 import { ListTools, TabHero } from "@/components/tab-hero";
-import { SessionEditorBody, dayClock } from "@/components/session-editor";
+import { SessionEditorBody, dayClock, type LocalTimer } from "@/components/session-editor";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
   badDayId,
@@ -24,7 +24,9 @@ import {
   logList,
   moveCycleDay,
   moveCycleItem,
-  newCycle,
+  movePendingDay,
+  movePendingItem,
+  newCycleDraft,
   openCycleDraft,
   pickDay,
   saveCycle,
@@ -44,7 +46,7 @@ import {
 } from "@/lib/model";
 import { logHero } from "@/lib/heroes";
 import { PAGE_ROWS, paginate } from "@/lib/paging";
-import { isTimerDay, timerSecs } from "@/lib/timer";
+import { isTimerDay, timerSecs, toggled, type Timer } from "@/lib/timer";
 import type { AppState, Cycle } from "@/lib/types";
 import { plural, uid } from "@/lib/units";
 import { pageSummary } from "@/lib/summary";
@@ -139,10 +141,54 @@ export function LogTab({
   const [screen, setScreen] = useState<Screen | null>(null);
   const [view, setView] = useView();
   const timer = useWorkoutTimer();
+  const [draftTimer, setDraftTimer] = useState<Timer | null>(null);
+  const [draftNow, setDraftNow] = useState(() => Date.now());
+  const handoffRef = useRef<Timer | null>(null);
   const dataRef = useRef(data);
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
+  const draftRunning = !!draftTimer?.since;
+  useEffect(() => {
+    if (!draftRunning) return;
+    const id = setInterval(() => setDraftNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [draftRunning]);
+  useEffect(() => {
+    const pending = handoffRef.current;
+    if (!pending || !data.cycles.some((c) => c.id === pending.cycleId)) return;
+    handoffRef.current = null;
+    // Wait for WorkoutTimerProvider's dataRef effect so syncLive sees the new cycle.
+    queueMicrotask(() => {
+      timer.start(pending.cycleId, pending.dayId, timerSecs(pending, Date.now()));
+    });
+  }, [data.cycles, timer]);
+
+  const localTimer: LocalTimer = {
+    timer: draftTimer,
+    now: draftNow,
+    start: (cycleId, dayId, secs) => {
+      const t0 = Date.now();
+      setDraftTimer({ cycleId, dayId, secs, since: t0 });
+      setDraftNow(t0);
+    },
+    toggle: () => {
+      setDraftTimer((cur) => (cur ? toggled(cur, Date.now()) : cur));
+      setDraftNow(Date.now());
+    },
+    setPaused: (cycleId, dayId, secs) => {
+      setDraftTimer(secs <= 0 ? null : { cycleId, dayId, secs, since: null });
+      setDraftNow(Date.now());
+    },
+    clear: () => {
+      setDraftTimer(null);
+      setDraftNow(Date.now());
+    },
+  };
+
+  const hasUnsaved = (draft: CycleDraft) =>
+    cycleDirty(data, draft) ||
+    (!!draft.pending && !!draftTimer && (!!draftTimer.since || draftTimer.secs > 0));
 
   const list = logList(data.cycles.filter((c) => !!c.archived === archived));
   const activeCount = live(data.cycles).length;
@@ -174,10 +220,11 @@ export function LogTab({
           return;
         }
         if (
-          cycleDirty(data, screen.draft) &&
+          hasUnsaved(screen.draft) &&
           !(await ask({ title: "Discard unsaved changes?", confirm: "Discard" }))
         )
           return;
+        setDraftTimer(null);
       }
       if (request.edit) openEditor(request.id, request.dayId);
       else setScreen({ mode: "view", id: request.id });
@@ -187,12 +234,10 @@ export function LogTab({
   }, [request]);
 
   const create = () => {
-    const id = uid();
-    const made = newCycle(data, id);
-    if (!made) return;
-    change((s) => newCycle(s, id)?.state ?? s);
-    setReveal(id);
-    openEditor(id, undefined, made.state);
+    const draft = newCycleDraft(data, uid());
+    if (!draft) return;
+    setDraftTimer(null);
+    setScreen({ mode: "edit", draft });
   };
 
   const duplicate = (id: string) => {
@@ -227,17 +272,24 @@ export function LogTab({
       toast.error("A set can't be worked out: fix the field with the red ring (e.g. 16+2 or 3x5).");
       return;
     }
-    const c = cycById(data, draft.id);
+    const c = draft.pending ?? cycById(data, draft.id);
     if (!c) return;
+    const activeClock = draft.pending ? draftTimer : timer.timer;
     const durs: Record<string, number> = {};
     let pausedTimerSaved = false;
     for (const dayId of daysToSave(draft)) {
-      durs[dayId] = timerSecs(dayClock(c, dayId, draft.days[dayId], timer.timer));
-      if (isTimerDay(timer.timer, c.id, dayId) && !timer.timer?.since) pausedTimerSaved = true;
+      durs[dayId] = timerSecs(dayClock(c, dayId, draft.days[dayId], activeClock));
+      if (!draft.pending && isTimerDay(timer.timer, c.id, dayId) && !timer.timer?.since)
+        pausedTimerSaved = true;
     }
     change((s) => saveCycle(s, draft, durs));
-    // A paused timer's time is now on its session; a running one keeps ticking.
-    if (pausedTimerSaved) timer.clear();
+    if (draft.pending) {
+      if (draftTimer?.since) handoffRef.current = draftTimer;
+      setDraftTimer(null);
+    } else if (pausedTimerSaved) {
+      // A paused timer's time is now on its session; a running one keeps ticking.
+      timer.clear();
+    }
     setReveal(draft.id);
     setScreen({ mode: "view", id: draft.id });
   };
@@ -245,15 +297,18 @@ export function LogTab({
   const cancelEdit = async () => {
     if (screen?.mode !== "edit") return;
     if (
-      cycleDirty(data, screen.draft) &&
+      hasUnsaved(screen.draft) &&
       !(await ask({ title: "Discard unsaved changes?", confirm: "Discard" }))
     )
       return;
-    setScreen({ mode: "view", id: screen.draft.id });
+    setDraftTimer(null);
+    if (screen.draft.pending) closeTo(null);
+    else setScreen({ mode: "view", id: screen.draft.id });
   };
 
   const viewed = screen?.mode === "view" ? cycById(data, screen.id) : null;
-  const edited = screen?.mode === "edit" ? cycById(data, screen.draft.id) : null;
+  const edited =
+    screen?.mode === "edit" ? (screen.draft.pending ?? cycById(data, screen.draft.id)) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -443,7 +498,11 @@ export function LogTab({
       {screen?.mode === "edit" && edited && (
         <RecordPage
           key={`edit-${edited.id}`}
-          crumb={`Log / ${tplById(data, edited.templateId ?? "")?.name ?? "deleted plan"}`}
+          crumb={
+            screen.draft.pending
+              ? "Log / New"
+              : `Log / ${tplById(data, edited.templateId ?? "")?.name ?? "deleted plan"}`
+          }
           title={
             <TitleField
               label="Cycle name"
@@ -469,6 +528,7 @@ export function LogTab({
             data={data}
             c={edited}
             draft={screen.draft}
+            {...(screen.draft.pending ? { localTimer } : {})}
             update={(alter) =>
               setScreen((cur) =>
                 cur?.mode === "edit" ? { mode: "edit", draft: alter(cur.draft) } : cur,
@@ -489,11 +549,24 @@ export function LogTab({
             }}
             onMoveDay={(to) => {
               const at = edited.days.findIndex((d) => d.id === screen.draft.dayId);
-              change((s) => moveCycleDay(s, edited.id, at, to));
+              if (screen.draft.pending)
+                setScreen((cur) =>
+                  cur?.mode === "edit"
+                    ? { mode: "edit", draft: movePendingDay(cur.draft, at, to) }
+                    : cur,
+                );
+              else change((s) => moveCycleDay(s, edited.id, at, to));
             }}
             onMoveItem={(from, to) => {
               const dayId = screen.draft.dayId;
-              if (dayId) change((s) => moveCycleItem(s, edited.id, dayId, from, to));
+              if (!dayId) return;
+              if (screen.draft.pending)
+                setScreen((cur) =>
+                  cur?.mode === "edit"
+                    ? { mode: "edit", draft: movePendingItem(cur.draft, dayId, from, to) }
+                    : cur,
+                );
+              else change((s) => moveCycleItem(s, edited.id, dayId, from, to));
             }}
             onDeleteSession={async (date, dayId) => {
               const agreed = await ask({

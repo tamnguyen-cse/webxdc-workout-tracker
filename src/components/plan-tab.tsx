@@ -26,7 +26,7 @@ import {
   deletePlan,
   deleteVersion,
   duplicatePlan,
-  newPlan,
+  newPlanDraft,
   nextVersion,
   openPlanDraft,
   planDirty,
@@ -127,12 +127,14 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
   };
 
   const create = () => {
-    const ids = { plan: uid(), day: uid() };
-    const made = newPlan(data, undefined, ids);
-    change((s) => newPlan(s, undefined, ids).state);
-    setReveal(made.id);
-    const t = tplById(made.state, made.id);
-    if (t) openEditor(t, undefined, false, false);
+    const draft = newPlanDraft({ plan: uid(), day: uid() });
+    setScreen({
+      mode: "edit",
+      draft,
+      dayId: draft.days[0]?.id ?? null,
+      quick: null,
+      fromView: false,
+    });
   };
 
   const duplicate = (id: string, ver: number) => {
@@ -415,9 +417,11 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
         <RecordPage
           key={`edit-${screen.draft.id}`}
           crumb={
-            screen.draft.isNew
-              ? `Plan / New version from v${screen.draft.viewV}`
-              : `Plan / Edit v${screen.draft.viewV}`
+            screen.draft.fresh
+              ? "Plan / New"
+              : screen.draft.isNew
+                ? `Plan / New version from v${screen.draft.viewV}`
+                : `Plan / Edit v${screen.draft.viewV}`
           }
           title={
             <TitleField
@@ -451,9 +455,11 @@ export function PlanTab({ data, change }: { data: AppState; change: Change }) {
             onQuick={(quick) => editScreen((cur) => setQuick(cur, quick))}
             onQuickCreate={quickAdd}
             saveNote={
-              screen.draft.isNew
-                ? `Save adds these days as a new version, starting from v${screen.draft.viewV}.`
-                : `Save writes your changes to v${screen.draft.viewV}.`
+              screen.draft.fresh
+                ? "Save creates this plan."
+                : screen.draft.isNew
+                  ? `Save adds these days as a new version, starting from v${screen.draft.viewV}.`
+                  : `Save writes your changes to v${screen.draft.viewV}.`
             }
           />
         </RecordPage>

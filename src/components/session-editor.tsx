@@ -31,6 +31,7 @@ import {
   parseDur,
   timerSecs,
   type Clock,
+  type Timer,
 } from "@/lib/timer";
 import type { AppState, Cycle, Entry } from "@/lib/types";
 import { CloseIcon, GlassButton } from "@/ui";
@@ -53,25 +54,38 @@ export function dayClock(
   return { secs: Number(daySession(c, dayId)?.dur) || 0, since: null };
 }
 
+/** Local stopwatch controls for an unsaved cycle draft (not persisted until Save). */
+export type LocalTimer = {
+  timer: Timer | null;
+  now: number;
+  start: (cycleId: string, dayId: string, secs: number) => void;
+  toggle: () => void;
+  setPaused: (cycleId: string, dayId: string, secs: number) => void;
+  clear: () => void;
+};
+
 /* The day's stopwatch: a time field (typed as m:ss, h:mm:ss or minutes while paused), Start /
    Pause and reset. Only one timer runs in the app; starting another day asks first. */
 function TimerRow({
   c,
   dayId,
   day,
+  localTimer,
   onDay,
 }: {
   c: Cycle;
   dayId: string;
   day: DayDraft;
+  localTimer?: LocalTimer;
   /** Changes the day's draft from its latest value. */
   onDay: (change: (d: DayDraft) => DayDraft) => void;
 }) {
-  const t = useWorkoutTimer();
-  const mine = isTimerDay(t.timer, c.id, dayId);
-  const clock = dayClock(c, dayId, day, t.timer);
+  const appTimer = useWorkoutTimer();
+  const ctrl = localTimer ?? appTimer;
+  const mine = isTimerDay(ctrl.timer, c.id, dayId);
+  const clock = dayClock(c, dayId, day, ctrl.timer);
   const run = !!clock.since;
-  const secs = timerSecs(clock, t.now);
+  const secs = timerSecs(clock, ctrl.now);
   const face = clockFace(secs);
   // What is being typed, else the clock's face.
   const [typing, setTyping] = useState<string | null>(null);
@@ -83,16 +97,16 @@ function TimerRow({
     const n = parseDur(text);
     if (Number.isNaN(n)) return;
     if (mine) {
-      t.setPaused(c.id, dayId, n);
+      ctrl.setPaused(c.id, dayId, n);
       if (n <= 0) onDay((d) => ({ ...d, dur: 0, dirty: true }));
     } else onDay((d) => ({ ...d, dur: n, dirty: true }));
   };
 
   const go = async () => {
-    if (mine) return t.toggle();
+    if (mine) return ctrl.toggle();
     let from = clock.secs;
-    if (t.act) {
-      const where = `${t.act.c.name} · ${t.act.day.name} (${clockFace(timerSecs(t.act.timer, Date.now()))})`;
+    if (appTimer.act) {
+      const where = `${appTimer.act.c.name} · ${appTimer.act.day.name} (${clockFace(timerSecs(appTimer.act.timer, Date.now()))})`;
       const pick = await choose({
         title: "Move the running time here?",
         description: `The timer is on ${where}. Only one workout timer runs at a time.`,
@@ -102,14 +116,17 @@ function TimerRow({
         ],
       });
       if (!pick) return;
-      if (pick === "move") from = timerSecs(t.act.timer, Date.now());
+      if (pick === "move") from = timerSecs(appTimer.act.timer, Date.now());
+      if (localTimer) appTimer.clear();
     }
     onDay(({ dur: _typed, ...rest }) => rest);
-    t.start(c.id, dayId, from);
+    ctrl.start(c.id, dayId, from);
   };
 
   const other =
-    t.act && !mine ? `${t.act.c.id === c.id ? "" : `${t.act.c.name} · `}${t.act.day.name}` : "";
+    appTimer.act && !mine
+      ? `${appTimer.act.c.id === c.id ? "" : `${appTimer.act.c.name} · `}${appTimer.act.day.name}`
+      : "";
   return (
     <span className="flex flex-wrap items-center gap-2">
       <input
@@ -145,7 +162,7 @@ function TimerRow({
         disabled={!secs && !run}
         className={ICON_BTN}
         onClick={() => {
-          if (mine) t.clear();
+          if (mine) ctrl.clear();
           onDay((d) => ({ ...d, dur: 0, dirty: true }));
         }}
       >
@@ -483,6 +500,7 @@ type BodyProps = {
   data: AppState;
   c: Cycle;
   draft: CycleDraft;
+  localTimer?: LocalTimer;
   /** Changes the draft from its latest value, so quick edits never overwrite each other. */
   update: (change: (d: CycleDraft) => CycleDraft) => void;
   onPickDay: (dayId: string) => void;
@@ -497,6 +515,7 @@ export function SessionEditorBody({
   data,
   c,
   draft,
+  localTimer,
   update,
   onPickDay,
   onClear,
@@ -505,6 +524,7 @@ export function SessionEditorBody({
   onDeleteSession,
 }: BodyProps) {
   const { timer } = useWorkoutTimer();
+  const shownTimer = localTimer ? localTimer.timer : timer;
   const t = tplById(data, c.templateId ?? "");
   const day = c.days.find((d) => d.id === draft.dayId) ?? null;
   const ds = draft.dayId ? draft.days[draft.dayId] : undefined;
@@ -528,13 +548,21 @@ export function SessionEditorBody({
           />
         </Prop>
         <Prop label="Time">
-          {day && ds && <TimerRow c={c} dayId={day.id} day={ds} onDay={setDay} />}
+          {day && ds && (
+            <TimerRow c={c} dayId={day.id} day={ds} localTimer={localTimer} onDay={setDay} />
+          )}
         </Prop>
         <Prop label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Prop>
         <Prop label="Created">{c.created}</Prop>
       </Panel>
 
-      <DayChips c={c} dayId={dayId} timer={timer} onPickDay={onPickDay} onMoveDay={onMoveDay} />
+      <DayChips
+        c={c}
+        dayId={dayId}
+        timer={shownTimer}
+        onPickDay={onPickDay}
+        onMoveDay={onMoveDay}
+      />
 
       {day && ds && (
         // The note takes the panel's full width under the badge and Clear, not a narrow column.

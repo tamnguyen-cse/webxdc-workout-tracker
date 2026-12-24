@@ -14,7 +14,10 @@ import {
   logList,
   moveCycleDay,
   moveCycleItem,
+  movePendingDay,
+  movePendingItem,
   newCycle,
+  newCycleDraft,
   openCycleDraft,
   orderedEntries,
   pickDay,
@@ -68,6 +71,54 @@ describe("cycles", () => {
     const again = newCycle(made!.state, "c3", DAY);
     expect(logList(again!.state.cycles).map((c) => c.id)[0]).toBe("c3");
     expect(newCycle(upgrade({ templates: [], cycles: [] }), "x")).toBeNull();
+  });
+
+  it("keeps a new cycle draft out of state until Save, supporting reorders and carried weights", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${DAY}T12:00:00`));
+    onTestFinished(() => void vi.useRealTimers());
+
+    expect(newCycleDraft(upgrade({ templates: [], cycles: [] }), "x", DAY)).toBeNull();
+
+    const draft = newCycleDraft(state, "c2", DAY)!;
+    expect(state.cycles).toHaveLength(1);
+    expect(draft.pending).toMatchObject({
+      id: "c2",
+      n: 1,
+      name: "Cycle 1",
+      templateId: "t1",
+      templateV: 1,
+      created: DAY,
+    });
+    expect(draft.dayId).toBe("d1");
+    expect(draft.days["d1"].entries["p"].wt).toBe(5);
+    expect(cycleDirty(state, draft)).toBe(false);
+
+    // Out-of-bounds reorders leave dirty false; real reorders mark it dirty.
+    expect(movePendingDay(draft, 0, 5)).toBe(draft);
+    expect(movePendingItem(draft, "d1", 0, -1)).toBe(draft);
+    const reordered = movePendingItem(draft, "d1", 0, 2);
+    expect(reordered.pending?.days[0].items.map((i) => i.ex)).toEqual(["h", "r", "p"]);
+    expect(cycleDirty(state, reordered)).toBe(true);
+    expect(state.cycles).toHaveLength(1);
+
+    // Rename, type a set, save into a state that gained another cycle meanwhile.
+    const edited = editDay({ ...reordered, name: "Block B" }, (day) =>
+      typeSet(day, "p", 0, "10", false),
+    );
+    const later = newCycle(state, "c-other", DAY)!.state;
+    const saved = saveCycle(later, edited, { d1: 900 });
+    const created = saved.cycles.at(-1)!;
+    expect(created).toMatchObject({ id: "c2", n: 2, name: "Block B" });
+    expect(created.days[0].items.map((i) => i.ex)).toEqual(["h", "r", "p"]);
+    expect(created.sessions).toHaveLength(1);
+    expect(created.sessions[0]).toMatchObject({ date: DAY, dayId: "d1", dur: 900 });
+    expect(created.sessions[0].entries["p"].sets[0]).toBe(10);
+
+    // Editing a missing non-pending cycle still throws.
+    expect(() =>
+      saveCycle(state, { id: "missing", name: "Ghost", dayId: null, days: {} }, {}),
+    ).toThrow('No cycle with id "missing"');
   });
 
   it("duplicates a cycle's days without its sessions", () => {

@@ -37,6 +37,7 @@ import {
   itemKeys,
   moveItem,
   newPlan,
+  newPlanDraft,
   nextVersion,
   openPlanDraft,
   pickItem,
@@ -289,6 +290,39 @@ describe("plans", () => {
     expect(newPlan(first.state, DAY, { plan: "b", day: "e" }).state.defaultPlanId).toBe("a");
     const archived = archiveRecord(first.state, "tpl", "a");
     expect(newPlan(archived, DAY, { plan: "b", day: "e" }).state.defaultPlanId).toBe("b");
+  });
+
+  it("keeps a new plan draft out of state until Save, and marks it dirty only when changed", () => {
+    const empty = upgrade({ templates: [], cycles: [] });
+    const draft = newPlanDraft({ plan: "p1", day: "d1" });
+    expect(empty.templates).toEqual([]);
+    expect(planDirty(empty, draft)).toBe(false);
+    expect(planDirty(empty, { ...draft, name: "  New plan " })).toBe(false);
+    expect(planDirty(empty, { ...draft, name: "Strength" })).toBe(true);
+    expect(planDirty(empty, addDay(draft, "d2"))).toBe(true);
+    expect(planDirty(empty, removeDay(draft, "d1"))).toBe(true);
+    expect(planDirty(empty, addItem(draft, "d1", "p"))).toBe(true);
+
+    // Even untouched, saving creates the plan and makes it default when none is active.
+    const saved = savePlan(empty, draft, DAY);
+    expect(saved.savedV).toBe(1);
+    expect(saved.state.defaultPlanId).toBe("p1");
+    expect(saved.state.templates).toEqual([
+      {
+        id: "p1",
+        name: "New plan",
+        updated: DAY,
+        versions: [
+          { v: 1, updated: DAY, days: [{ id: "d1", name: "Day 1", color: "blue", items: [] }] },
+        ],
+      },
+    ]);
+
+    // Saving a blank name falls back to "New plan"; invalid rows are still refused.
+    const blank = savePlan(valid, { ...draft, name: "   " }, DAY);
+    expect(blank.state.templates.at(-1)?.name).toBe("New plan");
+    expect(blank.state.defaultPlanId).toBe("t1");
+    expect(() => savePlan(valid, addItem(draft, "d1", ""), DAY)).toThrow("has no exercise");
   });
 
   it("duplicates one version as a new plan, never the default", () => {
