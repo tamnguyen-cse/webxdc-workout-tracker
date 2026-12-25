@@ -85,17 +85,9 @@ export type Cycle = {
   archived?: string;
 };
 
-export type Colour =
-  | "gray"
-  | "brown"
-  | "orange"
-  | "yellow"
-  | "green"
-  | "cyan"
-  | "blue"
-  | "purple"
-  | "pink"
-  | "red";
+import type { Colour } from "@/ui/colours";
+
+export type { Colour };
 
 export type Level = { id: number; name: string; color: Colour };
 

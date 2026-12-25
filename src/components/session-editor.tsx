@@ -1,10 +1,16 @@
 import { useState } from "react";
 
-import { choose } from "@/components/ask-dialog";
-import { SWATCH } from "@/components/colours";
-import { CheckIcon, DownIcon, PlayIcon, PauseIcon, ResetIcon, UpIcon } from "@/components/icons";
-import { DurTag, LevelPill, LoadIcon, Pill, TimerMark, VideoLink } from "@/components/pills";
-import { BlockHeading, Panel, Prop } from "@/components/record-page";
+import { DownIcon, PauseIcon, PlayIcon, ResetIcon, UpIcon } from "@/components/icons";
+import {
+  DurTag,
+  LevelPill,
+  LoadIcon,
+  Panel,
+  Pill,
+  SWATCH,
+  TimerMark,
+  VideoLink,
+} from "@/components/pills";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
   addSet,
@@ -34,13 +40,20 @@ import {
   type Timer,
 } from "@/lib/timer";
 import type { AppState, Cycle, Entry } from "@/lib/types";
-import { CloseIcon, GlassButton } from "@/ui";
-
-const FIELD =
-  "h-10 min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 dark:bg-neutral-800";
+import {
+  BlockTitle,
+  Checkbox,
+  CloseIcon,
+  FIELD,
+  FieldError,
+  GlassButton,
+  Row,
+  Rows,
+  choose,
+} from "@/ui";
 
 const ICON_BTN =
-  "grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
+  "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
 
 /** The clock of a day: the running timer when it is this day's, else a typed time, else the saved one. */
 export function dayClock(
@@ -87,7 +100,6 @@ function TimerRow({
   const run = !!clock.since;
   const secs = timerSecs(clock, ctrl.now);
   const face = clockFace(secs);
-  // What is being typed, else the clock's face.
   const [typing, setTyping] = useState<string | null>(null);
   const text = typing ?? face;
 
@@ -109,10 +121,10 @@ function TimerRow({
       const where = `${appTimer.act.c.name} · ${appTimer.act.day.name} (${clockFace(timerSecs(appTimer.act.timer, Date.now()))})`;
       const pick = await choose({
         title: "Move the running time here?",
-        description: `The timer is on ${where}. Only one workout timer runs at a time.`,
+        message: `The timer is on ${where}. Only one workout timer runs at a time.`,
         answers: [
           { value: "fresh", label: `Start at ${clockFace(from)}` },
-          { value: "move", label: "Move Time Here", main: true },
+          { value: "move", label: "Move time here", main: true },
         ],
       });
       if (!pick) return;
@@ -128,7 +140,7 @@ function TimerRow({
       ? `${appTimer.act.c.id === c.id ? "" : `${appTimer.act.c.name} · `}${appTimer.act.day.name}`
       : "";
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center justify-end gap-2">
       <input
         aria-label="Workout time"
         inputMode="tel"
@@ -140,14 +152,14 @@ function TimerRow({
         onChange={(e) => setTyping(e.target.value)}
         onBlur={() => typing !== null && typed()}
         onKeyDown={(e) => commitsTypedTime(e.key, run, typing) && typed()}
-        className={`${FIELD} w-28 tabular-nums`}
+        className={`w-24 text-right tabular-nums ${FIELD}`}
       />
       <GlassButton
         material="tinted"
         className={
           run
             ? "bg-white text-neutral-900 dark:bg-neutral-700 dark:text-white"
-            : "bg-blue-600 text-white"
+            : "bg-[#0088ff] text-white"
         }
         icon={run ? <PauseIcon /> : <PlayIcon />}
         iconPosition="start"
@@ -213,7 +225,7 @@ function SetField({
         }
         onType(el.value);
       }}
-      className={`${FIELD} w-[4.5rem] text-center tabular-nums`}
+      className={`w-[4.5rem] text-center tabular-nums ${FIELD}`}
     />
   );
 }
@@ -224,7 +236,7 @@ function SetField({
 function DateField({ value, onChange }: { value: string; onChange: (date: string) => void }) {
   return (
     <span
-      className={`${FIELD} relative inline-flex w-40 items-center tabular-nums focus-within:ring-2 focus-within:ring-blue-500`}
+      className={`relative inline-flex w-40 items-center tabular-nums focus-within:outline-2 focus-within:outline-solid focus-within:outline-[#3291FF] ${FIELD}`}
     >
       {value || <span className="text-neutral-400">Pick a date</span>}
       <input
@@ -242,29 +254,6 @@ function DateField({ value, onChange }: { value: string; onChange: (date: string
         className="absolute inset-0 size-full cursor-pointer opacity-0"
       />
     </span>
-  );
-}
-
-/* The skip box: a native checkbox drawn like the app's fields, a tick on blue when set. */
-function SkipBox({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="ml-auto flex h-10 cursor-pointer items-center gap-2 text-neutral-500">
-      <span className="relative grid size-6 place-items-center">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          className="peer size-6 cursor-pointer appearance-none rounded-lg bg-neutral-100 outline-none checked:bg-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-neutral-800"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 hidden place-items-center text-white peer-checked:grid [&_svg]:size-4"
-        >
-          <CheckIcon />
-        </span>
-      </span>
-      skip
-    </label>
   );
 }
 
@@ -292,7 +281,7 @@ function DayChips({ c, dayId, timer, onPickDay, onMoveDay }: ChipsProps) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => onPickDay(d.id)}
-                className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
+                className={`flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
                   on
                     ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                     : "bg-white dark:bg-neutral-900"
@@ -393,20 +382,25 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
         <label className="flex items-center gap-2 text-neutral-500">
           {x?.bw ? "bodyweight +" : "weight"}
           <input
-            type="number"
-            min={0}
-            step={0.5}
+            type="text"
             inputMode="decimal"
             aria-label={`${x?.bw ? "Added weight" : "Weight"} (kg)`}
             placeholder="0"
             defaultValue={en.wt ? String(en.wt) : ""}
             key={`wt-${ds.version}`}
             onChange={(e) => editDay((d) => setWeight(d, slot, e.target.value))}
-            className={`${FIELD} w-20`}
+            className={`w-20 text-right tabular-nums ${FIELD}`}
           />
           kg
         </label>
-        <SkipBox checked={!!en.skip} onChange={(on) => editDay((d) => setSkip(d, slot, on))} />
+        <div className="ml-auto">
+          <Checkbox
+            size="sm"
+            label="Skip"
+            checked={!!en.skip}
+            onChange={(on) => editDay((d) => setSkip(d, slot, on))}
+          />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {en.sets.map((_v, i) => (
@@ -446,7 +440,7 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
         defaultValue={en.note ?? ""}
         key={`note-${ds.version}`}
         onChange={(e) => editDay((d) => setNote(d, slot, e.target.value))}
-        className={`${FIELD} w-full`}
+        className={`w-full ${FIELD}`}
       />
     </Panel>
   );
@@ -464,7 +458,7 @@ function SessionLog({
 }) {
   return (
     <>
-      <BlockHeading>Sessions in this cycle</BlockHeading>
+      <BlockTitle>Sessions in this cycle</BlockTitle>
       <Panel className="!py-1">
         {orderedSessions(c).map((s) => (
           <div
@@ -501,6 +495,7 @@ type BodyProps = {
   c: Cycle;
   draft: CycleDraft;
   localTimer?: LocalTimer;
+  error?: string;
   /** Changes the draft from its latest value, so quick edits never overwrite each other. */
   update: (change: (d: CycleDraft) => CycleDraft) => void;
   onPickDay: (dayId: string) => void;
@@ -516,6 +511,7 @@ export function SessionEditorBody({
   c,
   draft,
   localTimer,
+  error,
   update,
   onPickDay,
   onClear,
@@ -540,21 +536,22 @@ export function SessionEditorBody({
 
   return (
     <div className="flex flex-col gap-3">
-      <Panel>
-        <Prop label="Date">
+      {error && <FieldError>{error}</FieldError>}
+      <Rows>
+        <Row label="Date">
           <DateField
             value={ds?.date ?? ""}
             onChange={(date) => editDay((d) => ({ ...d, date: date || d.date }))}
           />
-        </Prop>
-        <Prop label="Time">
+        </Row>
+        <Row label="Time">
           {day && ds && (
             <TimerRow c={c} dayId={day.id} day={ds} localTimer={localTimer} onDay={setDay} />
           )}
-        </Prop>
-        <Prop label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Prop>
-        <Prop label="Created">{c.created}</Prop>
-      </Panel>
+        </Row>
+        <Row label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Row>
+        <Row label="Created">{c.created}</Row>
+      </Rows>
 
       <DayChips
         c={c}
@@ -565,7 +562,6 @@ export function SessionEditorBody({
       />
 
       {day && ds && (
-        // The note takes the panel's full width under the badge and Clear, not a narrow column.
         <Panel className="flex flex-col gap-2 !py-3">
           <div className="flex items-center justify-between gap-2">
             <Pill color={existing ? "blue" : "green"}>

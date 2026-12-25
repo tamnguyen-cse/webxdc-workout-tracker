@@ -5,22 +5,9 @@
  * a level never shifts the ids of higher ones; it moves the exercises that use it to another.
  */
 import type { AppState, Colour, Level } from "@/lib/types";
+import { COLOURS, colourOf } from "@/ui/colours";
 
-export const COLOURS: readonly Colour[] = [
-  "gray",
-  "brown",
-  "orange",
-  "yellow",
-  "green",
-  "cyan",
-  "blue",
-  "purple",
-  "pink",
-  "red",
-];
-
-export const colourOf = (c: unknown): Colour =>
-  COLOURS.includes(c as Colour) ? (c as Colour) : "gray";
+export { COLOURS, colourOf };
 
 /**
  * v1 was: 0 mobility/prehab · 1 activation · 2 main lift · 3 core · 4 cardio, remapped by

@@ -1,44 +1,39 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AnalyticsTab, type StatFilter } from "@/components/analytics-tab";
-import { AskDialog } from "@/components/ask-dialog";
-import { PILL } from "@/components/colours";
 import { LogIcon, PersonalIcon, PlanIcon, StatsIcon, WorkoutIcon } from "@/components/icons";
-import { PAGE } from "@/components/pages";
 import { InfoSheets, type Sheet } from "@/components/info-sheets";
 import { LogTab } from "@/components/log-tab";
 import { NavContext, VisibleContext, type CycleRequest, type Nav } from "@/components/nav";
+import { PAGE } from "@/components/pages";
 import { PersonalTab } from "@/components/personal-tab";
 import { PlanTab } from "@/components/plan-tab";
 import { SettingsView } from "@/components/settings-view";
-import { WorkoutTab } from "@/components/workout-tab";
 import { useKeyboardReset } from "@/components/use-keyboard-reset";
-import { useShortcuts } from "@/components/use-shortcuts";
-import { useTabSwipe } from "@/components/use-tab-swipe";
+import { WorkoutTab } from "@/components/workout-tab";
 import { TimerPill, WorkoutTimerProvider, useWorkoutTimer } from "@/components/workout-timer";
 import { defaultStatFilter } from "@/lib/analytics";
-import { lockedAt, onPageLock } from "@/lib/page-lock";
 import { pageSummary, type Page } from "@/lib/summary";
 import { useAppData } from "@/lib/use-app-data";
 import {
   AFTER_DIALOG_MS,
+  AskHost,
   BackIcon,
   GearIcon,
   GlassButton,
   GlassTabBar,
   GlassToaster,
+  PILL,
   TINTED,
   TitleBar,
+  isTyping,
+  overTab,
   useBackScreen,
   useGlassBar,
+  usePageOpen,
+  useTabKeys,
+  useTabScroll,
+  useTabSwipe,
   useWarmToasts,
 } from "@/ui";
 
@@ -72,7 +67,7 @@ function TopBar({
   const gear = (
     <GlassButton
       aria-label="Settings"
-      title="Settings"
+      title="Settings (,)"
       icon={<GearIcon />}
       material="tinted"
       className={`w-10 !px-0 ${TINTED}`}
@@ -135,36 +130,6 @@ function PageHeading({
   );
 }
 
-/** Whether a record page is over the tab now (it holds the page lock). */
-function usePageOpen(): boolean {
-  return useSyncExternalStore(onPageLock, () => lockedAt(document.documentElement) !== null);
-}
-
-/**
- * Each page keeps its own window scroll position, since one window scroll serves every view.
- * Call `leave()` before any switch; the page switched to is then scrolled back to where it was
- * left before it paints, inside a swipe's `flushSync` too. `savedOf` tells a swipe where to
- * show a neighbour.
- */
-function usePageScroll(page: Page) {
-  const shown = useRef(page);
-  const saved = useRef<Partial<Record<Page, number>>>({});
-  useLayoutEffect(() => {
-    if (shown.current === page) return;
-    shown.current = page;
-    scrollTo(0, saved.current[page] ?? 0);
-  }, [page]);
-  const leave = useCallback(() => {
-    saved.current[shown.current] = scrollY;
-  }, []);
-  const savedOf = useCallback((p: Page) => saved.current[p] ?? 0, []);
-  return { leave, savedOf };
-}
-
-/* The dock is the kit's tab bar: an icon over a word for each tab, and a selection that lifts
-   into a lens under a finger and can be dragged along the bar. Its glass reaches past the bar,
-   so `overflow-x-clip` cuts it at the screen's edge. Settings chooses no tab (`null`), so a tap
-   on any of them leaves it. */
 function TabDock({ value, onPick }: { value: Tab | null; onPick: (tab: Tab) => void }) {
   return (
     <nav
@@ -193,10 +158,6 @@ type ViewsProps = Omit<ReturnType<typeof useAppData>, "error"> & {
   onSettingsBack: (() => void) | undefined;
 };
 
-/* Every view stays mounted and the others are hidden: mounting a view on each switch builds
-   its glass again while the tab lens is still travelling. Each section carries its own
-   heading, so a swipe shows a neighbouring tab whole beside the page (`swipe-stage.ts`), and
-   `main` is positioned for it. */
 function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps) {
   return (
     <main className="relative">
@@ -217,7 +178,7 @@ function Views({ data, change, replace, tab, cycleRequest, ...rest }: ViewsProps
           </VisibleContext.Provider>
         </section>
       ))}
-      <section hidden={tab !== null}>
+      <section aria-label="Settings" hidden={tab !== null}>
         <PageHeading
           page="settings"
           summary={pageSummary(data, "settings")}
@@ -244,16 +205,11 @@ export function App() {
   );
 }
 
-/**
- * The page on screen: a tab, or Settings over it. Every switch goes through `go`, so dock taps,
- * tab keys, swipes and jumps from another tab all keep each page's scroll. A tap switches at
- * once, without the swipe's slide.
- */
 function usePages() {
   const [tab, setTab] = useState<Tab>("log");
   const [settings, setSettings] = useState(false);
   const page: Page = settings ? "settings" : tab;
-  const { leave, savedOf } = usePageScroll(page);
+  const { leave, savedOf } = useTabScroll<Page>(page);
   const go = useCallback(
     (next: Page) => {
       leave();
@@ -307,25 +263,40 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
     tabScroll,
   );
 
-  useShortcuts({
+  useTabKeys({
     tabs: TABS.length,
     onTab: toTab,
     onSettings: () => go("settings"),
     onHelp: () => setSheet("help"),
-    onContinue: () => {
-      if (!timer.act?.timer.since) return false;
-      nav.jumpToTimer();
-      return true;
-    },
   });
+
+  // C jumps straight to the running timer's session while no field or overlay holds keys.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      )
+        return;
+      if ((event.key !== "c" && event.key !== "C") || !timer.act?.timer.since) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (isTyping(target) || overTab()) return;
+      event.preventDefault();
+      nav.jumpToTimer();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [timer.act, nav]);
 
   return (
     <NavContext.Provider value={nav}>
       {/* Clipped sideways: a swipe's neighbours sit beside the page, and any width past the
           screen made the phone widen the layout, which dropped the fixed dock off screen. */}
       <div
-        className={`mx-auto min-h-dvh max-w-3xl overflow-x-clip px-4 pb-[calc(112px+env(safe-area-inset-bottom))] ${
-          // Under Snaptic's bar the page starts below the bar's row, under its soft fade.
+        className={`mx-auto min-h-dvh max-w-2xl overflow-x-clip px-4 pb-[calc(112px+env(safe-area-inset-bottom))] ${
           glassBar ? "pt-[calc(env(safe-area-inset-top)+20px)]" : "pt-[env(safe-area-inset-top)]"
         }`}
       >
@@ -356,15 +327,24 @@ function Shell({ data, error, change, replace }: ReturnType<typeof useAppData>) 
             statFilter={statFilter}
             onStatFilter={setStatFilter}
             openSheet={setSheet}
-            // Under Snaptic's bar its own Back leaves Settings; the page draws none.
             onSettingsBack={glassBar ? undefined : closeSettings}
           />
         </div>
 
         <TabDock value={settings ? null : tab} onPick={go} />
 
+        {/* While a full-screen page is open, the running timer floats at the bottom where there
+            is no dock. */}
+        {pageOpen && timer.act && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
+            <div className="pointer-events-auto">
+              <TimerPill onJump={nav.jumpToTimer} />
+            </div>
+          </div>
+        )}
+
         <InfoSheets sheet={sheet} onClose={() => setSheet(null)} data={data} />
-        <AskDialog />
+        <AskHost />
         <GlassToaster />
       </div>
     </NavContext.Provider>

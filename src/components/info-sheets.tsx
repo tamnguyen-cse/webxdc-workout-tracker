@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ABOUT, APP_UPDATED, APP_VERSION, CHANGES, HELP } from "@/lib/about";
 import { SHORTCUTS } from "@/lib/shortcuts";
@@ -7,18 +7,7 @@ import { STORAGE_KEY } from "@/lib/store";
 import { fmtSize, storageUse } from "@/lib/storage-use";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
-import {
-  GlassDialog,
-  GlassDialogClose,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogFooter,
-  GlassDialogTitle,
-  PANE_GLASS,
-  PANE_PLACE,
-  useBackScreen,
-  webxdc,
-} from "@/ui";
+import { InfoDialog, webxdc } from "@/ui";
 
 export type Sheet = "about" | "help" | null;
 
@@ -127,8 +116,7 @@ function HelpBody() {
   );
 }
 
-/* About and Help: read-only panes over Settings, kept clear of Snaptic's bar (PANE_PLACE).
-   The pane never scrolls; its body does. */
+/* About and Help: read-only panes over Settings, using InfoDialog. */
 export function InfoSheets({
   sheet,
   onClose,
@@ -138,20 +126,22 @@ export function InfoSheets({
   onClose: () => void;
   data: AppState;
 }) {
-  useBackScreen(sheet !== null, onClose);
+  const [last, setLast] = useState<Exclude<Sheet, null>>("about");
+  if (sheet && sheet !== last) setLast(sheet);
+  const shown = sheet ?? last;
   return (
-    <GlassDialog open={sheet !== null} onOpenChange={(open) => !open && onClose()}>
-      <GlassDialogContent {...PANE_GLASS} className={PANE_PLACE}>
-        <GlassDialogTitle>{sheet === "help" ? "Help" : "Workout Tracker"}</GlassDialogTitle>
-        {sheet === "about" && <GlassDialogDescription>{ABOUT.summary}</GlassDialogDescription>}
-        <div className="min-h-0 overflow-y-auto">
-          {sheet === "about" && <AboutBody data={data} />}
-          {sheet === "help" && <HelpBody />}
-        </div>
-        <GlassDialogFooter>
-          <GlassDialogClose variant="solid">Done</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
+    <InfoDialog
+      open={sheet !== null}
+      title={shown === "help" ? "Help" : "Workout Tracker"}
+      onClose={onClose}
+    >
+      {shown === "about" && (
+        <>
+          <p className="text-sm opacity-75">{ABOUT.summary}</p>
+          <AboutBody data={data} />
+        </>
+      )}
+      {shown === "help" && <HelpBody />}
+    </InfoDialog>
   );
 }

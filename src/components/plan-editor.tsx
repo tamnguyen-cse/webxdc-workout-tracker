@@ -1,9 +1,8 @@
-import { ChoicePopover } from "@/components/choice-popover";
-import { PILL, SWATCH } from "@/components/colours";
+import { useState } from "react";
+
 import { DownIcon, UpIcon } from "@/components/icons";
-import { BwPill, LevelPill } from "@/components/pills";
-import { Panel } from "@/components/record-page";
-import { COLOURS, colourOf } from "@/lib/levels";
+import { BwPill, LevelPill, Panel, SWATCH } from "@/components/pills";
+import { colourOf } from "@/lib/levels";
 import { pickable } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
 import { libraryEx } from "@/lib/model";
@@ -23,14 +22,23 @@ import {
   type PlanDraft,
   type QuickDraft,
 } from "@/lib/plans";
-import type { AppState, Colour, DayItem } from "@/lib/types";
-import { CloseIcon, PlusIcon, GlassButton, GlassTabs } from "@/ui";
-
-const FIELD =
-  "h-10 w-full min-w-0 rounded-xl bg-neutral-100 px-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-red-500 dark:bg-neutral-800";
+import type { AppState, DayItem } from "@/lib/types";
+import {
+  CloseIcon,
+  ColourPicker,
+  FIELD,
+  FieldError,
+  FormDialog,
+  GlassButton,
+  GlassSelect,
+  GlassTabs,
+  InfoDialog,
+  Pill,
+  PlusIcon,
+} from "@/ui";
 
 const ICON_BTN =
-  "grid size-10 shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
+  "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
 
 type Props = {
   data: AppState;
@@ -46,6 +54,8 @@ type Props = {
   onQuickCreate: () => void;
   /** Save adds a new version, or overwrites this one. */
   saveNote: string;
+  /** Validation error from Save. */
+  error?: string;
 };
 
 function ItemCard({
@@ -77,52 +87,29 @@ function ItemCard({
     field: ItemField;
     label: string;
     value: string;
-    step: string;
-    mode: "numeric" | "decimal";
   }[] = [
-    {
-      field: "sets",
-      label: "Sets",
-      value: it.sets ? String(it.sets) : "",
-      step: "1",
-      mode: "numeric",
-    },
-    {
-      field: "reps",
-      label: time ? "Time (s)" : "Reps",
-      value: it.reps ? String(it.reps) : "",
-      step: "1",
-      mode: "numeric",
-    },
+    { field: "sets", label: "Sets", value: it.sets ? String(it.sets) : "" },
+    { field: "reps", label: time ? "Time (s)" : "Reps", value: it.reps ? String(it.reps) : "" },
     {
       field: "wt",
       label: bw ? "+ Weight (kg)" : "Weight (kg)",
       value: it.wt === undefined ? "" : String(it.wt),
-      step: "0.5",
-      mode: "decimal",
     },
   ];
   return (
     <Panel className="flex flex-col gap-3">
       <div className="flex items-center gap-1">
-        <select
-          aria-label="Exercise"
-          aria-invalid={gone}
-          value={active ? it.ex : ""}
-          onChange={(e) => onPick(e.target.value)}
-          className={`${FIELD} flex-1 font-medium`}
-        >
-          {!active && (
-            <option value="">
-              {choices.length ? "— pick an exercise —" : "— add exercises in the Workout tab —"}
-            </option>
-          )}
-          {choices.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-0 flex-1">
+          <GlassSelect
+            search="Search exercises…"
+            label={<span className="sr-only">Exercise</span>}
+            placeholder={choices.length ? "Pick an exercise" : "Add exercises in the Workout tab"}
+            className="w-full"
+            value={active ? it.ex : null}
+            onValueChange={(v) => v && onPick(v)}
+            options={choices.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        </div>
         <button
           type="button"
           aria-label="Move up"
@@ -152,10 +139,10 @@ function ItemCard({
         </button>
       </div>
       {gone && (
-        <p className="text-sm text-red-600 dark:text-red-400">
+        <FieldError>
           {x ? `“${x.name}” is archived.` : "This exercise is not in the library."} Pick another
           one, or remove this row.
-        </p>
+        </FieldError>
       )}
       {x && (
         <div className="flex flex-wrap gap-1.5">
@@ -168,13 +155,11 @@ function ItemCard({
           <label key={f.field} className="flex min-w-0 flex-col gap-1 text-xs text-neutral-500">
             {f.label}
             <input
-              type="number"
-              min={f.field === "wt" ? 0 : 1}
-              step={f.step}
-              inputMode={f.mode}
+              type="text"
+              inputMode="decimal"
               value={f.value}
               onChange={(e) => onField(f.field, e.target.value)}
-              className={FIELD}
+              className={`w-full text-right tabular-nums ${FIELD}`}
             />
           </label>
         ))}
@@ -186,62 +171,81 @@ function ItemCard({
           value={it.notes ?? ""}
           placeholder={x?.notes || "Notes…"}
           onChange={(e) => onField("notes", e.target.value)}
-          className={FIELD}
+          className={`w-full ${FIELD}`}
         />
       </label>
     </Panel>
   );
 }
 
-function QuickExercise({
+function QuickExerciseDialog({
   quick,
   onQuick,
   onCreate,
 }: {
-  quick: QuickDraft;
+  quick: QuickDraft | null;
   onQuick: (q: QuickDraft | null) => void;
   onCreate: () => void;
 }) {
+  const [nameError, setNameError] = useState("");
+  const dirty = !!(quick && (quick.name.trim() || quick.notes.trim() || quick.bw));
+
+  const save = () => {
+    if (!quick) return;
+    if (!quick.name.trim()) {
+      setNameError("Give the exercise a name first.");
+      return;
+    }
+    setNameError("");
+    onCreate();
+  };
+
   return (
-    <Panel className="flex flex-col gap-3">
-      <span className="font-semibold">New exercise</span>
+    <FormDialog
+      open={quick !== null}
+      title="New exercise"
+      dirty={dirty}
+      saveLabel="Create & add"
+      onClose={() => {
+        setNameError("");
+        onQuick(null);
+      }}
+      onSave={save}
+    >
       <label className="flex flex-col gap-1 text-xs text-neutral-500">
         Name
         <input
-          autoFocus
-          value={quick.name}
+          aria-invalid={nameError ? true : undefined}
+          value={quick?.name ?? ""}
           placeholder="e.g. Ring Face Pulls"
-          onChange={(e) => onQuick({ ...quick, name: e.target.value })}
-          onKeyDown={(e) => e.key === "Enter" && onCreate()}
-          className={FIELD}
+          onChange={(e) => {
+            if (nameError) setNameError("");
+            if (quick) onQuick({ ...quick, name: e.target.value });
+          }}
+          className={`w-full ${FIELD}`}
         />
       </label>
+      {nameError && <FieldError>{nameError}</FieldError>}
       <GlassTabs
         aria-label="Type"
-        value={quick.bw ? "bw" : "wt"}
-        onValueChange={(v) => onQuick({ ...quick, bw: v === "bw" })}
+        value={quick?.bw ? "bw" : "wt"}
+        onValueChange={(v) => quick && onQuick({ ...quick, bw: v === "bw" })}
         options={[
           { value: "bw", label: "Bodyweight" },
           { value: "wt", label: "Weights" },
         ]}
       />
       <label className="flex flex-col gap-1 text-xs text-neutral-500">
-        Note
+        Notes
         <textarea
-          rows={2}
-          value={quick.notes}
-          placeholder="Ring height, cues…"
-          onChange={(e) => onQuick({ ...quick, notes: e.target.value })}
-          className="w-full rounded-xl bg-neutral-100 p-3 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 dark:bg-neutral-800"
+          rows={3}
+          value={quick?.notes ?? ""}
+          placeholder="Add notes…"
+          onChange={(e) => quick && onQuick({ ...quick, notes: e.target.value })}
+          className="w-full rounded-xl bg-current/8 p-3 text-[16px] outline-none placeholder:text-current/50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[#3291FF]"
         />
       </label>
-      <div className="flex justify-end gap-2">
-        <GlassButton onClick={() => onQuick(null)}>Cancel</GlassButton>
-        <GlassButton material="tinted" className="bg-blue-600 text-white" onClick={onCreate}>
-          Create & Add
-        </GlassButton>
-      </div>
-    </Panel>
+    </FormDialog>
   );
 }
 
@@ -257,7 +261,9 @@ export function PlanEditorBody({
   onQuick,
   onQuickCreate,
   saveNote,
+  error,
 }: Props) {
+  const [colourOpen, setColourOpen] = useState(false);
   const at = Math.max(
     0,
     draft.days.findIndex((d) => d.id === dayId),
@@ -275,6 +281,7 @@ export function PlanEditorBody({
 
   return (
     <div className="flex flex-col gap-3">
+      {error && <FieldError>{error}</FieldError>}
       <p className="text-sm text-neutral-500">
         {saveNote} Back discards them. Days list exercises from the Workout library; set each one’s
         sets, target and weight (kg) here, and leave notes blank to use the Workout note.
@@ -292,7 +299,7 @@ export function PlanEditorBody({
                 onQuick(null);
                 onDay(d.id);
               }}
-              className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
+              className={`flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium whitespace-nowrap ${
                 on
                   ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
                   : "bg-white dark:bg-neutral-900"
@@ -310,7 +317,7 @@ export function PlanEditorBody({
             onQuick(null);
             onDraft(next, next.days[next.days.length - 1].id);
           }}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium whitespace-nowrap text-blue-600 dark:text-blue-400 [&_svg]:size-4"
+          className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium whitespace-nowrap text-blue-600 dark:text-blue-400 [&_svg]:size-4"
         >
           <PlusIcon /> Add day
         </button>
@@ -328,25 +335,16 @@ export function PlanEditorBody({
               placeholder="Day name"
               value={day.name}
               onChange={(e) => edit((d) => renameDay(d, day.id, e.target.value))}
-              className={`${FIELD} flex-1 bg-white font-semibold dark:bg-neutral-900`}
+              className={`min-w-0 flex-1 bg-white font-semibold dark:bg-neutral-900 ${FIELD}`}
             />
-            <ChoicePopover
-              title="Day colour"
-              value={colourOf(day.color)}
-              options={COLOURS.map((c) => ({
-                value: c,
-                // The colour marks the day, so each choice shows the day's own pill in it.
-                label: (
-                  <span
-                    aria-label={c}
-                    className={`truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${PILL[c]}`}
-                  >
-                    {dayLabel(day)}
-                  </span>
-                ),
-              }))}
-              onChange={(c) => edit((d) => colourDay(d, day.id, c as Colour))}
-            />
+            <button
+              type="button"
+              aria-label={`Day colour: ${colourOf(day.color)}. Change`}
+              onClick={() => setColourOpen(true)}
+              className="flex min-h-11 shrink-0 cursor-pointer items-center rounded-xl px-1 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[#3291FF]"
+            >
+              <Pill colour={colourOf(day.color)}>Color</Pill>
+            </button>
             <button
               type="button"
               aria-label="Move this day left"
@@ -406,28 +404,33 @@ export function PlanEditorBody({
             ));
           })()}
 
-          {quick ? (
-            <QuickExercise quick={quick} onQuick={onQuick} onCreate={onQuickCreate} />
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <GlassButton
-                icon={<PlusIcon />}
-                iconPosition="start"
-                onClick={() => edit((d) => addItem(d, day.id, firstEx))}
-              >
-                Add exercise
-              </GlassButton>
-              <GlassButton
-                icon={<PlusIcon />}
-                iconPosition="start"
-                onClick={() => onQuick({ name: "", bw: false, notes: "" })}
-              >
-                New exercise
-              </GlassButton>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <GlassButton
+              icon={<PlusIcon />}
+              iconPosition="start"
+              onClick={() => edit((d) => addItem(d, day.id, firstEx))}
+            >
+              Add exercise
+            </GlassButton>
+            <GlassButton
+              icon={<PlusIcon />}
+              iconPosition="start"
+              onClick={() => onQuick({ name: "", bw: false, notes: "" })}
+            >
+              New exercise
+            </GlassButton>
+          </div>
+
+          <InfoDialog open={colourOpen} title="Day colour" onClose={() => setColourOpen(false)}>
+            <ColourPicker
+              value={colourOf(day.color)}
+              onChange={(c) => edit((d) => colourDay(d, day.id, c))}
+            />
+          </InfoDialog>
         </>
       )}
+
+      <QuickExerciseDialog quick={quick} onQuick={onQuick} onCreate={onQuickCreate} />
     </div>
   );
 }

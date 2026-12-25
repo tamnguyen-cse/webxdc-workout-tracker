@@ -1,8 +1,8 @@
 import { HistoryCalendar } from "@/components/history-calendar";
 import { LineChart } from "@/components/line-chart";
 import { useNav } from "@/components/nav";
-import { BlockHeading, Panel } from "@/components/record-page";
-import { TabHero } from "@/components/tab-hero";
+import { PAGE } from "@/components/pages";
+import { Panel } from "@/components/pills";
 import {
   STAT_RANGES,
   cycleTimePoints,
@@ -25,7 +25,7 @@ import { pdNum } from "@/lib/personal";
 import type { AppState } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
 import { pageSummary } from "@/lib/summary";
-import { GlassSelect, GlassTabs } from "@/ui";
+import { BlockTitle, GlassSelect, GlassTabs, TabHero } from "@/ui";
 
 const RANGE_TABS = STAT_RANGES.map((r) => ({
   value: r.key,
@@ -63,7 +63,9 @@ export function AnalyticsTab({
   return (
     <div className="flex flex-col gap-3">
       <TabHero
-        page="stats"
+        tone="violet"
+        icon={PAGE.stats.icon}
+        title={PAGE.stats.title}
         summary={pageSummary(data, "stats")}
         kicker={`${rangeLabel(filter.range)} · ${plural(flat.length, "session")}`}
         stats={rangeFigureStats(figures)}
@@ -81,6 +83,7 @@ export function AnalyticsTab({
       </TabHero>
       {options.length > 0 && (
         <GlassSelect
+          search="Search exercises…"
           label={<span className="sr-only">Exercise</span>}
           className="w-full"
           value={ex}
@@ -143,7 +146,7 @@ export function AnalyticsTab({
         maxLabels={8}
       />
 
-      <BlockHeading>Session history</BlockHeading>
+      <BlockTitle>Session history</BlockTitle>
       <Panel>
         <HistoryCalendar days={sessionDays(data)} onOpen={(id) => nav.openCycle(id)} />
       </Panel>

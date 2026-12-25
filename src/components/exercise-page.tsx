@@ -1,9 +1,7 @@
 import { useState } from "react";
 
 import { DownIcon } from "@/components/icons";
-import { BwPill, LevelPill, Pill, VideoLink } from "@/components/pills";
-import { BlockHeading, Panel, Prop } from "@/components/record-page";
-import { SWATCH } from "@/components/colours";
+import { BwPill, LevelPill, Panel, Pill, SWATCH, VideoLink } from "@/components/pills";
 import {
   cycleGroups,
   compactLoadBadge,
@@ -15,7 +13,7 @@ import { isTime } from "@/lib/migrations";
 import { cyclesUsing, usedIn } from "@/lib/model";
 import type { AppState, Exercise } from "@/lib/types";
 import { fmtSecs, plural } from "@/lib/units";
-import { GlassButton, TINTED } from "@/ui";
+import { BlockTitle, GlassButton, Row, Rows, TINTED } from "@/ui";
 
 const CYCLES_PER_PAGE = 5;
 
@@ -87,7 +85,7 @@ function Logged({
   if (!hist.length)
     return (
       <>
-        <BlockHeading>Logged</BlockHeading>
+        <BlockTitle>Logged</BlockTitle>
         <p className="text-sm text-neutral-500">Not logged yet.</p>
       </>
     );
@@ -98,10 +96,10 @@ function Logged({
   const kpis = historySummary(hist, byTime);
   return (
     <>
-      <BlockHeading>
-        <span>
+      <div className="mt-2 flex items-center justify-between gap-2 px-1">
+        <h2 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
           Logged <span className="font-normal normal-case">{plural(hist.length, "session")}</span>
-        </span>
+        </h2>
         {/* Tinted: a clear button's rim mirrored the "Used in" text above it upside down. */}
         {onAnalytics && (
           <GlassButton
@@ -113,7 +111,7 @@ function Logged({
             View in Analytics ↗
           </GlassButton>
         )}
-      </BlockHeading>
+      </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {["Best", "Latest", "Sessions"].map((k, i) => (
           <Panel key={k} className="!p-3">
@@ -198,21 +196,21 @@ export function ExerciseBody({
   const cycles = cyclesUsing(data, x.id);
   return (
     <>
-      <Panel>
-        <Prop label="Level">
+      <Rows>
+        <Row label="Level">
           <LevelPill levels={data.settings.levels} level={x.level} />
-        </Prop>
-        <Prop label="Counted by">{isTime(x) ? "time (s)" : "reps"}</Prop>
-        <Prop label="Type">
+        </Row>
+        <Row label="Counted by">{isTime(x) ? "time (s)" : "reps"}</Row>
+        <Row label="Type">
           <BwPill bw={x.bw} />
-        </Prop>
-        <Prop label="Video">{x.video && <VideoLink url={x.video} />}</Prop>
-        <Prop label="Used in">{days.join(", ")}</Prop>
-        <Prop label="Cycles">{cycles ? plural(cycles, "cycle") : ""}</Prop>
-      </Panel>
+        </Row>
+        <Row label="Video">{x.video && <VideoLink url={x.video} />}</Row>
+        <Row label="Used in">{days.join(", ")}</Row>
+        <Row label="Cycles">{cycles ? plural(cycles, "cycle") : ""}</Row>
+      </Rows>
       {x.notes && (
         <>
-          <BlockHeading>Notes</BlockHeading>
+          <BlockTitle>Notes</BlockTitle>
           <p className="text-[15px] whitespace-pre-line">{x.notes}</p>
         </>
       )}

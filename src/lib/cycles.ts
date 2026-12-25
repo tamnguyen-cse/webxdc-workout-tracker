@@ -336,7 +336,7 @@ export function removeSet(day: DayDraft, slot: string): DayDraft {
 }
 
 export const setWeight = (day: DayDraft, slot: string, raw: string): DayDraft =>
-  withEntry(day, slot, (en) => ({ ...en, wt: Math.max(0, Number(raw) || 0) }));
+  withEntry(day, slot, (en) => ({ ...en, wt: Math.max(0, Number(raw.replace(",", ".")) || 0) }));
 
 export const setNote = (day: DayDraft, slot: string, note: string): DayDraft =>
   withEntry(day, slot, (en) => ({ ...en, note }));

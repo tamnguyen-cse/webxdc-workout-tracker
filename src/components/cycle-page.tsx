@@ -1,49 +1,73 @@
 import { DayHeading } from "@/components/plan-page";
-import { DurTag, LoadIcon, Pill } from "@/components/pills";
-import { Panel, Prop } from "@/components/record-page";
-import { orderedEntries, orderedSessions } from "@/lib/cycles";
+import { DurTag, LoadIcon, Panel, Pill } from "@/components/pills";
+import { daySession, orderedEntries, orderedSessions } from "@/lib/cycles";
 import { entryText } from "@/lib/history";
 import { entryEx, isTime } from "@/lib/migrations";
 import { durOf, exById, exName, itemLoad, tplById, volText } from "@/lib/model";
 import type { AppState, Cycle } from "@/lib/types";
 import { plural } from "@/lib/units";
+import { GlassButton, Row, Rows } from "@/ui";
 
 export const StatusPill = ({ c }: { c: Cycle }) =>
   c.done ? <Pill color="gray">Done {c.done}</Pill> : <Pill color="blue">In progress</Pill>;
 
 /** The read-only page of a cycle: its details, then every logged session by day. */
-export function CycleBody({ data, c }: { data: AppState; c: Cycle }) {
+export function CycleBody({
+  data,
+  c,
+  onMarkDone,
+}: {
+  data: AppState;
+  c: Cycle;
+  onMarkDone?: () => void;
+}) {
   const t = tplById(data, c.templateId ?? "");
   const ss = orderedSessions(c);
   const last = c.sessions
     .map((s) => s.date)
     .sort()
     .at(-1);
+  const allLogged =
+    !c.done && !c.archived && c.days.length > 0 && c.days.every((d) => !!daySession(c, d.id));
   return (
     <>
       {c.done && !c.archived && (
-        <p className="mb-3 rounded-2xl bg-white p-3 text-sm text-neutral-500 dark:bg-neutral-900">
+        <p className="rounded-2xl bg-white p-3 text-sm text-neutral-500 dark:bg-neutral-900">
           Done {c.done}. Read-only: reopen it to log sessions or edit it.
         </p>
       )}
-      <Panel>
-        <Prop label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Prop>
-        <Prop label="Created">{c.created}</Prop>
-        <Prop label="Status">
+      <Rows>
+        <Row label="Plan">{`${t ? t.name : "deleted plan"} v${c.templateV ?? "?"}`}</Row>
+        <Row label="Created">{c.created}</Row>
+        <Row label="Status">
           <StatusPill c={c} />
-        </Prop>
-        <Prop label="Days">{c.days.map((d) => d.name).join(", ")}</Prop>
-        <Prop label="Sessions">
+        </Row>
+        <Row label="Days">{c.days.map((d) => d.name).join(", ")}</Row>
+        <Row label="Sessions">
           {ss.length > 0 && (
             <>
               {`${plural(ss.length, "session")} · ${volText(data, ss)} total`}
               <DurTag text={durOf(ss)} />
             </>
           )}
-        </Prop>
-        <Prop label="Last session">{last}</Prop>
-      </Panel>
-      {!ss.length && <p className="mt-4 text-sm text-neutral-500">No sessions logged yet.</p>}
+        </Row>
+        <Row label="Last session">{last}</Row>
+      </Rows>
+      {allLogged && onMarkDone && (
+        <div className="flex flex-col gap-3 rounded-2xl bg-blue-500/10 p-4 dark:bg-blue-400/10">
+          <p className="text-sm text-neutral-700 dark:text-neutral-200">
+            All {plural(c.days.length, "day")} logged. Ready to mark this cycle done?
+          </p>
+          <GlassButton
+            material="tinted"
+            className="w-full bg-[#0088ff] text-white"
+            onClick={onMarkDone}
+          >
+            Mark done
+          </GlassButton>
+        </div>
+      )}
+      {!ss.length && <p className="text-sm text-neutral-500">No sessions logged yet.</p>}
       {ss.map((s) => {
         const day = c.days.find((d) => d.id === s.dayId);
         return (

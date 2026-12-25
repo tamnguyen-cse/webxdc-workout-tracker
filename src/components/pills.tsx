@@ -1,9 +1,34 @@
 import type { ReactNode } from "react";
 
-import { PILL } from "@/components/colours";
 import { BodyweightIcon, ClockIcon, WorkoutIcon } from "@/components/icons";
 import { levelOf } from "@/lib/levels";
 import type { Colour, Level } from "@/lib/types";
+import { PILL } from "@/ui";
+
+/** Solid colour dots for day chips and headings. */
+export const SWATCH: Record<Colour, string> = {
+  gray: "bg-neutral-400",
+  brown: "bg-amber-800",
+  orange: "bg-orange-500",
+  yellow: "bg-yellow-400",
+  lime: "bg-lime-500",
+  green: "bg-green-500",
+  cyan: "bg-cyan-500",
+  blue: "bg-blue-500",
+  indigo: "bg-indigo-500",
+  purple: "bg-purple-500",
+  pink: "bg-pink-500",
+  red: "bg-red-500",
+};
+
+/** A plain white card panel on a page. */
+export const Panel = ({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) => <div className={`rounded-2xl bg-white p-4 dark:bg-neutral-900 ${className}`}>{children}</div>;
 
 /** A soft tinted pill: a level, a status, a change. */
 export const Pill = ({

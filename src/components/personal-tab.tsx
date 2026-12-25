@@ -1,20 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
-import { ask } from "@/components/ask-dialog";
 import {
   BoltIcon,
-  CakeIcon,
   FlameIcon,
-  GenderIcon,
   ProteinIcon,
   RangeIcon,
-  RulerIcon,
   ScaleIcon,
   TargetIcon,
-  WorkoutIcon,
 } from "@/components/icons";
-import { BlockHeading, Panel, Prop, RecordPage } from "@/components/record-page";
-import { TabHero } from "@/components/tab-hero";
+import { VisibleContext } from "@/components/nav";
+import { PAGE } from "@/components/pages";
+import { Panel } from "@/components/pills";
+import { personalHero } from "@/lib/heroes";
 import {
   PD_FIELDS,
   outOfRange,
@@ -23,23 +20,24 @@ import {
   personalDraft,
   personalResults,
   savePersonal,
-  type NumericField,
   type PersonalDraft,
 } from "@/lib/personal";
-import { personalHero } from "@/lib/heroes";
 import { pageSummary } from "@/lib/summary";
 import type { AppState } from "@/lib/types";
-import { GlassButton, GlassTabs, GlassInput } from "@/ui";
+import {
+  AFTER_DIALOG_MS,
+  BlockTitle,
+  EditorPage,
+  FIELD,
+  GlassButton,
+  GlassTabs,
+  Row,
+  Rows,
+  TabHero,
+  toast,
+} from "@/ui";
 
 type Change = (next: (current: AppState) => AppState) => void;
-
-/* Line icons for the body data rows, as on every other tab; emoji drew in their own colours. */
-const FIELD_ICON: Record<NumericField, ReactNode> = {
-  height: <RulerIcon />,
-  weight: <ScaleIcon />,
-  age: <CakeIcon />,
-  freq: <WorkoutIcon />,
-};
 
 /* A calculator: its name and result, then how it is worked out. A result the band's card
    already shows is left out here (no children); the row still says how it is worked out. */
@@ -57,7 +55,6 @@ function Calc({
   return (
     <div className="border-b border-black/5 py-2.5 last:border-0 dark:border-white/10">
       <div className="flex items-baseline gap-3">
-        {/* Inline, not flex, so the label keeps its text baseline beside the result. */}
         <span className="w-32 shrink-0 text-sm text-neutral-500">
           <span className="mr-1.5 inline-block align-[-3px] [&_svg]:size-4">{icon}</span>
           {label}
@@ -141,28 +138,22 @@ function BodyDataEditor({
   const bad = outOfRange(draft);
   return (
     <>
-      <Panel>
+      <Rows>
         {PD_FIELDS.map((f) => (
-          <Prop key={f.key} label={f.label} icon={FIELD_ICON[f.key]}>
-            <span className="flex items-center gap-2">
-              <GlassInput
-                aria-label={`${f.label} (${f.unit})`}
-                type="number"
-                inputMode="decimal"
-                min={f.min}
-                max={f.max}
-                step={f.step}
-                placeholder={`${f.min}–${f.max}`}
-                material="tinted"
-                className="w-32 bg-neutral-100 dark:bg-neutral-800"
-                value={draft[f.key]}
-                onValueChange={(v) => onDraft((d) => ({ ...d, [f.key]: v }))}
-              />
-              <span className="text-sm text-neutral-500">{f.unit}</span>
-            </span>
-          </Prop>
+          <Row key={f.key} label={f.label}>
+            <input
+              aria-label={`${f.label} (${f.unit})`}
+              type="text"
+              inputMode="decimal"
+              placeholder={`${f.min}–${f.max}`}
+              value={draft[f.key]}
+              onChange={(e) => onDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+              className={`w-28 text-right ${FIELD}`}
+            />
+            <span className="w-16 shrink-0 text-left text-sm text-neutral-500">{f.unit}</span>
+          </Row>
         ))}
-        <Prop label="Gender" icon={<GenderIcon />}>
+        <Row label="Gender">
           <GlassTabs
             aria-label="Gender"
             value={draft.gender}
@@ -172,15 +163,15 @@ function BodyDataEditor({
               { value: "f", label: "Female" },
             ]}
           />
-        </Prop>
-      </Panel>
+        </Row>
+      </Rows>
       {bad.length > 0 && (
-        <p role="status" className="mt-3 text-sm text-orange-700 dark:text-orange-300">
+        <p role="status" className="text-sm text-orange-700 dark:text-orange-300">
           Out of range: {bad.map((f) => `${f.label} ${f.min}–${f.max} ${f.unit}`).join(", ")}. Such
           a value is kept but left out of the calculations.
         </p>
       )}
-      <p className="mt-3 text-sm text-neutral-500">
+      <p className="text-sm text-neutral-500">
         Gender picks the BMR formula. Kept on this device and in backups (Settings → Make a backup).
       </p>
     </>
@@ -189,82 +180,63 @@ function BodyDataEditor({
 
 /** The Personal tab: body data, the calculators it feeds, and its editor. */
 export function PersonalTab({ data, change }: { data: AppState; change: Change }) {
+  const visible = useContext(VisibleContext);
   const [draft, setDraft] = useState<PersonalDraft | null>(null);
   const p = data.personal;
 
   const save = () => {
     if (!draft) return;
-    if (personalDirty(draft, p)) {
+    const changed = personalDirty(draft, p);
+    if (changed) {
       const next = savePersonal(draft);
       change((s) => ({ ...s, personal: next }));
     }
     setDraft(null);
-  };
-
-  const cancel = async () => {
-    if (
-      draft &&
-      personalDirty(draft, p) &&
-      !(await ask({ title: "Discard unsaved changes?", confirm: "Discard" }))
-    )
-      return;
-    setDraft(null);
+    if (changed) setTimeout(() => toast.success("Body data saved"), AFTER_DIALOG_MS);
   };
 
   return (
     <div className="flex flex-col gap-3">
-      <TabHero page="personal" summary={pageSummary(data, "personal")} {...personalHero(data)}>
+      <TabHero
+        tone="pink"
+        icon={PAGE.personal.icon}
+        title={PAGE.personal.title}
+        summary={pageSummary(data, "personal")}
+        {...personalHero(data)}
+      >
         <div className="flex justify-end">
-          <GlassButton
-            size="lg"
-            title="Edit (E)"
-            data-key="edit"
-            onClick={() => setDraft(personalDraft(p))}
-          >
+          <GlassButton size="lg" onClick={() => setDraft(personalDraft(p))}>
             Edit
           </GlassButton>
         </div>
       </TabHero>
-      <Panel>
+      <Rows>
         {PD_FIELDS.map((f) => {
           const v = pdNum(p, f.key);
           return (
-            <Prop key={f.key} label={f.label} icon={FIELD_ICON[f.key]}>
+            <Row key={f.key} label={f.label}>
               {v === null ? "" : `${v} ${f.unit}`}
-            </Prop>
+            </Row>
           );
         })}
-        <Prop label="Gender" icon={<GenderIcon />}>
-          {p.gender === "f" ? "Female" : "Male"}
-        </Prop>
-      </Panel>
-      <BlockHeading>Calculations</BlockHeading>
+        <Row label="Gender">{p.gender === "f" ? "Female" : "Male"}</Row>
+      </Rows>
+      <BlockTitle>Calculations</BlockTitle>
       <Calculations data={data} />
 
-      {draft && (
-        <RecordPage
-          crumb="Personal"
-          title={
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight">Body data</h2>
-          }
-          onClose={() => void cancel()}
+      {visible && draft && (
+        <EditorPage
+          crumb="Personal / Edit"
+          dirty={personalDirty(draft, p)}
           onSave={save}
-          actions={
-            <GlassButton
-              material="tinted"
-              className="bg-blue-600 text-white"
-              title="Save (⌘Enter)"
-              onClick={save}
-            >
-              Save
-            </GlassButton>
-          }
+          onClose={() => setDraft(null)}
         >
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight">Body data</h1>
           <BodyDataEditor
             draft={draft}
             onDraft={(alter) => setDraft((cur) => (cur ? alter(cur) : cur))}
           />
-        </RecordPage>
+        </EditorPage>
       )}
     </div>
   );

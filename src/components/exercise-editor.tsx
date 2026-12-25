@@ -1,35 +1,13 @@
 import { useState } from "react";
 
-import { ChoicePopover } from "@/components/choice-popover";
-import { LevelPill, VideoLink } from "@/components/pills";
-import { BlockHeading, Panel, Prop } from "@/components/record-page";
+import { VideoLink } from "@/components/pills";
+import { levelOf } from "@/lib/levels";
 import { normaliseLink, type ExerciseDraft } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
 import { cyclesUsing, hasLoggedSets, libraryEx, usedIn } from "@/lib/model";
 import type { AppState } from "@/lib/types";
 import { plural } from "@/lib/units";
-import { GlassButton, GlassTabs, GlassInput } from "@/ui";
-
-/** The big title of an editor, which is the record's name field. */
-export const TitleField = ({
-  value,
-  onChange,
-  placeholder,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  label: string;
-}) => (
-  <input
-    aria-label={label}
-    value={value}
-    placeholder={placeholder}
-    onChange={(e) => onChange(e.target.value)}
-    className="w-full bg-transparent text-[28px] leading-tight font-extrabold tracking-tight outline-none placeholder:text-neutral-400"
-  />
-);
+import { BlockTitle, ChoicePopover, FIELD, GlassButton, GlassTabs, Row, Rows } from "@/ui";
 
 /* A link reads as "▶ video" with Change and Remove; it is a field only while it is typed. */
 function VideoField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -41,29 +19,30 @@ function VideoField({ value, onChange }: { value: string; onChange: (v: string) 
   };
   if (editing || !value)
     return (
-      <span className="flex items-center gap-2">
-        <GlassInput
-          aria-label="Video link"
-          placeholder="Paste video link"
-          material="tinted"
-          className="min-w-0 flex-1 bg-neutral-100 dark:bg-neutral-800"
-          value={text}
-          onValueChange={setText}
-          onBlur={() => text !== value && commit()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape" && editing) {
-              e.stopPropagation();
-              e.preventDefault();
-              setText(value);
-              setEditing(false);
-            }
-          }}
-        />
-      </span>
+      <input
+        type="url"
+        aria-label="Video link"
+        placeholder="Paste video link"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => text !== value && commit()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === "Escape" && editing) {
+            e.stopPropagation();
+            e.preventDefault();
+            setText(value);
+            setEditing(false);
+          }
+        }}
+        className={`w-48 sm:w-64 ${FIELD}`}
+      />
     );
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center justify-end gap-2">
       <VideoLink url={value} />
       <GlassButton
         onClick={() => {
@@ -108,26 +87,26 @@ export function ExerciseEditorBody({
   const cycles = id ? cyclesUsing(data, id) : 0;
   return (
     <>
-      <Panel>
-        <Prop label="Level">
+      <Rows>
+        <Row label="Level">
           <ChoicePopover
             title="Level"
             value={String(draft.level)}
-            options={ids.map((l) => ({
-              value: String(l),
-              label: <LevelPill levels={levels} level={l} />,
-            }))}
+            options={ids.map((l) => {
+              const lv = levelOf(levels, l);
+              return { value: String(l), label: `${lv.id} · ${lv.name}`, colour: lv.color };
+            })}
             onChange={(v) => onDraft((d) => ({ ...d, level: Number(v) }))}
           />
-        </Prop>
-        <Prop label="Counted by" stack>
+        </Row>
+        <Row label="Counted by">
           {locked ? (
-            <>
-              {isTime(saved) ? "Time (s)" : "Reps"}
-              <span className="block text-sm text-neutral-500">
+            <div className="text-right">
+              <div>{isTime(saved) ? "Time (s)" : "Reps"}</div>
+              <span className="block text-xs text-neutral-500">
                 It has logged sets. Duplicate it to count it another way.
               </span>
-            </>
+            </div>
           ) : (
             <GlassTabs
               aria-label="Counted by"
@@ -139,8 +118,8 @@ export function ExerciseEditorBody({
               ]}
             />
           )}
-        </Prop>
-        <Prop label="Type" stack>
+        </Row>
+        <Row label="Type">
           <GlassTabs
             aria-label="Type"
             value={draft.bw ? "bw" : "wt"}
@@ -150,21 +129,21 @@ export function ExerciseEditorBody({
               { value: "wt", label: "Weights" },
             ]}
           />
-        </Prop>
-        <Prop label="Video">
+        </Row>
+        <Row label="Video">
           <VideoField value={draft.video} onChange={(video) => onDraft((d) => ({ ...d, video }))} />
-        </Prop>
-      </Panel>
-      <BlockHeading>Notes</BlockHeading>
+        </Row>
+      </Rows>
+      <BlockTitle>Notes</BlockTitle>
       <textarea
         aria-label="Notes"
-        rows={4}
-        placeholder="Ring height, cues…"
+        rows={3}
+        placeholder="Add notes…"
         value={draft.notes}
         onChange={(e) => onDraft((d) => ({ ...d, notes: e.target.value }))}
-        className="w-full rounded-2xl bg-white p-4 text-[16px] outline-none focus:ring-2 focus:ring-blue-500 dark:bg-neutral-900"
+        className="w-full rounded-2xl bg-white p-4 text-[16px] outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[#3291FF] dark:bg-neutral-900"
       />
-      <p className="mt-3 text-sm text-neutral-500">
+      <p className="text-sm text-neutral-500">
         {id
           ? `Used in ${days.length ? days.join(", ") : "no days"}${cycles ? ` · ${plural(cycles, "cycle")}` : ""}. ` +
             "An edit here shows up everywhere it is used; logged sets are untouched."

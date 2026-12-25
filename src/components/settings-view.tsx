@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import { ask } from "@/components/ask-dialog";
 import { BackupIcon, EraseIcon, HelpIcon, RestoreIcon, SavedIcon } from "@/components/icons";
 import type { Sheet } from "@/components/info-sheets";
 import { LevelList } from "@/components/level-list";
@@ -21,6 +20,7 @@ import {
   ChevronIcon,
   GlassSlideToConfirm,
   GlassTabs,
+  ask,
   toast,
   chooseTheme,
   currentTheme,
@@ -149,14 +149,13 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
       toast.error("Restore failed", { description: message(error) });
       return;
     }
-    const agreed = await ask({
-      title: "Replace everything on this device?",
-      description:
-        `The backup holds ${plural(next.templates.length, "plan")}, ` +
+    const agreed = await ask(
+      "Replace everything on this device?",
+      `The backup holds ${plural(next.templates.length, "plan")}, ` +
         `${plural(next.cycles.length, "cycle")} and ${plural(sessionCount(next), "session")}. ` +
         "You can’t undo this.",
-      confirm: "Replace",
-    });
+      "Replace",
+    );
     if (!agreed) return;
     replace(next);
     afterDialog(() => toast.success("Backup restored"));
@@ -230,11 +229,11 @@ export function SettingsView({ data, change, replace, openSheet, afterDialog }: 
             onConfirm={async () => {
               // The slide alone is one gesture from gone: an alert asks once more. A Cancel
               // rejects, so the thumb springs back to the start.
-              const agreed = await ask({
-                title: "Erase everything?",
-                description: "Everything on this device goes. It can’t be undone.",
-                confirm: "Erase",
-              });
+              const agreed = await ask(
+                "Erase everything?",
+                "Everything on this device goes. It can’t be undone.",
+                "Erase",
+              );
               if (!agreed) throw new EraseCancelled();
               eraseAll(localStorage);
               // Start clean, as a fresh install: data/seed.js and the default layout.

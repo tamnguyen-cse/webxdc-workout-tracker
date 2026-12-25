@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Panel } from "@/components/record-page";
+import { Panel } from "@/components/pills";
 import { niceTicks, type ChartPoint } from "@/lib/analytics";
 
 /* Margins in a box as wide as the card, so text keeps its size on a phone; room for the

@@ -40,7 +40,7 @@ export function pdNum(p: Personal, key: NumericField): number | null {
   const f = PD_FIELDS.find((x) => x.key === key);
   const raw = p[key];
   if (!f || raw === "" || raw === undefined || raw === null) return null;
-  const v = Number(raw);
+  const v = Number(String(raw).replace(",", "."));
   return Number.isFinite(v) && v >= f.min && v <= f.max ? v : null;
 }
 

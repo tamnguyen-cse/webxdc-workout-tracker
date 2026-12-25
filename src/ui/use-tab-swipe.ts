@@ -1,23 +1,21 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { closeStage, openStage, type Stage } from "@/components/swipe-stage";
+import { overTab } from "@/ui/overlay";
+import { closeStage, openStage, type Stage } from "@/ui/swipe-stage";
 import {
-  OVERLAY,
   PHONE,
   TAB_SWIPE,
-  anyOpenOverlay,
   lockDirection,
+  reducedMotion,
   swipeOffset,
   swipeTarget,
   type Lock,
-} from "@/lib/swipe";
-
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+} from "@/ui/swipe";
 
 /* A drag is not a tab swipe on fields, the dock, an open page or dialog over the tab, or
    inside anything that scrolls sideways. */
-const SKIP = "input, select, textarea, [contenteditable], nav[aria-label=Tabs]";
+const SKIP = "input, select, textarea, [contenteditable], nav";
 
 function scrollsSideways(el: Element | null): boolean {
   for (; el && el !== document.body; el = el.parentElement) {
@@ -32,7 +30,7 @@ function allowed(e: TouchEvent, busy: boolean): boolean {
   if (busy || e.touches.length !== 1 || !matchMedia(PHONE).matches) return false;
   if (t.clientX < TAB_SWIPE.edge || t.clientX > innerWidth - TAB_SWIPE.edge) return false;
   const el = e.target instanceof Element ? e.target : null;
-  if (!el || el.closest(SKIP) || anyOpenOverlay(document.querySelectorAll(OVERLAY))) return false;
+  if (!el || el.closest(SKIP) || overTab()) return false;
   return !scrollsSideways(el);
 }
 

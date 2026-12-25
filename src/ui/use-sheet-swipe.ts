@@ -1,20 +1,18 @@
 import { useEffect, useRef, type RefObject } from "react";
 
-import { isTyping } from "@/lib/shortcuts";
+import { isTyping, overPage } from "@/ui/overlay";
 import {
   PHONE,
   SHEET_SWIPE,
   closesSheet,
   lockDirection,
   pushSample,
+  reducedMotion,
   sampleVelocity,
   type Lock,
   type Sample,
-} from "@/lib/swipe";
+} from "@/ui/swipe";
 
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const OVER_PAGE =
-  "[role=alertdialog], [role=dialog]:not([data-record-page]), [role=menu], [role=listbox]";
 
 type Drag = {
   el: Element;
@@ -72,7 +70,7 @@ export function useSheetSwipe(
     const onMove = (e: TouchEvent) => {
       const d = drag;
       if (!d || d.lock === "other" || d.lock === "sideways") return;
-      if (e.touches.length !== 1 || document.querySelector(OVER_PAGE)) return end(true);
+      if (e.touches.length !== 1 || overPage()) return end(true);
       const t = e.touches[0];
       const dy = t.clientY - d.y;
       pushSample(d.samples, t.clientY, Date.now());
@@ -109,7 +107,7 @@ export function useSheetSwipe(
       if (drag) end(true);
       if (busy || e.touches.length !== 1 || !matchMedia(PHONE).matches) return;
       const el = e.target instanceof Element ? e.target : null;
-      if (!el || isTyping(el) || document.querySelector(OVER_PAGE)) return;
+      if (!el || isTyping(el) || el.closest("input") || overPage()) return;
       const onBar = !!el.closest("header");
       if (!onBar && (body.current?.scrollTop ?? 0) > 1) return;
       const t = e.touches[0];

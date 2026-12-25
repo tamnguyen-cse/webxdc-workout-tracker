@@ -313,7 +313,7 @@ export function setItemField(
         if (n >= 1) next[field] = n;
         else delete next[field];
       } else if (!v) delete next[field];
-      else next[field] = field === "wt" ? Math.max(0, Number(v) || 0) : raw;
+      else next[field] = field === "wt" ? Math.max(0, Number(v.replace(",", ".")) || 0) : raw;
       return next as DayItem;
     }),
   }));
