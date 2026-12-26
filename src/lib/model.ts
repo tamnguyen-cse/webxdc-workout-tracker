@@ -152,9 +152,9 @@ export function itemLoad(it: Pick<DayItem, "wt">, x: Exercise | null): Load {
   return { bw: !!x?.bw, wt: Number(it.wt) || 0 };
 }
 
-/** "bodyweight + 10 kg", "bodyweight", "12.5 kg", or "" for no load. */
+/** "BW + 10 kg", "BW", "12.5 kg", or "" for no load. */
 export function loadText(load: Load): string {
-  if (load.bw) return "bodyweight" + (load.wt ? ` + ${load.wt} kg` : "");
+  if (load.bw) return "BW" + (load.wt ? ` + ${load.wt} kg` : "");
   return load.wt ? `${load.wt} kg` : "";
 }
 

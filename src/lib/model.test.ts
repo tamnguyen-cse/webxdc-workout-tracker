@@ -130,7 +130,7 @@ describe("reading", () => {
   });
 
   it("describes a load", () => {
-    expect(loadText(itemLoad({ wt: 10 }, { ...state.exercises[2] }))).toBe("bodyweight + 10 kg");
+    expect(loadText(itemLoad({ wt: 10 }, { ...state.exercises[2] }))).toBe("BW + 10 kg");
     expect(loadText(itemLoad({ wt: 12.5 }, state.exercises[0]))).toBe("12.5 kg");
     expect(loadText(itemLoad({}, null))).toBe("");
   });

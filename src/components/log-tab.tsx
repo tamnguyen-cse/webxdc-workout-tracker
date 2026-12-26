@@ -481,15 +481,14 @@ export function LogTab({
                 draft: { ...draft, days: { ...draft.days, [draft.dayId]: cleared } },
               });
             }}
-            onMoveDay={(to) => {
-              const at = edited.days.findIndex((d) => d.id === editing.draft.dayId);
+            onMoveDay={(from, to) => {
               if (editing.draft.pending)
                 setScreen((cur) =>
                   cur?.mode === "edit"
-                    ? { mode: "edit", draft: movePendingDay(cur.draft, at, to) }
+                    ? { mode: "edit", draft: movePendingDay(cur.draft, from, to) }
                     : cur,
                 );
-              else change((s) => moveCycleDay(s, edited.id, at, to));
+              else change((s) => moveCycleDay(s, edited.id, from, to));
             }}
             onMoveItem={(from, to) => {
               const dayId = editing.draft.dayId;

@@ -1,7 +1,7 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useState } from "react";
 
-import { DownIcon, UpIcon } from "@/components/icons";
 import { BwPill, LevelPill, Panel, SWATCH } from "@/components/pills";
+import { GripIcon, ReorderList } from "@/components/reorder-list";
 import { colourOf } from "@/lib/levels";
 import { pickable } from "@/lib/library";
 import { isTime } from "@/lib/migrations";
@@ -34,19 +34,10 @@ import {
   GlassSelect,
   GlassTabs,
   InfoDialog,
-  Line,
   Pill,
   PlusIcon,
   TINTED,
 } from "@/ui";
-
-const GripIcon = () => (
-  <Line>
-    <line x1="5" y1="8" x2="19" y2="8" />
-    <line x1="5" y1="12" x2="19" y2="12" />
-    <line x1="5" y1="16" x2="19" y2="16" />
-  </Line>
-);
 
 const ICON_BTN =
   "grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-500 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10 [&_svg]:size-4";
@@ -236,139 +227,6 @@ function QuickExerciseDialog({
   );
 }
 
-type DragState = {
-  from: number;
-  to: number;
-  startY: number;
-  shift: number;
-  centers: number[];
-};
-
-const GAP_PX = 8;
-
-/** Compact drag-to-reorder list for a day's exercises. Also supports ArrowUp / ArrowDown keys. */
-function ReorderList({
-  data,
-  items,
-  onMove,
-}: {
-  data: AppState;
-  items: readonly DayItem[];
-  onMove: (from: number, to: number) => void;
-}) {
-  const keys = itemKeys(items);
-  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const dragRef = useRef<DragState | null>(null);
-  const [shown, setShown] = useState<{ from: number; to: number; shift: number } | null>(null);
-
-  const onDown = (event: PointerEvent<HTMLDivElement>, index: number) => {
-    if (event.button !== 0) return;
-    const rects = items.map((_, i) => rowRefs.current[i]?.getBoundingClientRect());
-    const cur = rects[index];
-    if (!cur) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const shift = cur.height + GAP_PX;
-    const centers = rects.map((r) => (r ? r.top + r.height / 2 : 0));
-    dragRef.current = { from: index, to: index, startY: event.clientY, shift, centers };
-    setShown({ from: index, to: index, shift });
-  };
-
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dy = event.clientY - d.startY;
-    const el = rowRefs.current[d.from];
-    if (el) el.style.transform = `translateY(${dy}px) scale(1.02)`;
-
-    const center = d.centers[d.from] + dy;
-    let to = d.from;
-    if (dy > 0) {
-      while (to < d.centers.length - 1 && center > d.centers[to + 1]) to += 1;
-    } else if (dy < 0) {
-      while (to > 0 && center < d.centers[to - 1]) to -= 1;
-    }
-    if (to !== d.to) {
-      d.to = to;
-      setShown({ from: d.from, to, shift: d.shift });
-    }
-  };
-
-  const finish = (commit: boolean) => {
-    const d = dragRef.current;
-    if (!d) return;
-    dragRef.current = null;
-    const el = rowRefs.current[d.from];
-    if (el) el.style.transform = "";
-    setShown(null);
-    if (commit && d.from !== d.to) onMove(d.from, d.to);
-  };
-
-  const offsetOf = (i: number): number => {
-    if (!shown || i === shown.from) return 0;
-    if (shown.from < shown.to && i > shown.from && i <= shown.to) return -shown.shift;
-    if (shown.from > shown.to && i >= shown.to && i < shown.from) return shown.shift;
-    return 0;
-  };
-
-  return (
-    <div role="list" aria-label="Reorder exercises" className="flex flex-col gap-2">
-      {items.map((it, i) => {
-        const key = keys[i];
-        const x = libraryEx(data, it.ex);
-        const active = shown?.from === i;
-        const offset = offsetOf(i);
-        const dose = doseText(it.sets, it.reps, x?.by);
-        return (
-          <div
-            key={key}
-            ref={(el) => {
-              rowRefs.current[i] = el;
-            }}
-            role="listitem"
-            tabIndex={0}
-            aria-label={`${x?.name || "Unpicked exercise"}, position ${i + 1} of ${items.length}. Drag or press up and down arrows to move.`}
-            onPointerDown={(e) => onDown(e, i)}
-            onPointerMove={onPointerMove}
-            onPointerUp={() => finish(true)}
-            onPointerCancel={() => finish(false)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowUp" && i > 0) {
-                e.preventDefault();
-                onMove(i, i - 1);
-              } else if (e.key === "ArrowDown" && i < items.length - 1) {
-                e.preventDefault();
-                onMove(i, i + 1);
-              }
-            }}
-            style={!active && offset ? { transform: `translateY(${offset}px)` } : undefined}
-            className={`flex min-h-13 cursor-grab touch-none items-center gap-3 rounded-2xl bg-white px-4 py-2.5 select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] dark:bg-neutral-900 ${
-              active
-                ? "relative z-10 cursor-grabbing shadow-lg ring-2 ring-[#0088ff] will-change-transform"
-                : shown
-                  ? "shadow-xs transition-transform duration-150 ease-out"
-                  : "shadow-xs"
-            }`}
-          >
-            <span aria-hidden className="shrink-0 text-neutral-400 [&_svg]:size-5">
-              <GripIcon />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{x?.name || "Pick an exercise"}</p>
-              {x && (
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <LevelPill levels={data.settings.levels} level={x.level} />
-                  {dose && <span className="text-xs text-neutral-500">{dose}</span>}
-                </div>
-              )}
-            </div>
-            <span className="shrink-0 text-xs text-neutral-400 tabular-nums">{i + 1}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /** The plan editor's body: the days as chips, then the chosen day's exercises. */
 export function PlanEditorBody({
   data,
@@ -385,6 +243,7 @@ export function PlanEditorBody({
 }: Props) {
   const [colourOpen, setColourOpen] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const [reorderingDays, setReorderingDays] = useState(false);
   const at = Math.max(
     0,
     draft.days.findIndex((d) => d.id === dayId),
@@ -393,10 +252,10 @@ export function PlanEditorBody({
   const firstEx = pickable(data)[0]?.id ?? "";
   const isReordering = reordering && (day?.items.length ?? 0) >= 2;
 
-  const moveDay = (to: number) => {
-    if (to < 0 || to >= draft.days.length) return;
+  const moveDay = (from: number, to: number) => {
+    if (to < 0 || to >= draft.days.length || from === to) return;
     const days = [...draft.days];
-    const [moved] = days.splice(at, 1);
+    const [moved] = days.splice(from, 1);
     days.splice(to, 0, moved);
     onDraft({ ...draft, days });
   };
@@ -445,6 +304,16 @@ export function PlanEditorBody({
         >
           <PlusIcon /> Add day
         </button>
+        {draft.days.length >= 2 && (
+          <button
+            type="button"
+            aria-label="Reorder days"
+            onClick={() => setReorderingDays(true)}
+            className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:size-4"
+          >
+            <GripIcon /> Reorder
+          </button>
+        )}
       </div>
 
       {!day ? (
@@ -468,28 +337,6 @@ export function PlanEditorBody({
               className="flex min-h-11 shrink-0 cursor-pointer items-center rounded-xl px-1 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[#3291FF]"
             >
               <Pill colour={colourOf(day.color)}>Color</Pill>
-            </button>
-            <button
-              type="button"
-              aria-label="Move this day left"
-              className={ICON_BTN}
-              disabled={at === 0}
-              onClick={() => moveDay(at - 1)}
-            >
-              <span className="-rotate-90">
-                <UpIcon />
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Move this day right"
-              className={ICON_BTN}
-              disabled={at === draft.days.length - 1}
-              onClick={() => moveDay(at + 1)}
-            >
-              <span className="-rotate-90">
-                <DownIcon />
-              </span>
             </button>
             <button
               type="button"
@@ -528,27 +375,48 @@ export function PlanEditorBody({
               No exercises in this day yet.
             </p>
           )}
-          {isReordering ? (
-            <ReorderList
-              data={data}
-              items={day.items}
-              onMove={(from, to) => edit((d) => moveItem(d, day.id, from, to))}
-            />
-          ) : (
-            (() => {
-              const keys = itemKeys(day.items);
-              return day.items.map((it, i) => (
-                <ItemCard
-                  key={keys[i]}
-                  data={data}
-                  it={it}
-                  onPick={(ex) => edit((d) => pickItem(d, day.id, i, ex))}
-                  onField={(field, raw) => edit((d) => setItemField(d, day.id, i, field, raw))}
-                  onRemove={() => edit((d) => removeItem(d, day.id, i))}
-                />
-              ));
-            })()
-          )}
+          {isReordering
+            ? (() => {
+                const keys = itemKeys(day.items);
+                return (
+                  <ReorderList
+                    label="Reorder exercises"
+                    items={day.items}
+                    keyOf={(_it, i) => keys[i]}
+                    labelOf={(it) => libraryEx(data, it.ex)?.name || "Unpicked exercise"}
+                    onMove={(from, to) => edit((d) => moveItem(d, day.id, from, to))}
+                  >
+                    {(it) => {
+                      const x = libraryEx(data, it.ex);
+                      const dose = doseText(it.sets, it.reps, x?.by);
+                      return (
+                        <>
+                          <p className="truncate font-semibold">{x?.name || "Pick an exercise"}</p>
+                          {x && (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <LevelPill levels={data.settings.levels} level={x.level} />
+                              {dose && <span className="text-xs text-neutral-500">{dose}</span>}
+                            </div>
+                          )}
+                        </>
+                      );
+                    }}
+                  </ReorderList>
+                );
+              })()
+            : (() => {
+                const keys = itemKeys(day.items);
+                return day.items.map((it, i) => (
+                  <ItemCard
+                    key={keys[i]}
+                    data={data}
+                    it={it}
+                    onPick={(ex) => edit((d) => pickItem(d, day.id, i, ex))}
+                    onField={(field, raw) => edit((d) => setItemField(d, day.id, i, field, raw))}
+                    onRemove={() => edit((d) => removeItem(d, day.id, i))}
+                  />
+                ));
+              })()}
 
           {!isReordering && (
             <div className="flex flex-wrap gap-2">
@@ -577,6 +445,34 @@ export function PlanEditorBody({
           </InfoDialog>
         </>
       )}
+
+      <InfoDialog
+        open={reorderingDays && draft.days.length >= 2}
+        title="Reorder days"
+        onClose={() => setReorderingDays(false)}
+      >
+        <p className="text-sm opacity-70">Drag a day to change its order.</p>
+        <ReorderList
+          label="Reorder days"
+          items={draft.days}
+          keyOf={(d) => d.id}
+          labelOf={(d) => dayLabel(d)}
+          onMove={moveDay}
+        >
+          {(d) => (
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={`size-2.5 shrink-0 rounded-full ${SWATCH[colourOf(d.color)]}`}
+              />
+              <span className="truncate font-semibold">{dayLabel(d)}</span>
+              <span className="ml-auto shrink-0 text-xs text-neutral-500">
+                {plural(d.items.length, "exercise")}
+              </span>
+            </div>
+          )}
+        </ReorderList>
+      </InfoDialog>
 
       <QuickExerciseDialog quick={quick} onQuick={onQuick} onCreate={onQuickCreate} />
     </div>

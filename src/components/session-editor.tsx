@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { DownIcon, PauseIcon, PlayIcon, ResetIcon, UpIcon } from "@/components/icons";
+import { PauseIcon, PlayIcon, ResetIcon } from "@/components/icons";
 import {
   DurTag,
   LevelPill,
@@ -11,6 +11,7 @@ import {
   TimerMark,
   VideoLink,
 } from "@/components/pills";
+import { GripIcon, ReorderList } from "@/components/reorder-list";
 import { useWorkoutTimer } from "@/components/workout-timer";
 import {
   addSet,
@@ -40,6 +41,7 @@ import {
   type Timer,
 } from "@/lib/timer";
 import type { AppState, Cycle, Entry } from "@/lib/types";
+import { plural } from "@/lib/units";
 import {
   BlockTitle,
   Checkbox,
@@ -47,8 +49,10 @@ import {
   FIELD,
   FieldError,
   GlassButton,
+  InfoDialog,
   Row,
   Rows,
+  TINTED,
   choose,
 } from "@/ui";
 
@@ -262,13 +266,12 @@ type ChipsProps = {
   dayId: string | null;
   timer: ReturnType<typeof useWorkoutTimer>["timer"];
   onPickDay: (dayId: string) => void;
-  onMoveDay: (to: number) => void;
+  onReorderDays: () => void;
 };
 
 /* The cycle's days as chips. The row scrolls sideways under a fade at its end, so a chip cut
-   there reads as more to come; the move buttons stay outside it, always in reach. */
-function DayChips({ c, dayId, timer, onPickDay, onMoveDay }: ChipsProps) {
-  const at = c.days.findIndex((d) => d.id === dayId);
+   there reads as more to come; the Reorder button stays outside it when there are 2+ days. */
+function DayChips({ c, dayId, timer, onPickDay, onReorderDays }: ChipsProps) {
   return (
     <div className="flex items-center gap-1">
       <div className="relative -ml-4 min-w-0 flex-1">
@@ -303,28 +306,17 @@ function DayChips({ c, dayId, timer, onPickDay, onMoveDay }: ChipsProps) {
           className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-neutral-100 dark:from-neutral-950"
         />
       </div>
-      <button
-        type="button"
-        aria-label="Move this day left"
-        className={ICON_BTN}
-        disabled={at <= 0}
-        onClick={() => onMoveDay(at - 1)}
-      >
-        <span className="-rotate-90">
-          <UpIcon />
-        </span>
-      </button>
-      <button
-        type="button"
-        aria-label="Move this day right"
-        className={ICON_BTN}
-        disabled={at < 0 || at >= c.days.length - 1}
-        onClick={() => onMoveDay(at + 1)}
-      >
-        <span className="-rotate-90">
-          <DownIcon />
-        </span>
-      </button>
+      {c.days.length >= 2 && (
+        <button
+          type="button"
+          aria-label="Reorder days"
+          title="Reorder days"
+          className={ICON_BTN}
+          onClick={onReorderDays}
+        >
+          <GripIcon />
+        </button>
+      )}
     </div>
   );
 }
@@ -335,15 +327,12 @@ type EntryProps = {
   en: Entry;
   slot: string;
   ds: DayDraft;
-  first: boolean;
-  last: boolean;
-  onMove: (step: -1 | 1) => void;
   editDay: (change: (d: DayDraft) => DayDraft) => void;
 };
 
 /* One exercise of the day: its name (wrapping to two lines, never cut early by the level pill,
    which sits on the plan line under it), its load, sets and note. */
-function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: EntryProps) {
+function EntryCard({ data, item, en, slot, ds, editDay }: EntryProps) {
   const x = exById(data, item.ex);
   const clock = isTime(x);
   const line = planLine(item, x);
@@ -355,24 +344,6 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
           {exName(data, item.ex)}
         </span>
         <VideoLink url={x?.video} label="▶" />
-        <button
-          type="button"
-          aria-label="Move up"
-          className={ICON_BTN}
-          disabled={first}
-          onClick={() => onMove(-1)}
-        >
-          <UpIcon />
-        </button>
-        <button
-          type="button"
-          aria-label="Move down"
-          className={ICON_BTN}
-          disabled={last}
-          onClick={() => onMove(1)}
-        >
-          <DownIcon />
-        </button>
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-500">
         <LevelPill levels={data.settings.levels} level={x?.level} />
@@ -380,7 +351,9 @@ function EntryCard({ data, item, en, slot, ds, first, last, onMove, editDay }: E
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2 text-neutral-500">
-          {x?.bw ? "bodyweight +" : "weight"}
+          <span title={x?.bw ? "Bodyweight + added weight" : undefined}>
+            {x?.bw ? "BW +" : "weight"}
+          </span>
           <input
             type="text"
             inputMode="decimal"
@@ -500,7 +473,7 @@ type BodyProps = {
   update: (change: (d: CycleDraft) => CycleDraft) => void;
   onPickDay: (dayId: string) => void;
   onClear: () => void;
-  onMoveDay: (to: number) => void;
+  onMoveDay: (from: number, to: number) => void;
   onMoveItem: (from: number, to: number) => void;
   onDeleteSession: (date: string, dayId: string) => void;
 };
@@ -519,6 +492,8 @@ export function SessionEditorBody({
   onMoveItem,
   onDeleteSession,
 }: BodyProps) {
+  const [reordering, setReordering] = useState(false);
+  const [reorderingDays, setReorderingDays] = useState(false);
   const { timer } = useWorkoutTimer();
   const shownTimer = localTimer ? localTimer.timer : timer;
   const t = tplById(data, c.templateId ?? "");
@@ -527,6 +502,7 @@ export function SessionEditorBody({
   const existing = day ? daySession(c, day.id) : undefined;
   const prev = day && !existing ? lastDayLog(data, c, day.id) : null;
   const dayId = draft.dayId;
+  const isReordering = reordering && (day?.items.length ?? 0) >= 2;
   const setDay = (change: (d: DayDraft) => DayDraft) =>
     update((d) =>
       dayId && d.days[dayId] ? { ...d, days: { ...d.days, [dayId]: change(d.days[dayId]) } } : d,
@@ -557,8 +533,11 @@ export function SessionEditorBody({
         c={c}
         dayId={dayId}
         timer={shownTimer}
-        onPickDay={onPickDay}
-        onMoveDay={onMoveDay}
+        onPickDay={(id) => {
+          setReordering(false);
+          onPickDay(id);
+        }}
+        onReorderDays={() => setReorderingDays(true)}
       />
 
       {day && ds && (
@@ -579,9 +558,48 @@ export function SessionEditorBody({
         </Panel>
       )}
 
-      {day &&
+      {day && ds && day.items.length >= 2 && (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+            {isReordering ? "Drag to reorder" : plural(day.items.length, "exercise")}
+          </span>
+          <GlassButton
+            size="sm"
+            material="tinted"
+            className={isReordering ? "bg-[#0088ff] text-white" : TINTED}
+            onClick={() => setReordering((v) => !v)}
+          >
+            {isReordering ? "Done" : "Reorder"}
+          </GlassButton>
+        </div>
+      )}
+
+      {day && ds && isReordering ? (
+        <ReorderList
+          label="Reorder exercises"
+          items={day.items}
+          keyOf={(it) => `${day.id}-${slotOf(it)}`}
+          labelOf={(it) => exName(data, it.ex)}
+          onMove={onMoveItem}
+        >
+          {(it) => {
+            const x = exById(data, it.ex);
+            const line = planLine(it, x);
+            return (
+              <>
+                <p className="truncate font-semibold">{exName(data, it.ex)}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <LevelPill levels={data.settings.levels} level={x?.level} />
+                  {line && <span className="text-xs text-neutral-500">{line}</span>}
+                </div>
+              </>
+            );
+          }}
+        </ReorderList>
+      ) : (
+        day &&
         ds &&
-        day.items.map((it, idx) => {
+        day.items.map((it) => {
           const slot = slotOf(it);
           const en = ds.entries[slot];
           if (!en) return null;
@@ -593,15 +611,41 @@ export function SessionEditorBody({
               en={en}
               slot={slot}
               ds={ds}
-              first={idx === 0}
-              last={idx === day.items.length - 1}
-              onMove={(step) => onMoveItem(idx, idx + step)}
               editDay={editDay}
             />
           );
-        })}
+        })
+      )}
 
       {c.sessions.length > 0 && <SessionLog data={data} c={c} onDeleteSession={onDeleteSession} />}
+
+      <InfoDialog
+        open={reorderingDays && c.days.length >= 2}
+        title="Reorder days"
+        onClose={() => setReorderingDays(false)}
+      >
+        <p className="text-sm opacity-70">Drag a day to change its order.</p>
+        <ReorderList
+          label="Reorder days"
+          items={c.days}
+          keyOf={(d) => d.id}
+          labelOf={(d) => d.name}
+          onMove={onMoveDay}
+        >
+          {(d) => (
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={`size-2.5 shrink-0 rounded-full ${SWATCH[colourOf(d.color)]}`}
+              />
+              <span className="truncate font-semibold">{d.name}</span>
+              <span className="ml-auto shrink-0 text-xs text-neutral-500">
+                {plural(d.items.length, "exercise")}
+              </span>
+            </div>
+          )}
+        </ReorderList>
+      </InfoDialog>
     </div>
   );
 }

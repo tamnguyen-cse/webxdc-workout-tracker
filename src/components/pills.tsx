@@ -76,7 +76,7 @@ export const BwPill = ({ bw }: { bw: boolean | undefined }) => (
   <Pill color="gray" title={bw ? "Bodyweight exercise" : "External weight only (not bodyweight)"}>
     <span className="inline-flex items-center gap-1 [&_svg]:size-3.5">
       {bw ? <BodyweightIcon /> : <WorkoutIcon />}
-      {bw ? "bodyweight" : "weights"}
+      {bw ? "BW" : "weights"}
     </span>
   </Pill>
 );
